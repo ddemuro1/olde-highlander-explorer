@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Serves site/ on a local port, takes the standard set of check screenshots (or one scene), then stops.
+#   tools/check.sh                       all standard scenes
+#   tools/check.sh <name> "<query>"      one scene, e.g. tools/check.sh fog "hour=21&weather=fog&view=car"
+# Screenshots land in shots/; each scene prints its status figures. Exit status 1 if any scene had a problem.
+set -u
+cd "$(dirname "$0")/.."
+port=$((20000 + RANDOM % 20000))
+python3 -m http.server "$port" --bind 127.0.0.1 --directory site >/dev/null 2>&1 &
+server=$!
+trap 'kill $server 2>/dev/null' EXIT
+for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/index.html" && break; sleep 0.1; done
+export CHECK_URL="http://127.0.0.1:$port/index.html"
+status=0
+run(){ node tools/check.js "$1" "$2" || status=1; }
+if [ $# -ge 1 ]; then
+  run "$1" "${2:-}"
+else
+  run night-street   "hour=22&view=walk:home&graphics=high"
+  run night-car      "hour=20&view=car&graphics=high"
+  run night-overview "hour=19&view=orbit:orbitNeighborhood&graphics=high"
+  run rain-car       "hour=21&weather=rain&view=car&graphics=high"
+  run late-night     "hour=1&view=orbit:orbitNeighborhood&graphics=high"
+  run day            "hour=13&view=walk:home&graphics=high"
+fi
+exit $status

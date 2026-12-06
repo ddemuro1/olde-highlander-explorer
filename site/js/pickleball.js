@@ -1,0 +1,1040 @@
+/* Olde Highlander Explorer: pickleball.js. Loaded in order by index.html; classic script sharing global scope. */
+/* Singles pickleball. World coordinates and motion are in feet. */
+const Pickleball=(()=>{
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  const gravity=32.2,radius=.12,reach=3.85,swingTime=.44,diveTime=.92;
+  const shots={
+    drive:{label:'Drive',speed:37,depth:18,flight:.78,spin:.36},
+    dink:{label:'Dink',speed:17,depth:4.15,flight:.88,spin:.04},
+    lob:{label:'Lob',speed:22,depth:19,flight:1.52,spin:-.12},
+    slice:{label:'Slice',speed:28,depth:14,flight:.94,spin:-.36}
+  };
+  const kitchenLine=7,kitchenStop=7.38,kitchenFaultDepth=6.72;
+  const smash={label:'Smash',speed:54,depth:17.5,flight:.53,spin:.39};
+  const meterLead=.50,meterTail=.16,perfectWindow=.049,goodWindow=.132,overholdWindow=.147;
+  function match(mode='match',random=Math.random){
+    const player=(x,y)=>({x,y,vx:0,vy:0,swing:0,form:'forehand',style:'drive',step:0,dive:null,strokePose:null,volleyUntil:0});
+    const state={mode,phase:'ready',score:[0,0],server:0,players:[player(4,-23),player(-4,23)],
+      ball:null,shot:'drive',power:0,charge:0,returns:0,streak:0,after:0,feedback:'',feedbackTime:0,
+      message:'Serve to begin.',clock:0,events:[],setup:'',target:null,meter:null,preparePose:null,result:null};
+    let intent=null,stance=null,shotClock=0,pointer=null,diveUntil=0;
+    let aimX=0,aimDepth=0;
+    const axis=(a,b,c,d)=>Number(down.has(a)||down.has(b))-Number(down.has(c)||down.has(d));
+    function clearShot(){
+      intent=null;stance=null;aimX=0;aimDepth=0;
+      state.charge=0;state.setup='';state.target=null;state.meter=null;state.preparePose=null;
+    }
+    const down=new Set();
+    function signal(type){state.events.push(type);}
+    function placePlayers(){
+      const side=state.score[state.server]%2?-1:1;
+      const x=side*(state.server===0?1:-1)*4.5;
+      Object.assign(state.players[0],{x,y:-22.5,vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0});
+      Object.assign(state.players[1],{x:-x,y:22.5,vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0});
+      pointer=null;diveUntil=0;
+    }
+    function finish(winner,reason){
+      if(state.phase!=='rally')return;
+      state.phase='point';state.streak=0;state.after=0;
+      clearShot();
+      const playerWon=winner===0;
+      const scored=state.mode==='match'&&winner===state.server;
+      state.result={playerWon,scored};
+      if(state.mode==='match'){
+        if(scored){
+          state.score[winner]++;
+          if(state.score[winner]>=11&&state.score[winner]-state.score[1-winner]>=2)state.phase='done';
+        }else state.server=winner;
+      }else state.server=0;
+      state.feedback=state.phase==='done'?(playerWon?'Match won':'Opponent wins the match'):
+        scored?(playerWon?'Point won · +1':'Opponent scores · +1'):
+        state.mode==='match'?'Side out':playerWon?'Rally won':'Rally lost';
+      const next=state.phase==='done'?'':state.mode==='practice'?' Serve again when ready.':
+        state.server===0?' Your serve.':' Opponent serves next.';
+      state.message=state.feedback+'. '+reason+'.'+next;
+      signal(playerWon?'clap':'point');
+    }
+    function flightTime(from,x,y,shot,power){
+      return clamp(Math.hypot(x-from.x,y-from.y)/(shot.speed*(.82+.29*power)),shot.flight,2.12);
+    }
+    function launch(hitter,from,target,shot,power,stroke,airTime){
+      const side=hitter===0?1:-1,x=target[0],y=target[1]*side;
+      const t=stroke===0?1.3:airTime??flightTime(from,x,y,shot,power);
+      state.ball={x:from.x,y:from.y,z:from.z,vx:(x-from.x)/t,vy:(y-from.y)/t,
+        vz:(radius-from.z+.5*gravity*t*t)/t,hitter,stroke,bounces:0,land:[x,y],
+        spin:shot.spin,kind:shot.label.toLowerCase(),serveSide:Math.sign(from.x),trail:[]};
+      const player=state.players[hitter];
+      if(stroke>1&&!from.bounces)player.volleyUntil=state.clock+swingTime;
+      player.swing=swingTime;
+      player.form=stroke===0?'serve':(from.x-player.x)*side<0?'backhand':'forehand';
+      player.style=shot.label.toLowerCase();
+      const kind=shot===smash?'smash':stroke===0?'serve':!from.bounces&&from.y!==0&&Math.abs(from.y)<13.5?'volley':player.style;
+      player.strokePose={at:state.clock,kind,backhand:kind!=='smash'&&player.form==='backhand',contact:[from.x,from.y,from.z]};
+      state.phase='rally';
+      shotClock=0;
+      signal(stroke===0?'serve':player.style);
+    }
+    function serve(){
+      if(state.phase!=='ready')return;
+      const hitter=state.server,p=state.players[hitter],side=hitter===0?1:-1;
+      state.feedback='';state.result=null;state.message='Let the serve and return bounce.';
+      launch(hitter,{x:p.x,y:p.y+side*.38,z:2.15},[-Math.sign(p.x)*5.65,15.4],shots.drive,.62,0);
+    }
+    function move(p,x,y,dt,limit,side,brake=false){
+      const protect=brake||p.volleyUntil>state.clock;
+      if(protect&&side*p.y>=kitchenLine&&Math.min(Math.abs(x),Math.abs(p.x))<=10.34){
+        y=side*Math.max(side*y,kitchenStop);
+      }
+      const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);
+      const speed=Math.min(limit,d*5);
+      const reversing=p.vx*dx+p.vy*dy<-.35;
+      const blend=1-Math.exp(-dt*(reversing?4.85:10.5));
+      p.vx+=(dx*speed/(d||1)-p.vx)*blend;
+      p.vy+=(dy*speed/(d||1)-p.vy)*blend;
+      moveOnCourt(p,dt,side,protect);
+      if((p.x===-13&&p.vx<0)||(p.x===13&&p.vx>0))p.vx=0;
+      if((side*p.y===2&&side*p.vy<0)||(side*p.y===26.5&&side*p.vy>0))p.vy=0;
+      p.step+=Math.hypot(p.vx,p.vy)*dt*1.18;
+      p.swing=Math.max(0,p.swing-dt);
+    }
+    function moveOnCourt(p,dt,side,brake=false){
+      const x=clamp(p.x+p.vx*dt,-13,13);
+      let depth=side*(p.y+p.vy*dt);
+      if(brake&&side*p.y>=kitchenLine&&Math.min(Math.abs(x),Math.abs(p.x))<=10.34&&
+        side*p.vy<0&&depth<kitchenStop){
+        depth=Math.max(depth,Math.min(side*p.y,kitchenStop));
+        p.vy=0;
+      }
+      p.x=x;
+      p.y=side*clamp(depth,2,26.5);
+    }
+    function netHeight(x){
+      return 2.833+Math.min(1,Math.abs(x)/10)*.167;
+    }
+    function safeFlight(from,x,y,margin){
+      const f=Math.abs(from.y)/(Math.abs(from.y)+y);
+      const netX=from.x+(x-from.x)*f;
+      if(f<=0||Math.abs(netX)>11.3)return 0;
+      return Math.sqrt(Math.max(0,(netHeight(netX)+radius+margin-from.z*(1-f)-radius*f)/
+        (.5*gravity*f*(1-f))));
+    }
+    function contact(p,b,side,extra){
+      if(side*b.y<.25||b.z<.35||b.z>4.85)return 0;
+      const distance=Math.hypot(b.x-p.x,(b.y-p.y)*1.08);
+      if(distance>reach+extra)return 0;
+      return clamp(1-.20*Math.abs(b.z-2.38)-.12*distance,.12,1);
+    }
+    function shotContact(p,b,side,shot,extra=.4){
+      if(shot==='drive'&&b.kind==='lob'&&b.vz<=.45&&b.z>=4.20&&b.z<=6.9&&side*b.y>.25){
+        const distance=Math.hypot(b.x-p.x,(b.y-p.y)*1.14);
+        if(distance<=2.65)return {quality:clamp(.92-distance*.16,.45,.92),overhead:true};
+      }
+      const quality=contact(p,b,side,extra);
+      return quality?{quality,overhead:false}:null;
+    }
+    function kitchenFault(p,side){
+      // Allow a small margin at the painted line for the character's foot animation.
+      return side*p.y<kitchenFaultDepth&&Math.abs(p.x)<=10;
+    }
+    function isLegalLanding(b){
+      const side=b.hitter===0?1:-1;
+      return Math.abs(b.x)<=10+radius&&b.y*side>0&&b.y*side<=22+radius&&
+        (b.stroke!==0||b.y*side>7+radius&&b.x*b.serveSide<=0);
+    }
+    function bounce(b){
+      b.bounces=1;b.z=radius;b.vz=Math.min(20,-b.vz*(.61+b.spin*.19));
+      const rebound=.77+b.spin*.14;
+      b.vx*=rebound;b.vy*=rebound;
+    }
+    function advance(b,dt){
+      b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt-.5*gravity*dt*dt;b.vz-=gravity*dt;
+    }
+    function findStance(p,ball){
+      // Predict a legal strike within a few steps. Getting into range is still manual.
+      const hand=ball.x<p.x?-1:1;
+      const immediate=shotContact(p,ball,-1,intent.shot);
+      if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces))
+        return {x:p.x,y:p.y,hand};
+      const b={...ball};
+      let best=null,cost=Infinity;
+      const step=1/60;
+      for(let t=0;t<=.72;t+=step){
+        const overhead=intent.shot==='drive'&&b.kind==='lob'&&b.vz<=.45&&b.z>=4.2&&b.z<=6.9;
+        if((b.bounces||b.stroke>=2)&&b.y<-.65&&b.z>.38&&(b.z<4.85||overhead)){
+          const x=clamp(b.x-hand*(overhead?.62:1.28),-13,13);
+          // Assistance cannot carry a player who is outside the kitchen across its line for a volley.
+          const boundary=!b.bounces&&-p.y>=kitchenLine?-kitchenStop:-2;
+          const y=clamp(b.y-.8,-26.5,boundary);
+          const d=Math.hypot(x-p.x,y-p.y);
+          const value=d+t*2+Math.abs(b.z-(overhead?5.8:2.38))*.65-(overhead?1.25:0);
+          if(d<=4.65&&d<=(t+.09)*15&&value<cost){
+            best={x,y,hand};cost=value;
+          }
+        }
+        advance(b,step);
+        if(b.z<=radius&&b.vz<0){
+          if(b.bounces||!isLegalLanding(b))break;
+          bounce(b);
+        }
+      }
+      return best;
+    }
+    function strikeTime(player,ball,position){
+      const p={...player},b={...ball},step=1/120;
+      let best=-Infinity,when=0,last=0,contactPosition=[ball.x,ball.y,ball.z],volley=!ball.bounces,overhead=false;
+      for(let t=0;t<.84;t+=step){
+        const hit=(b.bounces||b.stroke>=2)&&shotContact(p,b,-1,intent.shot);
+        if(hit){
+          if(b.bounces&&volley&&best>-Infinity)break; // An available volley takes priority over waiting for a bounce.
+          last=t;
+          const grade=hit.quality-t*.22+(hit.overhead?.54:0);
+          if(grade>best){
+            best=grade;when=t;
+            contactPosition=[b.x,b.y,b.z];volley=!b.bounces;overhead=hit.overhead;
+          }
+        }
+        move(p,position.x,position.y,step,15,-1,!b.bounces&&b.stroke>=2);
+        advance(b,step);
+        if(b.z<=radius&&b.vz<0){
+          if(b.bounces||!isLegalLanding(b))break;
+          bounce(b);
+        }
+      }
+      return {at:state.clock+when,last:state.clock+last,contact:contactPosition,volley,overhead};
+    }
+    function shotTarget(p,shot,power){
+      const x=aimX*8.75;
+      let y=shot.depth+(power-.55)*(shot===shots.dink?4:7.2)+aimDepth*(shot===shots.dink?2.3:5);
+      if(shot===shots.dink&&p.y<-14)y+=2.1;
+      return [x,clamp(y,2,21.5)];
+    }
+    function respond(){
+      const p=state.players[0],b=state.ball;
+      if(state.phase!=='rally'||b.hitter===0)return false;
+      if(!b.bounces&&b.stroke<2)return false;
+      const hit=shotContact(p,b,-1,intent.shot);
+      if(!hit)return false;
+      if(!b.bounces&&kitchenFault(p,-1)){
+        finish(1,'Kitchen volley fault. You were inside the line before the volley');return true;
+      }
+      const quality=hit.quality,shot=hit.overhead?smash:shots[intent.shot];
+      state.power=clamp(.41+(intent.releasePower??state.charge)*1.35,.41,1);
+      const offset=(intent.releasedAt??state.clock)-stance.contactAt;
+      // Still holding when the swing comes after the green window closes counts as overheld.
+      // The swing can be forced before overholdWindow when the ball is about to leave reach.
+      const holding=intent.releasedAt===null;
+      const overheld=offset>=overholdWindow||holding&&offset>perfectWindow;
+      const perfect=intent.releasedAt!==null&&Math.abs(offset)<=perfectWindow;
+      const good=intent.releasedAt!==null&&Math.abs(offset)<=goodWindow;
+      const early=offset<-goodWindow;
+      const grade=overheld?'Overheld':perfect?'Perfect timing':good?'Good timing':early?'Early release':'Late release';
+      let [x,y]=shotTarget(p,shot,state.power);
+      const error=(random()-.5)*(1-quality)*(perfect?1.6:good?4.2:5.9)*(.7+state.power);
+      x+=error;
+      if(perfect){
+        x=clamp(x,-9.45,9.45);
+        if(shot===shots.dink)y=Math.max(2.4,y-.6);
+        if(shot===shots.lob)y=Math.min(21.5,y+1.4);
+      }
+      if(early){
+        x=clamp(x*.62,-7.5,7.5);
+        y=shot===shots.dink?Math.max(5.75,y):Math.max(10.5,y-2.45);
+      }
+      const volleys=!b.bounces;
+      if(overheld){
+        x=clamp(x,-9.2,9.2);
+        if(shot!==shots.dink)y=25.75;
+      }
+      const natural=flightTime(b,x,y,shot,state.power);
+      let flight=natural;
+      if(overheld&&shot!==shots.dink)flight=Math.max(natural,safeFlight(b,x,y,.35));
+      else if(perfect)flight=Math.max(natural*(shot===shots.lob?.91:.82),safeFlight(b,x,y,.19));
+      else if(early)flight=Math.max(natural*1.11,safeFlight(b,x,y,.45));
+      if(hit.overhead)flight=Math.max(safeFlight(b,x,y,.24),flight);
+      launch(0,b,[x,y],shot,state.power,b.stroke+1,flight);
+      state.ball.replyQuality=perfect?'weak':early?'attack':'strong';
+      if(overheld){
+        state.ball.overheld=true;
+        if(shot===shots.dink){
+          // A late dink arrives below the tape. Leave the usual collision to call the fault.
+          const fraction=-b.y/(y-b.y),time=flight*fraction;
+          const height=netHeight(b.x+(x-b.x)*fraction)-.42;
+          state.ball.vz=(height-b.z+.5*gravity*time*time)/time;
+        }
+      }
+      if(perfect){
+        if(shot===shots.drive)state.ball.spin+=.15;
+        if(shot===shots.dink)state.ball.spin=-.14;
+      }
+      const meter=state.meter;
+      clearShot();
+      state.meter={...meter,grade,until:state.clock+.78};
+      pointer=null;
+      if(!overheld){state.returns++;state.streak++;}
+      state.feedbackTime=state.clock+1.12;
+      state.feedback=grade;
+      state.message=overheld?(shot===shots.dink?'Held too long. Dink stayed low.':'Held too long. Shot is sailing long.'):
+        hit.overhead?grade+' · Overhead smash.':perfect?'Perfect timing. Extra pace and control.':
+        early?'Early release. Get ready for an attacking reply.':grade+(volleys?' · Volley played.':' · Recover for the next ball.');
+      if(perfect)signal('perfect');
+      return true;
+    }
+    function dive(){
+      if(state.phase==='rally'&&state.ball.hitter===1&&!state.players[0].dive){
+        diveUntil=state.clock+.45;
+      }
+    }
+    function startDive(p,b,side,manual,targetX,targetY,runSpeed){
+      const behind=side*(b.y-p.y)>=-.55;
+      const escaping=(b.x-p.x)*b.vx+(b.y-p.y)*b.vy>0;
+      if(b.diveAttempted||(!manual&&(!b.bounces||(!behind&&!escaping))))return false;
+      const ball={...b},step=1/60;
+      const runner={...p};
+      let option=null;
+      for(let t=0;t<=.30;t+=step){
+        const dx=ball.x-p.x,dy=ball.y-p.y,d=Math.hypot(dx,dy);
+        const legal=ball.bounces||ball.stroke>=2&&!kitchenFault(p,side)&&side*ball.y>7.35;
+        const nearEdge=manual||d>reach+.35;
+        if(!manual&&legal&&contact(runner,ball,side,.4))return false;
+        // The lunge covers extra ground, but needs time to extend before the second bounce.
+        if(!option&&legal&&nearEdge&&ball.z>=.25&&ball.z<=3.8&&side*ball.y>2&&d>=2.4&&d<=Math.min(7.7,5.25+t*15))
+          option={age:0,x:dx/d,y:dy/d,saved:false};
+        if(!manual&&t>0)move(runner,targetX,targetY,step,runSpeed,side);
+        advance(ball,step);
+        if(ball.z<=radius&&ball.vz<0){
+          if(ball.bounces||!isLegalLanding(ball))break;
+          bounce(ball);
+        }
+      }
+      if(!option)return false;
+      b.diveAttempted=true;
+      p.dive=option;p.swing=0;
+      if(side===-1){
+        pointer=null;diveUntil=0;clearShot();
+        state.message='Diving for the ball…';
+      }else state.message='Opponent dives for the ball…';
+      signal('dive');
+      return true;
+    }
+    function diveStep(p,dt,side){
+      const dive=p.dive;
+      dive.age+=dt;
+      const speed=19*Math.max(0,1-dive.age/.49)**1.3;
+      p.vx=dive.x*speed;p.vy=dive.y*speed;
+      moveOnCourt(p,dt,side,p.volleyUntil>state.clock);
+      if(dive.age>=diveTime)p.dive=null;
+    }
+    function diveSave(p,b,side){
+      const hitter=side===-1?0:1;
+      if(p.dive.saved||p.dive.age>.45||b.hitter===hitter||b.z<.23||b.z>3.95||b.y*side<=.5||
+        (!b.bounces&&(b.stroke<2||kitchenFault(p,side)))||Math.hypot(b.x-p.x,b.y-p.y)>4.65)return false;
+      const x=clamp(-b.x*.20+(random()-.5)*2.5,-4.5,4.5),y=13.65;
+      const flight=Math.max(flightTime(b,x,-side*y,shots.lob,.40),safeFlight(b,x,y,1.25));
+      launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight);
+      if(hitter===0)state.ball.replyQuality='attack';
+      p.dive.saved=true;
+      if(hitter===0){state.returns++;state.streak++;}
+      state.feedback=hitter===0?'Diving save':'Opponent diving save';state.feedbackTime=state.clock+1.25;
+      state.message=hitter===0?'Lob saved. Recover for an attacking reply.':'Opponent saves it with a lob.';
+      return true;
+    }
+    function hitDown(){
+      if(state.phase==='done')return;
+      if(state.phase==='point'){
+        if(state.after<.47)return;
+        state.phase='ready';state.after=0;state.result=null;state.feedback='';placePlayers();
+        if(state.server===0)serve();
+        else state.message='Receive from the baseline.';
+        return;
+      }
+      if(state.phase==='ready'){
+        if(state.server===0)serve();
+        return;
+      }
+      if(state.ball?.hitter===1&&!stance&&!state.players[0].dive){
+        intent={shot:state.shot,releasePower:null,releasedAt:null};
+        state.setup='approach';
+      }
+    }
+    function hitUp(){
+      if(intent&&intent.releasedAt===null){
+        intent.releasePower=state.charge;
+        intent.releasedAt=state.clock;
+      }
+    }
+    function tick(dt){
+      state.clock+=dt;
+      const [p,cpu]=state.players;
+      if(state.phase==='point'||state.phase==='done'){
+        if(p.dive)diveStep(p,dt,-1);
+        if(cpu.dive)diveStep(cpu,dt,1);
+        state.after+=dt;
+        return;
+      }
+      if(state.phase==='ready'){
+        if(state.server===1){state.after+=dt;if(state.after>.68)serve();}
+        return;
+      }
+      if(state.feedback&&state.clock>=state.feedbackTime)state.feedback='';
+      if(state.meter?.until<=state.clock)state.meter=null;
+      const b=state.ball,receiving=b.hitter===0;
+      const dx=axis('d','arrowright','a','arrowleft'),dy=axis('w','arrowup','s','arrowdown');
+      const volleyApproach=!receiving&&Boolean(intent)&&!b.bounces&&b.stroke>=2&&b.y<3;
+      if(!p.dive&&!receiving&&diveUntil>state.clock)startDive(p,b,-1,true);
+      if(intent&&!stance){
+        stance=findStance(p,b);
+        if(stance){
+          const strike=strikeTime(p,b,stance);
+          stance.contactAt=strike.at;stance.lastAt=strike.last;
+          state.preparePose={kind:strike.overhead?'smash':strike.volley&&Math.abs(strike.contact[1])<13.5?'volley':intent.shot,
+            backhand:!strike.overhead&&stance.hand<0,contact:strike.contact,load:0,secondsLeft:strike.at-state.clock};
+          state.setup='aim';
+          p.form=stance.hand<0?'backhand':'forehand';
+          p.style=intent.shot;
+          pointer=null;
+        }
+      }
+      const manualX=dx?p.x+dx*3:pointer?.x??p.x,manualY=dy?p.y+dy*3:pointer?.y??p.y;
+      const runSpeed=down.has('shift')?16:12.55;
+      if(!p.dive&&!receiving&&(!stance||state.clock>stance.contactAt+meterTail)&&!contact(p,b,-1,.4)){
+        startDive(p,b,-1,false,manualX,manualY,runSpeed);
+      }
+      if(p.dive){
+        diveStep(p,dt,-1);
+        if(p.dive&&diveSave(p,b,-1))return;
+      }else if(stance){
+        state.charge=Math.min(.49,state.charge+dt);
+        state.preparePose.load=Math.min(1,state.charge*6);
+        state.preparePose.secondsLeft=stance.contactAt-state.clock;
+        aimX=clamp(aimX+dx*dt*2.7,-1,1);
+        aimDepth=clamp(aimDepth+dy*dt*2.7,-1,1);
+        move(p,stance.x,stance.y,dt,15,-1,volleyApproach);
+        state.target=shotTarget(p,shots[intent.shot],clamp(.41+(intent.releasePower??state.charge)*1.35,.41,1));
+        const release=intent.releasedAt;
+        const time=(release??state.clock)-stance.contactAt;
+        const marker=clamp((time+meterLead)/(meterLead+meterTail),0,1);
+        state.meter={marker,center:meterLead/(meterLead+meterTail),window:perfectWindow/(meterLead+meterTail),
+          armed:release===null,perfect:Math.abs(time)<=perfectWindow,grade:'',until:Infinity};
+        const hit=(b.bounces||b.stroke>=2)&&shotContact(p,b,-1,intent.shot);
+        const lastChance=Math.max(stance.contactAt,stance.lastAt-2*dt);
+        const due=release===null?Math.min(stance.contactAt+overholdWindow,lastChance):stance.contactAt-.023;
+        if(hit&&(state.clock>=due||release!==null&&!b.bounces&&state.clock+dt>=lastChance)&&respond())return;
+      }else{
+        move(p,manualX,manualY,dt,runSpeed,-1,volleyApproach);
+      }
+      const practice=state.mode==='practice';
+      const reacting=receiving&&(practice||shotClock>.17);
+      const recoveryDepth=practice?14.5:clamp(cpu.y,11.5,17);
+      const incomingDepth=reacting?clamp(b.land[1]+1.55,3.2,25):recoveryDepth;
+      const incomingX=reacting?clamp(b.land[0]+b.vx*.09,-11.8,11.8):clamp(p.x*.23,-2.4,2.4);
+      const runLimit=practice?15.4:12.45;
+      if(!cpu.dive&&reacting&&!b.overheld&&!contact(cpu,b,1,.12))
+        startDive(cpu,b,1,false,incomingX,incomingDepth,runLimit);
+      if(cpu.dive){
+        diveStep(cpu,dt,1);
+        if(cpu.dive&&diveSave(cpu,b,1))return;
+      }else{
+        move(cpu,incomingX,incomingDepth,dt,runLimit,1,reacting&&!b.bounces&&b.stroke>=2&&b.y>-3);
+      }
+      const attack=b.replyQuality==='attack';
+      const cpuHit=!cpu.dive&&receiving&&!b.overheld&&shotClock>.30&&
+        (b.bounces||b.stroke>=2&&!kitchenFault(cpu,1))
+        ? shotContact(cpu,b,1,attack?'drive':null,attack?.38:practice?.20:-.32):null;
+      if(cpuHit){
+        const weak=b.replyQuality==='weak',strong=b.replyQuality==='strong';
+        const short=b.y<8.5,attackDrive=attack&&!short;
+        const lob=!attack&&short&&p.y>-12&&random()<(strong?.23:.10);
+        const spin=cpuHit.overhead?smash:lob?shots.lob:short?shots.dink:practice||attackDrive?shots.drive:
+          !strong&&p.y<-14&&random()<.35?shots.dink:random()<.23?shots.slice:shots.drive;
+        const side=p.x>0?-1:1;
+        const aim=attack?side*(practice?6:8.5)+(random()-.5)*.65:
+          weak?clamp(p.x*.62+(random()-.5)*3,-5.8,5.8):
+          strong?(practice?side*4.2:side*7.45)+(random()-.5)*1.6:
+          practice?(random()-.5)*9:clamp(-p.x*.67+(random()-.5)*8,-8.25,8.25);
+        const depth=attack?(spin===shots.dink?2.8:p.y<-16?13.6:20.5):
+          spin===shots.lob?spin.depth:weak?(short?5.25:14.3):
+          strong?(short?3.4:practice?16.2:Math.min(21,spin.depth+2.6)):practice?15.2:spin.depth;
+        // A low kitchen contact needs enough loft to clear the tape.
+        const clear=safeFlight(b,aim,depth,weak?.64:.30);
+        if(clear<=2.02||!short){
+          const tight=short&&!attack&&!practice&&random()<(weak?.18:strong?.046:cpuHit.quality<.5?.16:.085);
+          const power=attack?.96:weak?.28:strong?.81:.42;
+          const natural=flightTime(b,aim,-depth,spin,power)*(attack?.82:weak?1.16:strong?.92:1);
+          const flight=tight?Math.max(.24,safeFlight(b,aim,depth,-.32)):Math.max(natural,clear);
+          launch(1,b,[aim,depth],spin,power,b.stroke+1,flight);
+          return;
+        }
+      }
+      shotClock+=dt;
+      const oldY=b.y,oldZ=b.z;
+      advance(b,dt);
+      if((oldY<0)!==(b.y<0)){
+        const t=-oldY/(b.y-oldY),z=oldZ+(b.z-oldZ)*t;
+        if(Math.abs(b.x)<=11.3&&z-radius<netHeight(b.x)){
+          signal('net');finish(1-b.hitter,b.overheld?'Held too long and dinked into the net':'Into the net');return;
+        }
+      }
+      if(b.z<=radius&&b.vz<0){
+        const targetSide=b.hitter===0?1:-1;
+        if(!b.bounces){
+          const inside=Math.abs(b.x)<=10+radius&&b.y*targetSide>0&&b.y*targetSide<=22+radius;
+          const legalServe=b.stroke!==0||(b.y*targetSide>7+radius&&b.x*b.serveSide<=0);
+          if(!inside||!legalServe){
+            finish(1-b.hitter,b.overheld?'Held too long and hit past the baseline':!inside?'Ball out':'Serve missed the diagonal box');
+            return;
+          }
+          bounce(b);
+          // Follow the bounce, including balls projected to carry beyond the baseline.
+          b.land=[b.x+b.vx*.23,b.y+b.vy*.23];
+          signal('bounce');
+        }else{finish(b.hitter,b.hitter===0&&b.stroke>0?'Winner':'Second bounce');return;}
+      }
+      if(Math.abs(b.y)>37||Math.abs(b.x)>27)finish(b.bounces?b.hitter:1-b.hitter,'Ball out of reach');
+      if(state.phase==='rally'&&(b.trail.length===0||state.clock-b.trail.at(-1).time>.023)){
+        b.trail.push({x:b.x,y:b.y,z:b.z,time:state.clock});
+        if(b.trail.length>8)b.trail.shift();
+      }
+    }
+    placePlayers();
+    return {state,down,tick,hitDown,hitUp,dive,aim:(x,y)=>{
+      if(stance){aimX=clamp(x/8.25,-1,1);aimDepth=clamp((y-11)/10,-1,1);}
+      else pointer={x:clamp(x,-13,13),y:clamp(y,-26.5,-2)};
+    },release:()=>{down.clear();clearShot();pointer=null;diveUntil=0;},shots};
+  }
+  return {match,shots,clamp,swingTime,diveTime};
+})();
+// Take a court-side view of the same hill mesh and landscape used by Explore.
+let pickleballHillCache;
+function pickleballHillBackdrop(){
+  const key=[W,H,ratio,elevationMode,routeLook.detail,routeLook.season,routeLook.afternoon,
+    $('graphics').value,Object.values(materialImages).filter(img=>img.naturalWidth).length].join('/');
+  if(pickleballHillCache?.key===key)return pickleballHillCache;
+  const savedCamera={...camera},wasWalking=walkView.active,wasFocused=focusView;
+  const savedLayers={social:layers.social,terrain:layers.terrain};
+  const previous=document.createElement('canvas');
+  previous.width=C.width;previous.height=C.height;
+  previous.getContext('2d').drawImage(C,0,0);
+  try{
+    const eye=centerOf(amenityModel.courts[0]),target=social.hillCenter;
+    const azimuth=gameAngle(eye,target)+.32,pitch=.025;
+    walkView.active=false;focusView=true;layers.social=true;layers.terrain=true;
+    Object.assign(camera,{azimuth,pitch,distance:1,z:13,
+      x:eye[0]+Math.sin(azimuth),y:eye[1]+Math.cos(azimuth)});
+    draw3D(true);
+    const image=document.createElement('canvas');
+    image.width=C.width;image.height=C.height;
+    image.getContext('2d').drawImage(C,0,0);
+    pickleballHillCache={key,image,horizon:(.5-cameraFocal()*Math.tan(pitch)/H)*image.height};
+    return pickleballHillCache;
+  }finally{
+    Object.assign(camera,savedCamera);Object.assign(layers,savedLayers);
+    walkView.active=wasWalking;focusView=wasFocused;
+    if(C.width!==previous.width||C.height!==previous.height){C.width=previous.width;C.height=previous.height;}
+    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(previous,0,0);
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+  }
+}
+
+/* Perspective court and joint-driven players, drawn over a cached outdoor backdrop. */
+// Local coordinates face down the court. The same right-handed rig is mirrored for the far player.
+const PickleballPose=(()=>{
+  const clamp=(v,min=0,max=1)=>Math.max(min,Math.min(max,v));
+  const ease=v=>{v=clamp(v);return v*v*(3-2*v);};
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const blend=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t));
+  const plus=(a,b,scale=1)=>a.map((v,i)=>v+b[i]*scale);
+  const magnitude=a=>Math.hypot(...a);
+  const direction=a=>{
+    const length=magnitude(a)||1;
+    return a.map(v=>v/length);
+  };
+  const dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0);
+  const across=(axis,bias)=>direction(plus(bias,axis,-dot(axis,bias)));
+  const strokes={
+    drive:{turn:.81,spread:1.05,sink:.36,step:.81,load:[1.67,-1.02,2.37],finish:[-1.08,1.14,4.48],grip:[.79,-.54,.30],end:[-.79,.41,.47],follow:.20},
+    dink:{turn:.18,spread:.87,sink:.52,step:.22,load:[1.02,.32,1.85],finish:[.58,1.42,2.72],grip:[.58,.73,-.34],end:[.46,.80,.39],follow:.16},
+    lob:{turn:.49,spread:.94,sink:.51,step:.56,load:[1.28,-.39,1.79],finish:[.30,1.13,5.17],grip:[.73,.31,-.56],end:[-.26,.27,.93],follow:.22},
+    slice:{turn:.58,spread:.90,sink:.39,step:.53,load:[1.29,-.44,4.15],finish:[.68,1.53,2.16],grip:[.84,-.43,.33],end:[.71,.68,-.16],follow:.19},
+    smash:{turn:.62,spread:1.02,sink:.03,step:.72,load:[1.10,-.46,5.72],finish:[-1.22,1.16,2.83],grip:[.20,-.47,.85],end:[-.83,.48,-.20],follow:.23},
+    volley:{turn:.13,spread:.83,sink:.30,step:.18,load:[.89,.69,3.05],finish:[.76,1.45,3.17],grip:[.58,.34,.74],end:[.51,.46,.72],follow:.12},
+    serve:{turn:.53,spread:.85,sink:.28,step:.79,load:[1.30,-1.04,1.99],finish:[-.72,1.35,4.14],grip:[.63,-.65,-.43],end:[-.39,.55,.74],follow:.23}
+  };
+  function bendJoint(a,b,upper,lower,bias){
+    const vector=plus(b,a,-1),axis=direction(vector);
+    const length=clamp(magnitude(vector),.05,upper+lower-.002);
+    const along=(upper*upper+length*length-lower*lower)/(2*length);
+    const bend=across(axis,bias);
+    return plus(plus(a,axis,along),bend,Math.sqrt(Math.max(0,upper*upper-along*along)));
+  }
+  function sample(p,side,clock,prep){
+    const readyHand=[.49,.82,3.13],readyPaddle=[.47,.28,.84];
+    const moving=clamp(Math.hypot(p.vx,p.vy)/10),gait=Math.sin(p.step)*moving;
+    const stroke=p.strokePose,elapsed=stroke?clock-stroke.at:Infinity;
+    const active=elapsed>=0&&elapsed<Pickleball.swingTime;
+    const swing=active?stroke:prep;
+    const ph=strokes[swing?.kind]??strokes.drive;
+    const handSide=swing?.backhand?-1:1;
+    const contact=swing?.contact??[p.x,p.y+side,2.65];
+    const ballZ=contact[2],low=clamp((2.9-ballZ)/2.45);
+    const charge=swing?.load??0;
+    const wind=active?0:ease(charge);
+    const accelerate=!active&&prep?.secondsLeft!==undefined?ease(1-prep.secondsLeft/.12):0;
+    const follow=active?ease(elapsed/ph.follow):0;
+    const recover=active?ease((elapsed-ph.follow)/(Pickleball.swingTime-ph.follow)):0;
+    const weight=active?1-recover:Math.max(wind,accelerate);
+    const coil=ph.turn*handSide*(active?mix(-.32,.73,follow)*(1-recover):mix(-wind,-.32,accelerate));
+    const bend=.18+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
+    const stride=ph.step*weight;
+    const hop=.082*Math.abs(gait)*(1-weight);
+    const shift=[side*p.vx*.016+handSide*stride*(active?mix(.13,-.22,follow):mix(.20,.13,accelerate)),
+      stride*(active?mix(.12,.85,follow):mix(-.16,.12,accelerate)),2.84-bend+hop];
+    const upperCenter=[shift[0]+handSide*.10*weight,shift[1]+.09+bend*.26,shift[2]+1.58];
+    const hip=pivot(shift,.84);
+    const shoulder=pivot(upperCenter,1);
+    function pivot(center,factor){
+      const w=factor===1?.63:.41,turn=coil*factor;
+      return [-1,1].map(s=>[center[0]+s*w*Math.cos(turn),center[1]+s*w*Math.sin(turn),center[2]]);
+    }
+    const legs=[-1,1].map((s,i)=>{
+      const lead=s===-handSide?1:-.63;
+      const foot=[s*(.47+ph.spread*.25*weight),lead*stride+s*.64*gait*(1-weight),.12+Math.max(0,-s*gait)*.29*(1-weight)];
+      const knee=bendJoint(hip[i],foot,1.46,1.42,[s*.27,1,0]);
+      return [hip[i],knee,foot];
+    });
+    const mirror=v=>[v[0]*handSide,v[1],v[2]];
+    const open=swing?.kind==='lob'||swing?.kind==='dink'||swing?.kind==='slice';
+    const shaftAtContact=direction(mirror(swing?.kind==='smash'?[.26,.07,.96]:open?[.77,.63,-.20]:[.78,.44,.46]));
+    const desiredBall=[side*(contact[0]-p.x),side*(contact[1]-p.y),ballZ];
+    const loaded=mirror(ph.load);
+    loaded[2]-=low*(swing?.kind==='slice'?.44:.68);
+    const finished=mirror(ph.finish);
+    finished[2]-=low*(swing?.kind==='dink'?.80:.32);
+    const contactHand=plus(desiredBall,shaftAtContact,-.76);
+    let shaft=blend(blend(readyPaddle,mirror(ph.grip),wind),shaftAtContact,accelerate);
+    let palm=blend(blend(readyHand,loaded,wind),contactHand,accelerate);
+    if(active){
+      shaft=blend(blend(shaftAtContact,mirror(ph.end),follow),readyPaddle,recover);
+      palm=blend(blend(contactHand,finished,follow),readyHand,recover);
+    }
+    if(p.dive){
+      const dot=[side*p.dive.x,side*p.dive.y];
+      palm=[dot[0]*1.65,dot[1]*1.39,3.65];
+      shaft=[dot[0],dot[1],.24];
+    }
+    const towards=plus(palm,shoulder[1],-1);
+    palm=plus(shoulder[1],direction(towards),Math.min(magnitude(towards),2.49));
+    const support=blend([-.76,.57,3.37],
+      swing?.kind==='smash'?[-.64,.73,5.24-weight*follow*1.85]:swing?.kind==='serve'?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],weight);
+    const arms=[
+      [shoulder[0],bendJoint(shoulder[0],support,1.28,1.25,[-1,.14,-.52]),support],
+      [shoulder[1],bendJoint(shoulder[1],palm,1.28,1.25,[.71,-.26,-1]),palm]
+    ];
+    shaft=direction(shaft);
+    const paddle=plus(palm,shaft,.76);
+    const paddleWidth=across(shaft,[shaft[1]+(open?.32:.64),-shaft[0],open?.52:.10]);
+    return {legs,arms,hip,shoulder,head:plus(upperCenter,[0,.035,.72]),paddle,shaft,paddleWidth};
+  }
+  return {sample};
+})();
+function pickleballCourt(canvas,hill){
+  const W=900,H=550, eyeY=-43,eyeZ=12.3,pitch=.237,focal=790;
+  const sin=Math.sin(pitch),cos=Math.cos(pitch),hx=W/2,hy=H*.435;
+  let bg,pixelRatio=0;
+  const project=(x,y,z=0)=>{
+    const d=(y-eyeY)*cos-(z-eyeZ)*sin,up=(y-eyeY)*sin+(z-eyeZ)*cos;
+    return [hx+x*focal/d,hy-up*focal/d,focal/d];
+  };
+  function groundPoint(x,y){
+    const slope=(hy-y)/focal,dy=eyeZ*(cos-slope*sin)/(sin-slope*cos);
+    const worldY=Number.isFinite(dy)&&dy>0?eyeY+dy:-2;
+    return [((x-hx)/focal)*(dy*cos+eyeZ*sin),worldY];
+  }
+  const g=canvas.getContext('2d');
+  WorldEnv3D.attach(canvas);
+  const rand=i=>{const n=Math.sin(i*91.347+4.2)*24672.445;return n-Math.floor(n);};
+  function ellipse(c,x,y,rx,ry,color,angle=0){
+    if(rx<=0||ry<=0)return;
+    c.beginPath();c.ellipse(x,y,rx,ry,angle,0,Math.PI*2);c.fillStyle=color;c.fill();
+  }
+  const shape=(c,ps,color)=>{
+    c.beginPath();
+    ps.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+    c.closePath();c.fillStyle=color;c.fill();
+  };
+  function line(c,a,b,color,width=1){
+    c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);
+    c.strokeStyle=color;c.lineWidth=width;c.stroke();
+  }
+  function courtQuad(c,x0,y0,x1,y1,color){
+    shape(c,[project(x0,y0),project(x1,y0),project(x1,y1),project(x0,y1)],color);
+  }
+  function drawBackground(){
+    const c=bg.getContext('2d');
+    c.setTransform(pixelRatio,0,0,pixelRatio,0,0);
+    const sky=c.createLinearGradient(0,0,0,260);
+    sky.addColorStop(0,'#81acd0');sky.addColorStop(.64,'#c4dde6');sky.addColorStop(1,'#eff0d9');
+    c.fillStyle=sky;c.fillRect(0,0,W,H);
+    for(let i=0;i<7;i++){
+      const x=rand(i+81)*W,y=18+rand(i+37)*78;
+      const cloud=c.createRadialGradient(x,y,0,x,y,75);
+      cloud.addColorStop(0,'#fffdf5a0');cloud.addColorStop(1,'#fffdf500');
+      ellipse(c,x,y,110,24,cloud);
+    }
+    const horizon=project(0,600)[1];
+    c.fillStyle='#8caa72';c.fillRect(0,horizon,W,H-horizon);
+    if(hill){
+      const {image,horizon:sourceHorizon}=hill;
+      const sourceScale=image.width/W,band=172;
+      const sourceY=Math.max(0,sourceHorizon-(horizon+19)*sourceScale);
+      const sourceHeight=Math.min(image.height-sourceY,band*sourceScale);
+      c.drawImage(image,0,sourceY,image.width,sourceHeight,0,0,W,sourceHeight/sourceScale);
+      const verge=c.createLinearGradient(0,band-48,0,band);
+      verge.addColorStop(0,'#8caa7200');verge.addColorStop(1,'#8caa72');
+      c.fillStyle=verge;c.fillRect(0,band-48,W,48);
+    }else for(let j=0;j<3;j++){
+      for(let i=0;i<47;i++){
+        const x=i*21+rand(i+j*400)*25-15, r=(14+rand(i+14+j*50)*22)*(j*.27+.62);
+        const base=horizon+j*12+rand(i+13)*5;
+        const tone=['#8aab80','#648a69','#476e55'][j];
+        for(let k=0;k<7;k++){
+          const px=x+(rand(i*19+k+j*100)-.5)*r*.93;
+          const ry=r*(.65+rand(i*2+k)*.5);
+          ellipse(c,px,base-ry*.65,r*.40,ry*.62,tone);
+        }
+      }
+    }
+    courtQuad(c,-17,-32,17,29,'#748d78');
+    const acrylic=c.createLinearGradient(0,172,0,H);
+    acrylic.addColorStop(0,'#54879c');acrylic.addColorStop(.54,'#377a91');acrylic.addColorStop(1,'#256479');
+    courtQuad(c,-10,-22,10,22,acrylic);
+    const kitchen=c.createLinearGradient(0,190,0,413);
+    kitchen.addColorStop(0,'#8caf8c');kitchen.addColorStop(1,'#668f79');
+    courtQuad(c,-10,-7,10,7,kitchen);
+    for(let i=0;i<3900;i++){
+      const x=rand(i*2+101)*33-16.5,y=rand(i*2+102)*57-29;
+      const [px,py,d]=project(x,y);
+      c.fillStyle=i%4===0?'#112d3c24':'#f5fff41f';
+      c.fillRect(px,py,Math.max(.4,d*.030),Math.max(.35,d*.018));
+    }
+    for(const x of [-10,10])courtQuad(c,x-.08,-22,x+.08,22,'#f3f2e4');
+    for(const y of [-22,-7,7,22])courtQuad(c,-10,y-.079,10,y+.079,'#f3f2e4');
+    courtQuad(c,-.075,-22,.075,-7,'#f3f2e4');courtQuad(c,-.075,7,.075,22,'#f3f2e4');
+    const fence=(a,b)=>{
+      const at=(t,z)=>project(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z);
+      shape(c,[at(0,0),at(1,0),at(1,7.8),at(0,7.8)],'#1b342119');
+      for(let t=0;t<1;t+=.012){
+        line(c,at(t,0),at(Math.min(1,t+.048),7.8),'#23423357',.55);
+        line(c,at(t,7.8),at(Math.min(1,t+.048),0),'#23423347',.55);
+      }
+      for(const z of [0,3.8,7.8])line(c,at(0,z),at(1,z),'#36594a',1.35);
+      for(let t=0;t<1.01;t+=.17)line(c,at(t,0),at(t,8.05),'#3c5e4d',2);
+    };
+    fence([-16,29],[16,29]);fence([-16,4],[-16,29]);fence([16,29],[16,4]);
+  }
+  function net(){
+    const at=(x,z)=>project(x,0,z);
+    const top=x=>2.833+Math.min(1,Math.abs(x)/10)*.167;
+    shape(g,[at(-10.8,.16),at(10.8,.16),at(10.8,3),at(0,2.833),at(-10.8,3)],'#172e30ab');
+    for(let i=0;i<=61;i++){
+      const x=-10.8+i*21.6/61;line(g,at(x,.16),at(x,top(x)),'#adcec673',.51);
+    }
+    for(let z=.18;z<2.8;z+=.21)line(g,at(-10.8,z),at(10.8,z),'#b9ccbd66',.59);
+    line(g,at(-10.85,3),at(0,2.833),'#eae9d9',2.7);
+    line(g,at(0,2.833),at(10.85,3),'#eae9d9',2.7);
+    for(const x of [-10.95,10.95]){
+      line(g,at(x,0),at(x,3.16),'#253d3e',4.4);
+      line(g,at(x+.06,.06),at(x+.06,3.12),'#9cb4a7',1);
+    }
+  }
+  function athlete(p,near,clock,prep){
+    const {x,y,dive}=p,side=near?1:-1;
+    const pose=PickleballPose.sample(p,side,clock,prep);
+    const lean=dive?Math.min(1,dive.age/.17,Math.max(0,(Pickleball.diveTime-dive.age)/.31)):0;
+    const angle=lean*1.48,tip=Math.sin(angle),upright=Math.cos(angle);
+    const lift=dive?Math.sin(Math.PI*Math.min(1,dive.age/.44))*1.22:0;
+    function point([u,v,z]){
+      if(!dive)return project(x+side*u,y+side*v,z);
+      const along=z-2.65,shift=along*tip;
+      return project(x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*1.88+lift));
+    }
+    const [px,py,k]=project(x,y,0);
+    const kit=near?['#eff7f0','#92cabc','#183e3a']:['#f0a282','#be624f','#452e31'];
+    const skin=near?'#bf8761':'#98674e',skinShade=near?'#955f45':'#744c3d';
+    ellipse(g,px+k*.57,py+k*.14,k*(1.08+lean*.7),k*.22,'#12363e55',-.14);
+    const limb=(a,b,width,color)=>{
+      g.lineCap='round';
+      line(g,a,b,'#24383a',width);
+      line(g,a,b,color,width*.83);
+    };
+    for(const leg of pose.legs){
+      const [hip,knee,foot]=leg.map(point);
+      limb(hip,knee,.39*k,kit[2]);
+      limb(knee,foot,.27*k,skinShade);
+      const [u,v,z]=leg[2];
+      line(g,foot,point([u,v+.29,z]),'#f1f1e7',.25*k);
+    }
+    const hips=pose.hip.map(point),shoulders=pose.shoulder.map(point);
+    const cloth=g.createLinearGradient(shoulders[0][0],shoulders[0][1],hips[1][0],hips[1][1]);
+    cloth.addColorStop(0,kit[0]);cloth.addColorStop(1,kit[1]);
+    shape(g,[shoulders[0],shoulders[1],hips[1],hips[0]],cloth);
+    line(g,shoulders[0],shoulders[1],kit[2],.10*k);
+    for(const arm of pose.arms){
+      const [shoulder,elbow,hand]=arm.map(point);
+      limb(shoulder,elbow,.28*k,kit[1]);limb(elbow,hand,.17*k,skin);
+    }
+    const offset=(v,t,w)=>v.map((n,i)=>n+pose.shaft[i]*t+pose.paddleWidth[i]*w);
+    line(g,point(pose.arms[1][2]),point(pose.paddle),'#243435',.10*k);
+    const paddleFace=(scale,color)=>shape(g,
+      [[-.43,-.23],[-.36,-.34],[.31,-.34],[.45,-.22],[.45,.22],[.31,.34],[-.36,.34],[-.43,.23]]
+      .map(([along,width])=>point(offset(pose.paddle,along*scale,width*scale))),color);
+    paddleFace(1,'#daf4cb');
+    paddleFace(.81,'#28554f');
+    line(g,point(offset(pose.paddle,.20,-.23)),point(offset(pose.paddle,.20,.23)),'#6ca797',.036*k);
+    const head=point(pose.head);
+    ellipse(g,head[0],head[1],.28*k,.34*k,skin);
+    ellipse(g,head[0],head[1]-.21*k,.32*k,.17*k,kit[2]);
+    line(g,[head[0]-k*.3,head[1]-.15*k],[head[0]+k*.34,head[1]-.15*k],kit[0],.065*k);
+  }
+  function ball(b){
+    if(!b)return;
+    for(const [i,t] of b.trail.entries()){
+      const [x,y,k]=project(t.x,t.y,t.z);
+      ellipse(g,x,y,.096*k,.096*k,'rgba(244,239,161,'+(i+1)*.041+')');
+    }
+    const [x,y,k]=project(b.x,b.y,b.z);
+    ellipse(g,x,y,k*.133,k*.133,'#e6e673');
+    ellipse(g,x-k*.033,y-k*.045,k*.054,k*.054,'#fff8c8');
+    for(const [dx,dy] of [[.036,.045],[-.047,.016],[.061,-.049]])
+      ellipse(g,x+dx*k,y+dy*k,Math.max(.5,k*.017),Math.max(.5,k*.017),'#7b852c');
+  }
+  let displayedWidth=900;
+  const resizeCourt=new ResizeObserver(([entry])=>{
+    displayedWidth=entry.contentRect.width;
+    if(lastState)draw(lastState);
+  });
+  resizeCourt.observe(canvas);
+  let lastState=null;
+  function draw(state){
+    lastState=state;
+    const scale=Math.min(2,Math.max(1,Math.round(displayedWidth/900*(window.devicePixelRatio||1)*4)/4));
+    if(pixelRatio!==scale){
+      pixelRatio=scale;
+      canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
+      bg=document.createElement('canvas');bg.width=canvas.width;bg.height=canvas.height;drawBackground();
+    }
+    g.setTransform(scale,0,0,scale,0,0);g.drawImage(bg,0,0,W,H);
+    if(state.target){
+      const [x,y,k]=project(...state.target);
+      ellipse(g,x,y,k*.56,k*.22,'#f3e88666');
+      g.strokeStyle='#fff0a0';g.lineWidth=2;
+      g.beginPath();g.ellipse(x,y,k*.57,k*.23,0,0,Math.PI*2);g.stroke();
+    }
+    const b=state.ball;
+    if(b&&state.phase==='rally'){
+      const [x,y,k]=project(b.x+.14,b.y+.2,0);
+      ellipse(g,x,y,.19*k,.052*k,'#132d3b5e');
+      if(b.hitter===1&&b.bounces===0){
+        const [bx,by,br]=project(...b.land);
+        g.strokeStyle='#f3efbcbd';g.lineWidth=1.5;
+        g.beginPath();g.ellipse(bx,by,Math.max(3,br*.3),Math.max(2,br*.105),0,0,Math.PI*2);g.stroke();
+      }
+    }
+    const prepFor=(p,player,side)=>{
+      if(state.phase==='ready'&&state.server===player)
+        return {kind:'serve',contact:[p.x,p.y+side*.38,2.15],load:.65};
+      if(player===0)return state.preparePose;
+      if(state.phase!=='rally'||!b||b.hitter!==0||b.stroke<2&&!b.bounces)return null;
+      const distance=Math.hypot(b.x-p.x,b.y-p.y);
+      if(distance>11||b.y<=0)return null;
+      const kind=b.y<8.5?'dink':b.bounces?'drive':'volley';
+      return {kind,backhand:b.x>p.x,contact:[b.x,b.y,b.z],load:Math.max(0,1-distance/11)};
+    };
+    const [nearPlayer,farPlayer]=state.players;
+    athlete(farPlayer,false,state.clock,prepFor(farPlayer,1,-1));
+    if(b&&b.y>0)ball(b);
+    net();
+    athlete(nearPlayer,true,state.clock,prepFor(nearPlayer,0,1));
+    if(b&&b.y<=0)ball(b);
+    if(state.phase==='ready'){
+      const p=state.players[state.server];
+      ball({x:p.x,y:p.y+(state.server===0?.6:-.6),z:2.15,trail:[]});
+    }
+    if(state.feedback&&state.feedback!==state.meter?.grade){
+      g.font='700 17px system-ui';g.textAlign='center';g.textBaseline='middle';
+      const width=g.measureText(state.feedback).width+33;
+      g.fillStyle='#172e2de6';g.beginPath();g.roundRect((W-width)/2,25,width,33,16);g.fill();
+      g.fillStyle='#f6f3db';g.fillText(state.feedback,W/2,42);
+    }
+    const meter=state.meter;
+    if(meter){
+      const width=282,x=(W-width)/2,y=H-44,track=width-28,left=x+14;
+      g.fillStyle='#142c2df5';g.beginPath();g.roundRect(x,y-26,width,57,11);g.fill();
+      g.font='700 18px system-ui';g.textAlign='center';g.textBaseline='middle';
+      const perfect=meter.grade==='Perfect timing'||meter.armed&&meter.perfect;
+      g.fillStyle=perfect?'#dcffae':meter.grade==='Overheld'?'#ffbaa7':'#f2f7e9';
+      g.fillText(meter.grade||(meter.armed?(perfect?'Release now':'Release in the green'):'Shot queued'),W/2,y-10);
+      g.fillStyle='#5d7474';g.beginPath();g.roundRect(left,y+6,track,10,5);g.fill();
+      g.fillStyle='#a8dd7d';g.fillRect(left+track*(meter.center-meter.window),y+6,track*meter.window*2,10);
+      g.strokeStyle='#1f402f';g.lineWidth=1;
+      g.beginPath();g.moveTo(left+track*meter.center,y+6);g.lineTo(left+track*meter.center,y+16);g.stroke();
+      const marker=left+track*meter.marker;
+      g.fillStyle=perfect?'#fbffcc':'#fff';
+      g.beginPath();g.roundRect(marker-2.5,y+2,5,18,2.5);g.fill();
+    }
+  }
+  return {draw,groundPoint,dispose:()=>resizeCourt.disconnect()};
+}
+let closePickleball=null,pickleExpanded=false;
+function startPickleball(mode='match'){
+  stopActivity();
+  const engine=Pickleball.match(mode),{state}=engine;
+  const shotKeys={j:'drive',k:'dink',l:'lob',i:'slice'};
+  let heldShotKey=null;
+  modal('<section class="pickleball"><div class="pickle-title"><div><p>Clubhouse courts</p><h2>Pickleball</h2></div>'+
+    '<div class="pickle-modes" aria-label="Game mode"><button id="pickleMatch">Singles</button>'+
+    '<button id="picklePractice">Practice</button><button id="pickleSound">Sound</button><button id="pickleExpand">Expand court</button></div></div>'+
+    '<div class="pickle-board" id="pickleScore" aria-label="Score"></div>'+
+    '<canvas id="pickleCourt" tabindex="0" aria-label="Pickleball court. Move with WASD, arrow keys, or by dragging. Press J to drive, K to dink, L to lob, I to slice, or Space for the selected shot. Once set, those movement controls aim the shot. Press Q to dive and lob."></canvas>'+
+    '<p id="pickleMessage" class="pickle-message" role="status"></p>'+
+    '<div class="pickle-inputs"><div class="pickle-shots" aria-label="Shot selection">'+
+    Object.entries(shotKeys).map(([key,name],i)=>'<button data-shot="'+name+'" aria-keyshortcuts="'+key.toUpperCase()+' '+(i+1)+'">'+
+      engine.shots[name].label+' <kbd>'+key.toUpperCase()+'</kbd></button>').join('')+
+    '</div><div class="pickle-shots"><button id="pickleDive" aria-keyshortcuts="Q">Dive <kbd>Q</kbd></button>'+
+    '<button id="pickleHit" class="primary">Serve</button></div></div>'+
+    '<p class="pickle-guide">Move toward the ball with WASD or drag. Press a shot key to swing. When your feet are set, WASD or dragging aims the shot. Release in the green for extra control. Overhold and you’ll hit long or dink into the net. Space uses the selected shot. Drive smashes a high lob in reach. After both opening bounces, volley from outside the kitchen. Your player brakes at the line. Q dives.</p>'+
+    '<footer class="pickle-footer"><button id="pickleBack">All activities</button>'+
+    '<button id="pickleRestart">Restart</button></footer></section>');
+  const dialog=$('dialog'),field=$('pickleCourt'),hit=$('pickleHit'),sound=$('pickleSound');
+  const court=pickleballCourt(field,pickleballHillBackdrop()),scoreboard=$('pickleScore');
+  const shotSounds=new Set(['serve','drive','dink','lob','slice','swing','bounce','net','point','dive','perfect','clap','smash']);
+  explorerAudio.setCourtMusic(true);
+  $('pickleDive').onclick=()=>{engine.dive();field.focus({preventScroll:true});};
+  function syncSound(){
+    const on=explorerAudio.isEnabled();
+    sound.textContent=on?'Sound on':'Sound off';
+    sound.setAttribute('aria-pressed',String(on));
+  }
+  sound.onclick=async ()=>{
+    await toggleExplorerSound();
+    syncSound();
+    field.focus({preventScroll:true});
+  };
+  syncSound();
+  dialog.classList.add('activity-dialog','pickleball-dialog');
+  const expand=$('pickleExpand');
+  function syncCourtSize(){
+    dialog.classList.toggle('pickle-expanded',pickleExpanded);
+    expand.textContent=pickleExpanded?'Shrink court':'Expand court';
+    expand.setAttribute('aria-pressed',String(pickleExpanded));
+  }
+  expand.onclick=()=>{
+    pickleExpanded=!pickleExpanded;
+    syncCourtSize();
+    field.focus({preventScroll:true});
+  };
+  syncCourtSize();
+  $('pickleMatch').setAttribute('aria-pressed',String(mode==='match'));
+  $('picklePractice').setAttribute('aria-pressed',String(mode==='practice'));
+  const buttons=[...dialog.querySelectorAll('[data-shot]')];
+  function pick(name){
+    state.shot=name;
+    for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.shot===name));
+    field.focus({preventScroll:true});
+  }
+  for(const b of buttons)b.onclick=()=>pick(b.dataset.shot);
+  pick('drive');
+  $('pickleMatch').onclick=()=>{if(mode!=='match')startPickleball('match');};
+  $('picklePractice').onclick=()=>{if(mode!=='practice')startPickleball('practice');};
+  $('pickleRestart').onclick=()=>startPickleball(mode);
+  $('pickleBack').onclick=()=>{stopActivity();activityMenu();};
+  const move=event=>{
+    const rect=field.getBoundingClientRect();
+    engine.aim(...court.groundPoint((event.clientX-rect.left)*900/rect.width,(event.clientY-rect.top)*550/rect.height));
+  };
+  field.onpointerdown=event=>{field.setPointerCapture(event.pointerId);move(event);};
+  field.onpointermove=event=>{if(field.hasPointerCapture(event.pointerId))move(event);};
+  hit.onpointerdown=event=>{hit.setPointerCapture(event.pointerId);engine.hitDown();};
+  hit.onpointerup=()=>{engine.hitUp();field.focus({preventScroll:true});};
+  hit.onpointercancel=engine.release;
+  hit.onclick=event=>{
+    if(state.phase==='done'){startPickleball(mode);return;}
+    if(event.detail===0){engine.hitDown();engine.hitUp();}
+  };
+  const movement=new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','shift']);
+  function keyDown(event){
+    if(event.metaKey||event.ctrlKey||event.altKey)return;
+    const key=event.key.toLowerCase();
+    if(key===' '&&event.target.closest('button'))return;
+    if(movement.has(key)){event.preventDefault();engine.down.add(key);}
+    else if(key==='q'){event.preventDefault();if(!event.repeat)engine.dive();}
+    else if(key===' '||Object.hasOwn(shotKeys,key)){
+      event.preventDefault();
+      if(event.repeat||heldShotKey)return;
+      if(state.phase==='done'){startPickleball(mode);return;}
+      if(key!==' ')pick(shotKeys[key]);
+      heldShotKey=key;
+      engine.hitDown();
+    }else if(/^[1-4]$/.test(key)){event.preventDefault();pick(buttons[Number(key)-1].dataset.shot);}
+  }
+  function keyUp(event){
+    const key=event.key.toLowerCase();
+    engine.down.delete(key);
+    if(key===heldShotKey){
+      event.preventDefault();
+      heldShotKey=null;
+      engine.hitUp();
+    }
+  }
+  function releaseKeys(){heldShotKey=null;engine.release();}
+  let frame=0,last=null,carry=0,maxRally=0,lastDrawnPhase,wasDiving=false;
+  function cleanup(){
+    cancelAnimationFrame(frame);
+    court.dispose();
+    explorerAudio.setCourtMusic(false);
+    document.removeEventListener('keydown',keyDown);
+    document.removeEventListener('keyup',keyUp);
+    document.removeEventListener('visibilitychange',releaseKeys);
+    window.removeEventListener('blur',releaseKeys);
+    dialog.removeEventListener('close',cleanup);
+    dialog.classList.remove('activity-dialog','pickleball-dialog','pickle-expanded');
+    closePickleball=null;
+  }
+  closePickleball=cleanup;
+  dialog.addEventListener('close',cleanup);
+  document.addEventListener('keydown',keyDown);
+  document.addEventListener('keyup',keyUp);
+  document.addEventListener('visibilitychange',releaseKeys);
+  window.addEventListener('blur',releaseKeys);
+  function render(now){
+    if(!dialog.open){cleanup();return;}
+    if(!document.hidden){
+      carry+=last===null?0:Math.min(.11,Math.max(0,(now-last)/1000));
+      const step=1/120;
+      while(carry>=step){engine.tick(step);carry-=step;}
+      for(const event of state.events.splice(0)){
+        if(shotSounds.has(event))activitySound('court-'+event);
+      }
+      if(state.streak>maxRally){maxRally=state.streak;activityBest('rally',maxRally);passportResult('rally',maxRally);}
+      const resultStyle=state.result?(state.result.playerWon?'win':'loss'):'';
+      if(scoreboard.dataset.result!==resultStyle)scoreboard.dataset.result=resultStyle;
+      gameText('pickleScore',mode==='match'?
+        'You '+state.score[0]+'   ·   '+state.score[1]+' Opponent     |     '+(state.server===0?'Your serve':'Opponent serves'):
+        'Returns '+state.returns+'   ·   Rally '+state.streak+'   ·   Best '+savedActivityBests.rally);
+      const releaseNow=Boolean(state.meter?.armed&&state.meter.perfect);
+      gameText('pickleMessage',state.setup==='aim'?(releaseNow?'Release now.':'Feet set · Aim with WASD or drag.'):
+        state.setup==='approach'?'Shot ready · Move into range.':state.message);
+      gameText('pickleHit',state.phase==='done'?'Play again':state.phase==='point'?
+        state.server===0?'Serve next':'Receive next':state.phase==='ready'?state.server===0?'Serve':'Receiving':
+        state.setup==='aim'?(releaseNow?'Release now':'Aiming…'):state.setup==='approach'?'Shot ready':'Swing');
+      hit.classList.toggle('pickle-timed',releaseNow);
+      const diving=state.players.some(p=>p.dive);
+      if(state.phase==='rally'||diving||wasDiving||lastDrawnPhase!==state.phase){
+        court.draw(state);lastDrawnPhase=state.phase;wasDiving=diving;
+      }
+    }else carry=0;
+    last=document.hidden?null:now;
+    frame=requestAnimationFrame(render);
+  }
+  frame=requestAnimationFrame(render);
+}
+/* Small, replayable games with their own coordinates. Site geometry stays in feet. */

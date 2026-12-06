@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tools/check.sh)",
+      "Bash(tools/check.sh:*)",
+      "Bash(./tools/check.sh)",
+      "Bash(./tools/check.sh:*)",
+      "Bash(node tools/check.js:*)"
+    ]
+  }
+}

@@ -1,0 +1,488 @@
+/* Game controls use the Explorer's mapped geometry and its existing yard save. */
+const game={screen:'welcome',bike:null,seat:null,pose:null,feedback:0,greeting:null,map3D:false,mapFrame:null};
+const gameCatalog=['Patio','Dining table','Fire circle','Hot tub','Pergola','Playset','Playhouse','Trampoline',
+  'Tree','Hedge','Raised bed','Fence','Lounge chair','Soccer goal','Pickleball court','Shed'];
+const gameSymbols={
+  walk:'<path d="M13 4h.01M9 21l3-7 3 2 2 5M7 12l3-4 4 1 2 3h4M10 8l2 6"/><circle cx="13" cy="4" r="1.5"/>',
+  map:'<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15"/>',
+  yard:'<path d="M12 21v-8m0 3C6 16 4 13 4 8c5 0 8 3 8 8Zm0-2c0-5 3-8 8-8 0 5-3 8-8 8Z"/>',
+  games:'<path d="M7 7h10a4 4 0 0 1 4 4l.8 4a2.5 2.5 0 0 1-4.1 2.3L15 15H9l-2.7 2.3A2.5 2.5 0 0 1 2.2 15l.8-4a4 4 0 0 1 4-4Zm0 3v4m-2-2h4m7 0h.01m3 1h.01"/>',
+  sound:'<path d="M3 9v6h4l5 4V5L7 9Zm13 0a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/>',
+  menu:'<path d="M5 7h14M5 12h14M5 17h14"/>'
+};
+function gameIcon(icon){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+gameSymbols[icon]+'</svg>';
+}
+function gameAngle(a,b){return Math.atan2(b[0]-a[0],b[1]-a[1]);}
+let gameHomeAnchor,gameSeatAnchors;
+function gameHome(){
+  if(gameHomeAnchor)return gameHomeAnchor;
+  const paving=frontPaving3D();
+  return gameHomeAnchor={point:mid(mid(paving.driveway[2],paving.driveway[3]),mid(paving.driveway[5],paving.driveway[6])),yaw:Math.PI/2};
+}
+function gameSpots(){
+  if(gameSeatAnchors)return gameSeatAnchors;
+  const pond=community.water.find(w=>w.name==='Pond').outline;
+  const path=communityGreenway[1].path,trail=path[3],toward=centerOf(pond);
+  const yaw=gameAngle(trail,toward);
+  const pondSeat=[trail[0]+3.55*Math.sin(yaw),trail[1]+3.55*Math.cos(yaw)];
+  return gameSeatAnchors=[
+    {name:'Clubhouse bench',point:amenityModel.world(26.8,54.9),stand:amenityModel.world(26.8,52.8),look:amenityModel.world(27,47)},
+    {name:'Pond bench',point:pondSeat,stand:trail,look:toward,model:true}
+  ];
+}
+const gamePlaces=[
+  ['home','Home',''],
+  ['outlot','Backyard trail',''],
+  ['clubhouse','The clubhouse',''],
+  ['clubhouseRear','Clubhouse terrace',''],
+  ['pondTrail','Pond trail',''],
+  ['social','The Social','Planned']
+];
+function gameText(id,value){const el=$(id);if(el&&el.textContent!==value)el.textContent=value;}
+function gameToast(message){
+  game.feedback=performance.now()+3600;
+  const el=$('gameFeedback');el.textContent=message;el.hidden=false;
+}
+function gamePlaceName(point){
+  if(dist(point,gameHome().point)<100)return 'Lot 251 · Home';
+  if(point[0]>-330&&point[0]<230&&point[1]<26&&point[1]>-90)return 'Backyard trail';
+  if(dist(point,amenities.center)<205)return 'Clubhouse grounds';
+  if(dist(point,gameSpots()[1].point)<315)return 'Pond trail';
+  if(dist(point,social.hillCenter)<390)return 'The hillside';
+  if(dist(point,social.center)<425)return 'The Social';
+  return 'Olde Highlander';
+}
+function gamePose(){
+  return {point:[...walkView.point],yaw:walkView.yaw,pitch:walkView.pitch,mode:walkView.mode,seat:game.seat};
+}
+function gameApplyPose(pose){
+  gameSetTravel(pose.mode);
+  walkView.point=[...pose.point];walkView.yaw=pose.yaw;walkView.pitch=pose.pitch;
+  game.seat=pose.seat;walkView.ground=walkFloor(walkView.point);
+  if(game.seat)walkView.height=game.seat.eye??3.85;
+  audioViewChanged();gameHud();draw();
+}
+function gameSetTravel(value){
+  if(walkView.mode===value)return;
+  $('walkTravel').value=value;
+  $('walkTravel').onchange();
+}
+function gameParkBike(){
+  const {point,yaw}=walkView;
+  game.bike={point:[...point],yaw};
+  const candidates=[1,-1].map(side=>[point[0]+Math.cos(yaw)*2.3*side,point[1]-Math.sin(yaw)*2.3*side]);
+  walkView.point=candidates.find(canWalkTo)||[...point];
+  gameSetTravel('walk');
+}
+function gameToggleBike(){
+  if(!walkView.active)return;
+  if(walkView.mode==='bike'){
+    if(walkView.speed>6){gameToast('Slow down to park your bike.');return;}
+    gameParkBike();gameToast('Bike parked here.');
+  }else if(game.bike&&dist(walkView.point,game.bike.point)<8){
+    walkView.point=[...game.bike.point];walkView.yaw=game.bike.yaw;
+    game.bike=null;gameSetTravel('bike');gameToast('You’re on the bike.');
+  }else return;
+  walkView.ground=walkFloor(walkView.point);gameHud();draw();
+}
+function gameGoTo(place){
+  if(!walkView.active)gameView('explore');
+  if(walkView.mode==='bike')gameParkBike();
+  game.seat=null;clearWalkInput();
+  $('walkStart').value=place;
+  walkSpawn(place);C.focus({preventScroll:true});gameHud();
+}
+function gameFindBike(){
+  if(walkView.mode==='bike'&&walkView.active||!game.bike){gameToast('You’re riding your bike.');return;}
+  gameView('map');
+  game.map3D=false;
+  if(view3D)toggle3D(false,false);
+  [cx,cy]=game.bike.point;s=Math.max(.4,Math.min(W,H)/270);fitMode=false;gameSetChrome();draw();
+}
+let welcomeFrameSize='';
+// The intro scene circles slowly over the clubhouse, pond, hill and The Social.
+const welcomeOrbit={azimuth:-2.19,frame:null,last:0,drawn:0};
+function gameWelcomeCamera(reset=false){
+  if(!W||!H)return;
+  const key=W+'x'+H;
+  if(!reset&&key===welcomeFrameSize)return;
+  welcomeFrameSize=key;
+  const pitch=.62,focal=cameraFocal(),sp=Math.sin(pitch),cp=Math.cos(pitch);
+  const focusX=430,focusY=1080,radius=820;
+  // Fit a circle around the core at every heading, so the orbit never crops it.
+  let distance=0;
+  for(let i=0;i<16;i++){
+    const angle=i*Math.PI/8,dx=Math.cos(angle)*radius,dy=Math.sin(angle)*radius;
+    for(const azimuth of [0,Math.PI/4,Math.PI/2,Math.PI*3/4]){
+      const sin=Math.sin(azimuth),cos=Math.cos(azimuth),f=dx*sin+dy*cos;
+      const across=dy*sin-dx*cos,up=f*sp;
+      distance=Math.max(distance,Math.max(Math.abs(across)*focal/(W*.48),Math.abs(up)*focal/(H*.4))-f*cp);
+    }
+  }
+  Object.assign(camera,{x:focusX,y:focusY,z:30,azimuth:welcomeOrbit.azimuth,pitch,distance:Math.max(1300,distance)});
+}
+// About five minutes per turn, drawn at up to 30 frames a second. Still for reduced motion,
+// behind dialogs and in background tabs.
+function welcomeSpin(){
+  const spinning=()=>game.screen==='welcome'&&view3D&&!reducedMotion.matches&&!document.hidden&&!$('dialog').open;
+  if(welcomeOrbit.frame!==null||!spinning())return;
+  welcomeOrbit.last=0;
+  const run=now=>{
+    welcomeOrbit.frame=null;
+    if(!spinning())return;
+    const seconds=welcomeOrbit.last?Math.min(.1,(now-welcomeOrbit.last)/1000):0;
+    welcomeOrbit.last=now;
+    welcomeOrbit.azimuth=(welcomeOrbit.azimuth+seconds*.02)%(Math.PI*2);
+    camera.azimuth=welcomeOrbit.azimuth;
+    if(now-welcomeOrbit.drawn>=32){welcomeOrbit.drawn=now;draw();}
+    welcomeOrbit.frame=requestAnimationFrame(run);
+  };
+  welcomeOrbit.frame=requestAnimationFrame(run);
+}
+// Keep the intro motion and music in step with the screen and any open activity.
+function welcomeScene(){
+  welcomeSpin();
+  try{explorerAudio.setIntroMusic(game.screen==='welcome'&&!$('dialog').classList.contains('activity-dialog'));}catch{}
+}
+function gameSetChrome(){
+  for(const state of ['welcome','explore','map','yard','planner'])document.body.classList.toggle('game-'+state,state===game.screen);
+  for(const [id,state] of [['gameExplore','explore'],['gameMap','map'],['gameYard','yard']])
+    $(id).setAttribute('aria-pressed',String(game.screen===state));
+  $('gameWelcome').hidden=game.screen!=='welcome';
+  $('welcomeViewCaption').hidden=game.screen!=='welcome';
+  $('gameHud').hidden=game.screen!=='explore';
+  $('gameMapTools').hidden=!['map','yard'].includes(game.screen);
+  $('gameMapToggle').hidden=game.screen!=='map';
+  $('gameMapToggle').textContent=game.map3D?'2D map':'3D view';
+  $('gameShowBike').hidden=game.screen!=='map'||!game.bike;
+  $('gamePreviewYard').hidden=game.screen!=='yard';
+  $('gamePreviewYard').textContent=view3D?'Edit in 2D':'3D preview';
+  $('gamePlaceHint').hidden=game.screen!=='yard'||mode!=='Place';
+  if(mode==='Place')gameText('gamePlaceHint','Tap the yard to place '+pendingType);
+}
+function gameView(next){
+  if(game.screen===next)return;
+  if(game.screen==='map')game.mapFrame=view3D?{camera:{...camera}}:{center:[cx,cy],scale:s};
+  if(hillRide)finishHillRide();
+  if(typeof golfRound!=='undefined'&&golfRound)golfEnd();
+  if(walkView.active&&game.screen==='explore'){
+    game.pose=gamePose();exitWalk(false);
+  }
+  if(focusView)setFocusView(false);
+  game.screen=next;
+  if(next!=='yard'){mode='Move';draft=[];pendingType=null;}
+  $('plannerControls').querySelector('h1').textContent=next==='yard'?'My yard':'Lot 251';
+  panelHidden(false);gameSetChrome();resize();
+  if(next==='welcome'){
+    fitMode=false;trailWalk3D=false;
+    toggle3D(true,false);gameWelcomeCamera(true);
+    C.setAttribute('aria-label','3D neighborhood overview of Olde Highlander');
+  }else if(next==='explore'){
+    if(walkView.active)exitWalk(false);
+    if(game.pose)gameSetTravel(game.pose.mode);
+    enterWalk(game.pose);gameHud();
+  }else if(next==='map'){
+    toggle3D(game.map3D,false);
+    if(!game.mapFrame)fitCommunity();
+    else{
+      fitMode=false;
+      if(game.map3D)Object.assign(camera,game.mapFrame.camera);
+      else{
+        [cx,cy]=game.mapFrame.center;
+        s=game.mapFrame.scale;
+      }
+    }
+  }else if(next==='yard'){
+    tab='Objects';studyTool='';changeMode('Move');toggle3D(false,false);fit();
+    $('plannerControls').scrollTop=0;
+  }else{
+    tab='Plan';changeMode('Move');toggle3D(false,false);fit();
+  }
+  gameSetChrome();
+  (next==='welcome'?$('welcomeGames'):C).focus({preventScroll:true});
+  draw();
+  welcomeScene();
+}
+function gameMenu(){
+  if(game.screen==='welcome'){
+    if($('dialog').open)$('dialog').close();
+    $('welcomeGames').focus({preventScroll:true});
+    return;
+  }
+  if(typeof golfRound!=='undefined'&&golfRound)golfEnd();
+  if(hillRide)finishHillRide();
+  if(document.pointerLockElement===C)document.exitPointerLock();
+  const spots=gamePlaces.map(([place,name,detail])=>
+    '<button data-game-place="'+place+'">'+name+(detail?' · '+detail:'')+'</button>').join('');
+  const parked=game.bike?btn('gameLocateBike','Find my bike'):'';
+  modal('<div class="game-modal"><h2>Take a stroll</h2><button id="gamePlay" class="primary">Play activities</button><h3>Go somewhere</h3><div class="game-menu-list">'+spots+'</div>'+
+    '<div class="game-tools">'+btn('gameLots','Find a lot &amp; tour')+btn('gameSound','Sound')+btn('gameHelp','Controls')+parked+
+    btn('gameWelcomeBack','Welcome')+btn('gameFull','Full screen')+btn('gameSettings','Settings')+btn('gamePlanner','Planning tools')+'</div></div>');
+  $('modal').onclick=event=>{
+    const place=event.target.closest('[data-game-place]')?.dataset.gamePlace;
+    if(!place)return;
+    $('dialog').close();gameGoTo(place);
+  };
+  $('gamePlay').onclick=activityMenu;
+  $('gameSound').onclick=openSound;
+  $('gameLots').onclick=()=>lotFinder.open();
+  $('gameHelp').onclick=()=>{
+    modal('<div class="game-modal"><h2>Controls</h2>'+
+    '<p><strong>On foot</strong> · WASD to move, drag or use the arrow keys to look, Shift to run, Space to jump.</p>'+
+    '<p><strong>On the bike</strong> · W to pedal, A/D or arrow keys to steer, S or Space to brake. Release W to coast.</p>'+
+    '<p><strong>Nearby actions</strong> · E to use the highlighted action, B to ring the bike bell. On touchscreens, use the stick and the on-screen buttons.</p>'+
+    btn('gameBack','Back to menu')+'</div>');
+    $('gameBack').onclick=gameMenu;
+  };
+  $('gameSettings').onclick=()=>{
+    modal('<div class="game-modal"><h2>Settings</h2><label for="gameQuality">Graphics</label><select id="gameQuality">'+
+      '<option value="balanced">Balanced</option><option value="high">High detail</option><option value="light">Light (saves memory)</option><option value="classic">Classic</option></select>'+
+      '<label class="display-option"><input type="checkbox" id="gameAnimation"'+(displayPrefs.activity?' checked':'')+'> Neighborhood animation</label>'+
+      '<label class="display-option"><input type="checkbox" id="gameCrossings"'+(displayPrefs.crossings?' checked':'')+'> Illustrative crosswalks</label>'+
+      btn('gameBack','Back to menu')+'</div>');
+    $('gameQuality').value=$('graphics').value;
+    $('gameQuality').onchange=event=>{
+      $('graphics').value=event.target.value;$('graphics').onchange();
+      event.target.value=$('graphics').value;write('fieldplan-game-graphics',$('graphics').value);if(typeof OHDevice!=='undefined')OHDevice.chose($('graphics').value);
+    };
+    $('gameCrossings').onchange=event=>{
+      displayPrefs.crossings=event.target.checked;write(displayKey,displayPrefs);draw();
+    };
+    $('gameAnimation').onchange=event=>{
+      displayPrefs.activity=event.target.checked;write(displayKey,displayPrefs);draw();
+    };
+    $('gameBack').onclick=gameMenu;
+  };
+  if(game.bike)$('gameLocateBike').onclick=()=>{$('dialog').close();gameFindBike()};
+  $('gameWelcomeBack').onclick=()=>{$('dialog').close();gameView('welcome')};
+  $('gamePlanner').onclick=()=>{$('dialog').close();gameView('planner')};
+  $('gameFull').onclick=()=>{$('dialog').close();$('full').click()};
+}
+function gameAction(){
+  if(!walkView.active||game.screen!=='explore')return null;
+  if(hillRide)return {type:'stop-ride',label:'Stop ride'};
+  if(game.seat)return {type:'stand',label:'Stand up'};
+  if(walkView.mode==='bike')return {type:'park',label:'Park bike'};
+  const p=walkView.point;
+  const close=nearbyActivities(p);
+  if(game.bike)close.push({type:'mount',label:'Ride bike',distance:dist(p,game.bike.point),range:8});
+  if(layers.amenities||layers.green)for(const seat of gameSpots()){
+    if(seat.model?!layers.green:!layers.amenities)continue;
+    close.push({type:'sit',label:'Sit on the bench',distance:dist(p,seat.stand),range:7,seat});
+  }
+  if(displayPrefs.activity)for(const actor of liveActivity(neighborhoodTime(),layers)){
+    if(actor.kind!=='walk'&&actor.kind!=='bike')continue;
+    const distance=dist(p,[actor.x,actor.y]),relative=gameAngle(p,[actor.x,actor.y])-walkView.yaw;
+    if(distance<5||Math.cos(relative)>.17)
+      close.push({type:'wave',label:'Wave hello',distance,range:27,actor});
+  }
+  return close.filter(action=>action.type==='activity'||action.distance<=action.range).sort((a,b)=>a.distance-b.distance)[0]||null;
+}
+function gameInteract(){
+  const action=gameAction();
+  if(!action)return;
+  if(action.type==='activity'){startActivity(action.kind);return;}
+  if(action.type==='stop-ride'){finishHillRide();return;}
+  if(action.type==='mount'||action.type==='park'){gameToggleBike();return;}
+  if(action.type==='wave'){
+    game.greeting={id:action.actor.id,time:performance.now(),reply:performance.now()+560};
+    gameToast('You wave hello.');
+    setTimeout(()=>{
+      if(game.screen==='explore'&&walkView.active)gameToast('They wave back!');
+    },560);
+  }else if(action.type==='sit'){
+    game.seat=action.seat;
+    clearWalkInput();walkView.point=[...game.seat.point];walkView.yaw=gameAngle(game.seat.point,game.seat.look);
+    walkView.pitch=.065;walkView.height=3.85;walkView.ground=walkFloor(walkView.point);
+    gameToast(game.seat.name);
+  }else if(action.type==='stand'){
+    walkView.point=[...game.seat.stand];game.seat=null;
+    walkView.ground=walkFloor(walkView.point);requestWalkFrame();
+  }
+  C.focus({preventScroll:true});gameHud();draw();
+}
+function gameHud(){
+  if(game.screen!=='explore'||!walkView.active)return;
+  const action=gameAction(),button=$('gameInteract'),bike=walkView.mode==='bike';
+  button.hidden=!action;
+  if(action)gameText('gameInteractionText',action.label);
+  $('gameBell').hidden=!bike;
+  $('gameSpeed').hidden=!bike;
+  const speed=$('bikeSpeed').textContent;
+  gameText('gameSpeed',speed);
+  gameText('gamePlace',gamePlaceName(walkView.point));
+  gameText('gameHint',hillRide?'Blue slide ride':game.seat?'Look around and take a minute.':
+    bike?'W pedal · Release to coast · S brake':'WASD move · Drag to look');
+  if(game.feedback<performance.now())$('gameFeedback').hidden=true;
+}
+function gameBell(){
+  if(!walkView.active||walkView.mode!=='bike')return;
+  explorerAudio.effect('bell');
+  gameToast('Ring ring!');
+  C.focus({preventScroll:true});
+}
+function gameKeys(event){
+  if(game.screen!=='explore')return false;
+  const key=event.key.toLowerCase();
+  if(key==='escape'){
+    if(!document.pointerLockElement)gameMenu();
+    return true;
+  }
+  if(key==='e'||key==='b'){
+    event.preventDefault();
+    if(!event.repeat)(key==='e'?gameInteract:gameBell)();
+    return true;
+  }
+  if(game.seat&&['w','a','s','d',' ','arrowup','arrowdown'].includes(key)){
+    event.preventDefault();
+    if(!event.repeat)gameInteract();
+    return true;
+  }
+  return false;
+}
+function gameRenderPlan(){
+  if(game.screen!=='map')return;
+  const player=game.pose?.point,bike=game.bike?.point;
+  const together=player&&bike&&dist(player,bike)*s<13;
+  const markers=[];
+  if(player)markers.push([together?'You & bike':'You',player,'#28576b']);
+  if(bike&&!together)markers.push(['Your bike',bike,'#8c5332']);
+  if(displayPrefs.labels){
+    markers.push(['Home',[49,76],'#496746']);
+    if(layers.social&&s<.25)markers.push(['The Social',social.center,'#496746']);
+  }
+  const occupied=markers.map(([,point])=>{
+    const [u,v]=project(point);
+    return [u-7,v-7,u+7,v+7];
+  });
+  for(const [name,point,color] of markers){
+    const [x,y]=point,[u,v]=project(point);
+    if(u<0||u>W||v<0||v>H)continue;
+    ctx.beginPath();ctx.arc(x,y,5/s,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+    ctx.lineWidth=1.6/s;ctx.strokeStyle='#fff7da';ctx.stroke();
+    ctx.font='500 '+12/s+'px system-ui';
+    const half=ctx.measureText(name).width*s/2+3;
+    const options=[[0,-16],[half+9,0],[-half-9,0],[0,16]];
+    for(const [dx,dy] of options){
+      const l=u+dx-half,t=v+dy-7,r=u+dx+half,b=v+dy+7;
+      if(l<0||t<0||r>W||b>H||occupied.some(([a,c,d,e])=>l<d&&r>a&&t<e&&b>c))continue;
+      label(name,x+dx/s,y+dy/s,12/s,color,true);
+      occupied.push([l,t,r,b]);
+      break;
+    }
+  }
+}
+function gameYardUI(panel){
+  const picked=state.objects.find(o=>o.id===selection);
+  panel.innerHTML='<div class="game-yard-actions">'+btn('gameUndo','Undo')+btn('gameRedo','Redo')+'</div>'+
+    (yardRescued?'<div class="card"><p class="note">Your saved yard couldn’t be opened, so this is the starting layout. '+
+      'A copy of the old save is kept in this browser.</p>'+btn('gameRescue','Download old save')+'</div>':'')+
+    (picked?'<div class="card"><strong>'+esc(picked.name)+'</strong><div class="game-yard-actions">'+
+      btn('rotate','Rotate')+btn('dup','Copy')+btn('del','Remove')+'</div>'+
+      '<details><summary>Size</summary><div class="cols">'+[['w','Width (ft)'],['h','Depth (ft)']].map(([key,title])=>
+      '<label>'+title+'<input type="number" data-edit="'+key+'" min=".25" max="500" step=".25" value="'+picked[key]+'"></label>').join('')+'</div></details></div>':
+      '<p class="note">Pick something to place, or drag an object already in the yard.</p>')+
+    '<div class="game-catalog">'+gameCatalog.filter(name=>cat[name]).map(name=>'<button data-add="'+esc(name)+
+      '" aria-pressed="'+(pendingType===name)+'">'+esc(name)+'</button>').join('')+'</div>';
+  $('gameUndo').disabled=!history.length;$('gameRedo').disabled=!future.length;
+  $('gameUndo').onclick=()=>$('undo').click();$('gameRedo').onclick=()=>$('redo').click();
+  if(yardRescued)$('gameRescue').onclick=downloadUnreadableSaves;
+  if(picked){
+    $('rotate').onclick=()=>{checkpoint();picked.angle=(picked.angle+90)%360;update()};
+    $('dup').onclick=()=>{
+      if(state.objects.length>=500)return;
+      checkpoint();
+      const copy={...obj(picked.name,picked.x+3,picked.y+3,picked.w,picked.h),angle:picked.angle};
+      state.objects.push(copy);selection=copy.id;update();
+    };
+    $('del').onclick=()=>{checkpoint();state.objects=state.objects.filter(v=>v!==picked);selection=null;update()};
+  }
+  gameSetChrome();
+}
+function startGame(){
+  const home=gameHome(),heading=gameAngle(home.point,[50,138]);
+  const x=home.point[0]+Math.sin(heading)*5.4+Math.cos(heading)*1.35;
+  const y=home.point[1]+Math.cos(heading)*5.4-Math.sin(heading)*1.35;
+  game.bike={point:[x,y],yaw:heading};
+  $('walkStart').value='home';
+  $('gameExplore').innerHTML=gameIcon('walk')+'Explore';
+  $('gameMap').innerHTML=gameIcon('map')+'Map';
+  $('gameYard').innerHTML=gameIcon('yard')+'Yard';
+  $('gameMenu').innerHTML=gameIcon('menu')+'Menu';
+  $('gameExplore').onclick=()=>gameView('explore');
+  $('gameMap').onclick=()=>gameView('map');
+  $('gameYard').onclick=()=>gameView('yard');
+  $('gameMenu').onclick=gameMenu;
+  for(const [id,icon,action] of [
+    ['welcomeGames','games',activityMenu],['welcomeExplore','walk',()=>gameView('explore')],
+    ['welcomeMap','map',()=>gameView('map')],['welcomeYard','yard',()=>gameView('yard')],
+    ['welcomeSound','sound',openSound]
+  ]){
+    $(id).querySelector('.welcome-icon').innerHTML=gameIcon(icon);
+    $(id).onclick=action;
+  }
+  $('gameInteract').onclick=gameInteract;
+  $('gameBell').onclick=gameBell;
+  $('gameShowBike').onclick=gameFindBike;
+  $('gameMapToggle').onclick=()=>{
+    if(view3D){
+      [cx,cy]=groundAnchor3D([W/2,H/2])||[camera.x,camera.y];
+      const depth=camera.distance+camera.z/Math.max(.20,Math.sin(camera.pitch));
+      s=Math.max(.03,Math.min(70,cameraFocal()/Math.max(2,depth)));
+    }else{
+      trailWalk3D=false;
+      Object.assign(camera,{x:cx,y:cy,z:0,azimuth:Math.PI,pitch:1.49,
+        distance:Math.max(28,Math.min(7200,cameraFocal()/s))});
+    }
+    fitMode=false;
+    game.map3D=!view3D;
+    toggle3D(game.map3D,false);gameSetChrome();draw();
+  };
+  $('gamePreviewYard').onclick=()=>{
+    if(view3D){toggle3D(false,false);fit();}
+    else{changeMode('Move');toggle3D(true,false);preset3D('Backyard');}
+    gameSetChrome();
+  };
+  // device.js has already applied the saved pick (or a default that suits the device) with any safety limit.
+  const quality=read('fieldplan-game-graphics','balanced');
+  if(typeof OHDevice==='undefined'&&['balanced','high','light','classic'].includes(quality))$('graphics').value=quality;
+  gameSetChrome();
+  fitMode=false;
+  toggle3D(true,false);
+  C.setAttribute('aria-label','3D neighborhood overview of Olde Highlander');
+  resize();
+  setInterval(gameHud,170);
+}
+
+function gameWave(id){
+  const greeting=game.greeting;
+  if(!greeting||id!==greeting.id)return 0;
+  const seconds=(performance.now()-greeting.reply)/1000;
+  return seconds>0&&seconds<1.65?seconds:0;
+}
+function gameSceneProps(eye,terrain,put,visible){
+  if(hillRide&&($('graphics').value==='classic'||gpuFailed))SlideScene.classic(hillRide,put);
+  if(game.bike&&dist(eye,game.bike.point)<350&&visible([...game.bike.point,2],5)){
+    const {point:[x,y],yaw}=game.bike;
+    NeighborhoodMotion.drawActor({x,y,yaw,kind:'parked',color:'#43756b',step:0},put,terrain,true);
+  }
+  if(!layers.green)return;
+  const seat=gameSpots()[1];
+  if(dist(eye,seat.point)>350||!visible([...seat.point,2],5))return;
+  const yaw=gameAngle(seat.point,seat.look),[x,y]=seat.point;
+  const sin=Math.sin(yaw),cos=Math.cos(yaw),base=terrain(x,y);
+  function slab(r0,r1,f0,f1,z0,z1,color){
+    const p=(r,f,z)=>[x-r*cos+f*sin,y+r*sin+f*cos,base+z];
+    const box=[[r0,f0],[r1,f0],[r1,f1],[r0,f1]];
+    put(box.map(([r,f])=>p(r,f,z1)),color);
+    box.forEach(([r,f],i)=>{
+      const [t,g]=box[(i+1)%4];
+      put([p(r,f,z0),p(t,g,z0),p(t,g,z1),p(r,f,z1)],color);
+    });
+  }
+  for(const r of [-2,1.75])slab(r,r+.24,-.61,.58,0,1.38,'#354e40');
+  for(const f of [-.59,-.17,.25])slab(-2.49,2.49,f,f+.37,1.32,1.5,'#aa8255');
+  for(const r of [-2,1.75])slab(r,r+.20,-.76,-.59,1.44,3.02,'#3e5143');
+  for(const z of [1.85,2.29,2.73])slab(-2.49,2.49,-.78,-.61,z,z+.32,'#aa8255');
+}
