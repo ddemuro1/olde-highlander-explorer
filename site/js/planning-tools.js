@@ -487,17 +487,26 @@ function setFocusView(on){
   else if(on)$('endFocus').focus({preventScroll:true});
   else ($(displayReturn?.id)||$('displayMenu')).focus({preventScroll:true});
 }
-function openDisplay(){
-  const items=displayOptions.map(([key,title])=>'<label class="display-option"><input type="checkbox" data-display="'+key+'"'+
-    (displayPrefs[key]?' checked':'')+'> '+title+'</label>').join('');
-  modal('<h2>Display options</h2><div class="row">'+btn('startFocus','Focus view')+
-    btn('displayFull','Full screen')+btn('resetDisplay','Show all')+btn('displaySound','Sound')+'</div>'+items+
-    WorldEnv.menuHtml()+
-    '<h3>3D appearance</h3><label for="sceneDetail">Scene detail</label><select id="sceneDetail"><option value="route">Eye-level detail</option><option value="original">Original</option></select>'+
+// One settings dialog for every screen: time and weather first, then graphics, then what shows on screen.
+// back: a function to return to (the game menu); focus 'time' scrolls to time and weather.
+const displayScreenKeys=['labels','tools','nav','hints'],displayGraphicsKeys=['activity','crossings'];
+function openDisplay(back,focus){
+  if(typeof back!=='function')back=null;
+  const option=key=>'<label class="display-option"><input type="checkbox" data-display="'+key+'"'+
+    (displayPrefs[key]?' checked':'')+'> '+displayOptions.find(([k])=>k===key)[1]+'</label>';
+  modal('<div class="game-modal settings-panel"><h2>Settings</h2><div class="row settings-quick">'+btn('displayFull','Full screen')+
+    btn('startFocus','Focus view')+btn('displaySound','Sound…')+'</div>'+
+    '<section id="settingsTime">'+WorldEnv.menuHtml()+'</section>'+
+    '<h3>Graphics</h3><label for="settingsQuality">3D quality</label><select id="settingsQuality">'+
+      '<option value="balanced">Balanced</option><option value="high">High detail</option><option value="light">Light (phones, saves memory)</option><option value="classic">Classic</option></select>'+
+    displayGraphicsKeys.map(option).join('')+
+    '<h3>On screen</h3>'+displayScreenKeys.map(option).join('')+
+    '<div class="row">'+btn('resetDisplay','Show everything')+'</div>'+
+    '<p class="note">Focus view hides the header, sidebar and overlays. Press H or use Exit focus to return.</p>'+
+    '<details><summary>Lot 251 3D appearance</summary><label for="sceneDetail">Scene detail</label><select id="sceneDetail"><option value="route">Eye-level detail</option><option value="original">Original</option></select>'+
     '<label for="routeSeason">Lot 251 tree cover</label><select id="routeSeason"><option value="photo">Photo reference</option><option value="summer">Summer</option><option value="leaf-off">Leaf-off</option></select>'+
     '<label for="routeLight">Lighting</label><select id="routeLight"><option value="day">Neutral daylight</option><option value="late">Late afternoon</option></select>'+
-    '<p class="note">Tree sizes, individual locations, curb heights, and finishes are illustrative.</p>'+
-    '<p class="note">Focus view hides the header, sidebar and map overlays. Press H or use Exit focus to return.</p>');
+    '<p class="note">Tree sizes, individual locations, curb heights, and finishes are illustrative.</p></details></div>');
   for(const control of $('modal').querySelectorAll('[data-display]')){
     control.onchange=()=>{
       displayPrefs[control.dataset.display]=control.checked;
@@ -506,6 +515,13 @@ function openDisplay(){
     };
   }
   WorldEnv.bindMenu($('modal'));
+  const quality=$('settingsQuality');
+  quality.value=$('graphics').value;
+  quality.onchange=()=>{
+    $('graphics').value=quality.value;$('graphics').onchange();
+    quality.value=$('graphics').value;write('fieldplan-game-graphics',$('graphics').value);
+    if(typeof OHDevice!=='undefined')OHDevice.chose($('graphics').value);
+  };
   $('sceneDetail').value=routeLook.detail?'route':'original';
   $('routeSeason').value=routeLook.season;
   $('routeLight').value=routeLook.afternoon?'late':'day';
@@ -517,7 +533,7 @@ function openDisplay(){
   $('routeSeason').onchange=event=>{routeLook.season=event.target.value;routeLook.detail=true;$('sceneDetail').value='route';applyRouteLook()};
   $('routeLight').onchange=event=>{routeLook.afternoon=event.target.value==='late';routeLook.detail=true;$('sceneDetail').value='route';applyRouteLook()};
   $('startFocus').onclick=()=>{$('dialog').close();setFocusView(true)};
-  $('displaySound').onclick=openSound;
+  $('displaySound').onclick=()=>openSound(()=>openDisplay(back));
   $('displayFull').onclick=()=>{$('dialog').close();$('full').click()};
   $('resetDisplay').onclick=()=>{
     for(const [key] of displayOptions)displayPrefs[key]=true;
@@ -525,8 +541,10 @@ function openDisplay(){
     applyDisplay();
     for(const control of $('modal').querySelectorAll('[data-display]'))control.checked=true;
   };
+  gameMenuBack(back);
+  if(focus==='time')$('envClock')?.focus({preventScroll:true});
 }
-$('displayMenu').onclick=openDisplay;
+$('displayMenu').onclick=()=>openDisplay();
 $('endFocus').onclick=()=>setFocusView(false);
 document.addEventListener('keydown',event=>{
   if(event.defaultPrevented||$('dialog').open||document.pointerLockElement||

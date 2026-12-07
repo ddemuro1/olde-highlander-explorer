@@ -44,3 +44,8 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
   (rerun it whenever `surroundings.js` changes; `--svg file.svg` draws the routes for checking). Directions,
   lanes, speeds and volumes are estimates by road class. Check views: `view=region:<n>` (a highway car),
   `region:truck:<n>`, `region:walker:<n>`, or any orbit view with `cam=x,y,distance,azimuth,pitch`.
+- The Lot 251 Birchwood interior (all three floors) is `site/js/house-interior.js`. First-floor walls are in
+  `site/data/interior-birchwood.js`; the second floor and basement are in `site/data/interior-birchwood-levels.js`,
+  which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
+  Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
+  `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).

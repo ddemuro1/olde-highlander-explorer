@@ -31,5 +31,8 @@ else
   run region-night   "hour=20.5&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
   run region-day     "hour=13&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
   run region-car     "hour=12&view=region:3&graphics=high&t=150"
+  run inside-great    "hour=13&view=inside:great&graphics=high&t=150"
+  run inside-loft     "hour=21&view=inside:loft&graphics=high&t=150"
+  run inside-basement "hour=13&view=inside:basement&graphics=high&t=150"
 fi
 exit $status

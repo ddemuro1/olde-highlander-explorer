@@ -13,6 +13,9 @@
                              (region-traffic.js), the n-th nearest; region:truck:<n> a truck, region:walker:<n> a person
      &cam=x,y,d,az,pitch     orbit: then place the camera freely (target x,y in plan feet, distance, azimuth and
                              pitch in degrees), e.g. cam=2600,-400,2400,140,22 looks over Highway 16
+                             inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
+                             kitchen, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
+                             suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementStair)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
@@ -64,6 +67,7 @@
     const region=typeof gpuCache!=='undefined'&&gpuCache?.region?gpuCache.region.stats():{};
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,...region,
+      interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -87,6 +91,15 @@
         document.getElementById('orbitNeighborhood')?.click();
         setupDone=true;draw();
         meetRegion(Date.now(),view.split(':').slice(1));
+        return;
+      }
+      if(kind==='inside'){
+        gameView('explore');
+        if(!HouseInterior.goTo(target||'foyer'))errors.push('check: no interior spot '+target);
+        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+        setupDone=true;draw();
+        setTimeout(()=>{HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;draw()},1500);
+        setTimeout(()=>{ready=true;draw()},6000);
         return;
       }
       if(kind==='orbit'){
@@ -186,6 +199,7 @@
       row('Streetlamps lit',s.streetlamps??'–')+
       row('Porch / garage lights',s.fixturesLit??'–')+
       row('Regional traffic',s.regionBuilt!==undefined?s.regionVehicles+' vehicles · '+s.regionWalkers+' people':'–')+
+      (s.interior?.active?row('Interior',s.interior.level+' · '+(s.interior.room||'–')+' · '+Math.round(s.interior.triangles/1000)+'k tris'):'')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+
       (errors.length||shaderErrors.length?'<p>'+[...shaderErrors,...errors].slice(-2).map(e=>e.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')).join('<br>')+'</p>':'');
   }
