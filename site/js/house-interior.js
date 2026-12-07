@@ -1100,7 +1100,7 @@ const HouseInterior=(()=>{
     state.sheltered=inFoot?(room?.kind==='garage'?.55:1):0;
     // the yard's grass blades would stand up through the garage slab: hold them back while the visitor is in there
     if(host.verge&&!host.verge.interiorWrapped){const update=host.verge.update;host.verge.update=(x,y,v)=>update(x,y,v&&!state.hideGrass);host.verge.interiorWrapped=true;}
-    state.hideGrass=wantInterior&&room?.kind==='garage';
+    state.hideGrass=wantInterior&&(room?.kind==='garage'||level==='basement'||z<-.8||atBasementStair);
     updateBadge(room,wantInterior&&inFoot,level,areaName(level,x,y,room));
     applyLighting(b);
     animateDoors(b,[x,y],z);
