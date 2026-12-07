@@ -454,7 +454,7 @@ const InteriorDesign=(()=>{
   put(M,'foyer','Round entry rug','design',47.45,37.6,'S',rug(4.6,4.6,'#a8a094','#8a6a4f'));
   put(M,'foyer','Bench by the basement door','design',50.0,33.5,'W',bench(3.6,D_.cognac,C.black));   // clear of the coat closet door (west wall) and the basement door
   put(M,'foyer','Mirror','design',50.9,33.5,'W',mirror(2.6,3.6,3.2,C.black));
-  put(M,'foyer','Coat closet','design',41.6,34.25,'E',{W:4.0,block:false,parts:[[0,0,5.6,1.9,4.0,.08,D_.walnut],[0,0,6.3,1.9,4.0,.08,D_.walnut],...[.4,.9,1.4,2.0,3.0,3.6].map(u=>[.3,u,5.0,.15,.15,.15,C.black])]});
+  put(M,'foyer','Coat closet: hanging rod, shelf above, shoe shelf','design',41.6,34.25,'E',{W:4.7,block:false,parts:[[0,0,6.4,4.7,1.9,.06,C.laminate],[.1,.9,5.7,4.5,.06,.06,C.nickel],[0,0,.9,4.7,1.5,.05,C.laminate],[.3,.3,6.46,.9,1.2,.5,'#e9e4d8'],[1.5,.3,6.46,.8,1.2,.4,'#d9d3c6']]});
   // ---- Garage
   put(M,'garage','Workbench and pegboard','design',.5,44.5,'E',{W:7,block:true,parts:[[0,0,0,7,2,3.0,'#8d8b84'],[0,0,3.0,7,2.1,.15,D_.oak],[0,0,4.0,7,.06,3,'#c6b896'],[0,0,0,.1,.1,.1,'#000']]});
   put(M,'garage','Storage shelving','design',.5,51.5,'E',shelving(4.5,{H:7,Dp:1.6,n:5,color:'#9a9d9f',seed:20}));

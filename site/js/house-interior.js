@@ -916,7 +916,7 @@ const HouseInterior=(()=>{
       for(const item of design.items()){
         const lz=LEVEL_Z[item.level]??0;
         for(const [x,y,z,w,d,h,c,s] of item.parts){
-          if(simple&&w*d*h<.06&&s!=='lamp')continue;
+          if(simple&&w*d*h<.06&&s!=='lamp'&&Math.max(w,d,h)<.8)continue; // thin but large panels (sink walls, shelves) stay
           if(s==='cyl')cylBox(decor,x,y,lz+z,w,d,h,c,null,simple?6:10);
           else if(s==='glass')box(glass,x,y,lz+z,x+w,y+d,lz+z+h,'#ffffff');
           else if(s==='lamp')box(lamps,x,y,lz+z,x+w,y+d,lz+z+h,c);
