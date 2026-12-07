@@ -219,9 +219,10 @@ const InteriorDesign=(()=>{
     if(shelf)for(let i=0;i<3;i++)p.push([.3+i*(W-.6)/3,.1,H-1.23,(W-.6)/3-.15,.9,.55,[D_.linen,D_.greige,D_.white][i%3]]);
     return {W,parts:p,block:false};
   }
-  function shelving(W,{H=7,Dp=1.2,n=5,color=C.laminate,stuff=true,seed=3}={}){
+  const LINENS=['#e9e4d8','#f1ece1','#d9d3c6','#cfc8b8','#dcd6c8'];
+  function shelving(W,{H=7,Dp=1.2,n=5,color=C.laminate,stuff=true,seed=3,goods:goodsIn=null}={}){
     const p=[[0,0,0,.06,Dp,H,color],[W-.06,0,0,.06,Dp,H,color]];
-    const goods=['#d9c9a8','#e9e4d8','#a4593a','#5f7a4a','#c49a45','#8d6e52','#f1ece1','#3f4e66'];
+    const goods=goodsIn||['#d9c9a8','#e9e4d8','#a4593a','#5f7a4a','#c49a45','#8d6e52','#f1ece1','#3f4e66'];
     for(let i=0;i<n;i++){const z=.6+i*(H-.8)/(n-1);p.push([0,0,z,W,Dp,.06,color]);
       if(stuff&&i<n-1){let u=.15,k=seed+i*5;while(u<W-.5){const w=.35+((k*7)%3)*.2,h=.45+((k*3)%4)*.15;if(k%4)p.push([u,.15,z+.06,w,Dp-.3,h,goods[k%goods.length]]);u+=w+.08;k++;}}}
     return {W,parts:p,block:false};
@@ -293,26 +294,32 @@ const InteriorDesign=(()=>{
     add(M,'kitchen','South wall: 36" French-door refrigerator with Briar panels and RW3733B, base and uppers','drawing',sp,{block:true});
     // island: DWEP3DISH, RSB36B (Neoroc 60/40, Kohler Bellera faucet), B18TB double trash; 34.25" half wall; 2 ft seating overhang
     const isl=[];
-    isl.push(...place(37.875,17.31,'W',6.62,[[0,0,0,6.62,2,.35,C.black],[0,0,.35,6.62,2,2.53,C.briar],
+    isl.push(...place(37.875,17.31,'W',6.62,[[0,0,0,6.62,2,.35,C.black],[0,0,.35,2.0,2,2.53,C.briar],[2.0,0,.35,2.9,2,1.5,C.briar],[4.9,0,.35,1.72,2,2.53,C.briar],   // base cabinet, open under the bowls
+      
       [.05,2,.4,1.9,.04,2.4,C.stainless],[.15,2.05,2.5,1.6,.05,.07,C.stainlessDark],             // dishwasher (north end)
       [2.0,2,.4,2.9,.04,1.8,C.briar],[2.05,2,2.35,2.8,.04,.45,C.briar],                            // sink base
       [5.0,2,.4,1.55,.04,2.4,C.briar],[5.2,2.04,2.5,1.15,.04,.04,C.nickel]]));                    // trash pull-out
-    isl.push([35.75,13.85,2.88,5.0,7.0,.12,C.izaro]);                                            // quartz top over cabinets, half wall and overhang
-    // 60/40 undermount sink: rim, two recessed bowls (40 north, 60 south), divider, drains; Bellera pull-down faucet at the work (west) side
-    const sinkTop=3.0;
-    isl.push([36.1,15.95,sinkTop,1.8,2.75,.025,C.sinkGrey]);                                      // stone-edge flange
-    isl.push([36.5,16.05,sinkTop+.025,1.3,1.1,.012,'#3c3f41'],[36.5,17.3,sinkTop+.025,1.3,1.3,.012,'#3c3f41']); // bowl floors (dark)
-    isl.push([36.45,16.0,sinkTop+.025,1.4,.05,.02,'#8b8f91'],[36.45,18.6,sinkTop+.025,1.4,.05,.02,'#8b8f91'],
-             [36.45,16.0,sinkTop+.025,.05,2.65,.02,'#8b8f91'],[37.8,16.0,sinkTop+.025,.05,2.65,.02,'#8b8f91']); // inner lip
-    isl.push([36.45,17.19,sinkTop+.025,1.4,.1,.03,'#8b8f91']);                                    // divider
-    isl.push([37.1,16.5,sinkTop+.04,.22,.22,.012,'#222526','cyl'],[37.1,17.8,sinkTop+.04,.22,.22,.012,'#222526','cyl']); // drains
-    isl.push([36.2,17.15,sinkTop+.025,.3,.3,.06,C.stainless,'cyl']);                              // faucet base
-    isl.push([36.29,17.24,sinkTop+.08,.12,.12,1.05,C.stainless,'cyl']);                           // neck
-    isl.push([36.29,17.24,sinkTop+1.07,.8,.12,.1,C.stainless]);                                   // arched spout reaching over the divider
-    isl.push([37.0,17.22,sinkTop+.95,.16,.16,.22,C.stainlessDark,'cyl']);                         // spout head
-    isl.push([36.12,17.5,sinkTop+.025,.08,.08,.4,C.stainless,'cyl'],[36.12,17.5,sinkTop+.4,.3,.07,.07,C.stainless]); // side lever
-    isl.push([36.2,16.5,sinkTop+.025,.14,.14,.4,C.stainlessDark,'cyl']);                          // soap dispenser
-    isl.push([36.2,16.2,sinkTop+.025,.1,.1,.35,C.nickel,'cyl']);                                  // disposal air switch
+    // quartz top cut around the 60/40 bowls (x 36.35-37.8; 40 bowl y 16.1-17.25, 60 bowl y 17.35-18.8)
+    isl.push([35.75,13.85,2.88,.6,7.0,.12,C.izaro],[37.8,13.85,2.88,2.95,7.0,.12,C.izaro],[36.35,13.85,2.88,1.45,2.25,.12,C.izaro],
+             [36.35,18.8,2.88,1.45,2.05,.12,C.izaro],[36.35,17.25,2.88,1.45,.1,.12,C.izaro]);                                            // quartz top over cabinets, half wall and overhang
+    // 60/40 undermount sink: two real basins, 14" deep (floor at z 1.85), steel walls, drains, lip around the cut
+    const sinkTop=3.0,fl=1.85,wall='#9a9ea0',bowls=[[16.1,17.25],[17.35,18.8]];
+    for(const [y0,y1] of bowls){
+      isl.push([36.35,y0,fl,1.45,y1-y0,.02,'#3c3f41']);                                          // bowl floor
+      isl.push([36.35,y0,fl,.04,y1-y0,sinkTop-fl-.12,wall],[37.76,y0,fl,.04,y1-y0,sinkTop-fl-.12,wall],
+               [36.35,y0,fl,1.45,.04,sinkTop-fl-.12,wall],[36.35,y1-.04,fl,1.45,.04,sinkTop-fl-.12,wall]);  // bowl walls
+      isl.push([37.0,(y0+y1)/2-.11,fl+.02,.22,.22,.012,'#1d1f20','cyl']);                          // drain
+      isl.push([36.31,y0-.04,sinkTop,1.53,.04,.02,'#b3b7b9'],[36.31,y1,sinkTop,1.53,.04,.02,'#b3b7b9'],
+               [36.31,y0,sinkTop,.04,y1-y0,.02,'#b3b7b9'],[37.8,y0,sinkTop,.04,y1-y0,.02,'#b3b7b9']);     // lip on the counter
+    }
+    isl.push([36.35,17.25,sinkTop-.05,1.45,.1,.07,'#b3b7b9']);                                    // divider cap
+    isl.push([35.95,17.15,sinkTop,.3,.3,.06,C.stainless,'cyl']);                              // faucet base
+    isl.push([36.04,17.24,sinkTop+.06,.12,.12,1.05,C.stainless,'cyl']);                           // neck
+    isl.push([36.04,17.24,sinkTop+1.04,1.0,.12,.1,C.stainless]);                                   // arched spout reaching over the divider
+    isl.push([36.96,17.22,sinkTop+.82,.16,.16,.22,C.stainlessDark,'cyl']);                         // spout head
+    isl.push([36.0,17.55,sinkTop,.08,.08,.4,C.stainless,'cyl'],[36.0,17.55,sinkTop+.4,.3,.07,.07,C.stainless]); // side lever
+    isl.push([36.0,16.5,sinkTop,.14,.14,.4,C.stainlessDark,'cyl']);                          // soap dispenser
+    isl.push([36.0,16.25,sinkTop,.1,.1,.35,C.nickel,'cyl']);                                  // disposal air switch
     isl.push([38.75,13.95,0,2.0,6.9,.02,C.izaroVein,'flat']);                                    // shadow line under the overhang
     isl.push([40.55,14.0,0,.12,.12,2.88,C.briar],[40.55,20.5,0,.12,.12,2.88,C.briar]);           // overhang corbel posts
     isl.push([38.75,14.0,0,.06,6.6,2.88,C.briar]);                                               // wood back panel (24WP9634.5)
@@ -516,8 +523,9 @@ const InteriorDesign=(()=>{
   put(U,'loft','Fiddle-leaf fig','design',29.6,34.4,'N',plant(1.1,D_.cream));
   // ---- Second-floor laundry (stacked washer/dryer here per the redline, folding shelf)
   put(U,'laundry','Stacked washer/dryer (redline: stacked here, water line to dryer), centered on the south wall','selection',29.06,35.5,'N',washer(true));
-  put(U,'laundry','Shelves west of the stack','design',26.98,35.5,'N',shelving(1.9,{H:7,Dp:1.3,n:5,seed:21}));
-  put(U,'laundry','Shelves east of the stack','design',31.17,35.5,'N',shelving(1.9,{H:7,Dp:1.3,n:5,seed:23}));
+  put(U,'laundry','Shelves west of the stack','design',26.98,35.5,'N',shelving(1.9,{H:7,Dp:1.3,n:5,seed:21,goods:LINENS}));
+  put(U,'laundry','Shelf spanning over the stack','design',29.06,35.5,'N',{W:2.4,block:false,parts:[[0,0,6.45,2.4,1.3,.06,C.laminate],[0,.15,6.51,.7,1.0,.5,'#e9e4d8'],[.8,.15,6.51,.7,1.0,.5,'#d9d3c6'],[1.6,.15,6.51,.7,1.0,.5,'#f1ece1']]});
+  put(U,'laundry','Shelves east of the stack','design',31.17,35.5,'N',shelving(1.9,{H:7,Dp:1.3,n:5,seed:23,goods:LINENS}));
   // ---- Bedroom closets (laminate shelf and rod)
   put(U,'bedroom 2 closet','Shelf and rod','drawing',15.44,28.25,'N',closetRun(5.7,{double:false,H:8,seed:11}));
   put(U,'bedroom 3 closet','Shelf and rod','drawing',27.875,37.75,'W',closetRun(3.3,{double:false,H:8,seed:12}));
