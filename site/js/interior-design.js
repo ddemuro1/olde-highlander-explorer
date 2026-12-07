@@ -313,13 +313,13 @@ const InteriorDesign=(()=>{
                [36.31,y0,sinkTop,.04,y1-y0,.02,'#b3b7b9'],[37.8,y0,sinkTop,.04,y1-y0,.02,'#b3b7b9']);     // lip on the counter
     }
     isl.push([36.35,17.25,sinkTop-.05,1.45,.1,.07,'#b3b7b9']);                                    // divider cap
-    isl.push([35.95,17.15,sinkTop,.3,.3,.06,C.stainless,'cyl']);                              // faucet base
-    isl.push([36.04,17.24,sinkTop+.06,.12,.12,1.05,C.stainless,'cyl']);                           // neck
-    isl.push([36.04,17.24,sinkTop+1.04,1.0,.12,.1,C.stainless]);                                   // arched spout reaching over the divider
-    isl.push([36.96,17.22,sinkTop+.82,.16,.16,.22,C.stainlessDark,'cyl']);                         // spout head
-    isl.push([36.0,17.55,sinkTop,.08,.08,.4,C.stainless,'cyl'],[36.0,17.55,sinkTop+.4,.3,.07,.07,C.stainless]); // side lever
-    isl.push([36.0,16.5,sinkTop,.14,.14,.4,C.stainlessDark,'cyl']);                          // soap dispenser
-    isl.push([36.0,16.25,sinkTop,.1,.1,.35,C.nickel,'cyl']);                                  // disposal air switch
+    isl.push([37.9,17.15,sinkTop,.3,.3,.06,C.stainless,'cyl']);                              // faucet base
+    isl.push([37.99,17.24,sinkTop+.06,.12,.12,1.05,C.stainless,'cyl']);                           // neck
+    isl.push([36.88,17.24,sinkTop+1.04,1.23,.12,.1,C.stainless]);                                   // arched spout reaching over the divider
+    isl.push([36.86,17.22,sinkTop+.82,.16,.16,.22,C.stainlessDark,'cyl']);                         // spout head
+    isl.push([38.2,17.55,sinkTop,.08,.08,.4,C.stainless,'cyl'],[37.98,17.55,sinkTop+.4,.3,.07,.07,C.stainless]); // side lever
+    isl.push([38.05,16.5,sinkTop,.14,.14,.4,C.stainlessDark,'cyl']);                          // soap dispenser
+    isl.push([38.05,16.25,sinkTop,.1,.1,.35,C.nickel,'cyl']);                                  // disposal air switch
     isl.push([38.75,13.95,0,2.0,6.9,.02,C.izaroVein,'flat']);                                    // shadow line under the overhang
     isl.push([40.55,14.0,0,.12,.12,2.88,C.briar],[40.55,20.5,0,.12,.12,2.88,C.briar]);           // overhang corbel posts
     isl.push([38.75,14.0,0,.06,6.6,2.88,C.briar]);                                               // wood back panel (24WP9634.5)
