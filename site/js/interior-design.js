@@ -62,12 +62,13 @@ const InteriorDesign=(()=>{
     // [level, x0,y0,x1,y1, finish]
     ['main',32.5,37,43.5,48.6,'carpet'],          // flex room (carpet; the rear foyer and pantry in the same record are LVP)
     ['main',18.25,21,21.5,26.625,'hex'],          // primary tiled shower floor
-    ['main',12.5,22.75,14.875,26.625,'marble'],   // water closet
+    ['main',12.5,22.75,14.875,26.625,'marble'],   // linen closet
+    ['main',12.5,27.25,18.25,30.375,'marble'],    // water closet (A-2.00)
     ['main',12.5,14.5,21.5,22.75,'marble'],       // primary bath
     ['upper',30.375,14.125,33.75,19.0,'marble'],  // 2nd primary shower (fiberglass pan, drawn as LVT)
   ];
   const floorByKind={laminate:'lvp',lvt:'lvp',carpet:'carpet',concrete:'concrete',marbleLvt:'marble',hex:'hex'};
-  const roomFloor={'Primary bathroom':'marble','Laundry':'lvp','Powder':'lvp','Closet / alcove':'lvp'};
+  const roomFloor={'Primary bathroom':'marble','Water closet - primary':'marble','Linen - primary bath':'marble','Laundry':'lvp','Powder':'lvp','Closet / alcove':'lvp'};
   function floorFinish(level,room,rect){
     const cx=(rect[0]+rect[2])/2,cy=(rect[1]+rect[3])/2;
     for(const [lv,x0,y0,x1,y1,f] of floorZones)if(lv===level&&cx>=x0&&cx<=x1&&cy>=y0&&cy<=y1)return f;
@@ -94,6 +95,8 @@ const InteriorDesign=(()=>{
     'Primary bedroom':'Cameo carpet · 3:12 cathedral ceiling · Alabaster walls',
     'Primary bathroom':'Pewter raised vanity · Carrara Pisa quartz · tiled shower with bench · Bianco Marble LVT',
     'W.I.C. - primary':'Tailored Closet white laminate',
+    'Water closet - primary':'Wellworth comfort-height toilet · Bianco Marble LVT · 2020 awning window',
+    'Linen - primary bath':'Four laminate shelves · 24/68 door',
     'Laundry':'Briar cabinets · Calacatta Izaro top · Mustee drop-in sink · Lucent Oak LVP',
     'Powder':'Nautical vanity · Frost White quartz · Lucent Oak LVP',
     'Study':'Single-lite glass doors · 3:12 cathedral ceiling · Cameo carpet',
@@ -361,7 +364,8 @@ const InteriorDesign=(()=>{
     [3.12,0,0,.08,5.6,8.95,C.showerTile],[0,0,0,3.2,.08,8.95,C.showerTile],[0,0,0,3.2,1.25,1.55,C.showerTile],     // walls and bench
     [0,5.52,0,1.2,.08,3.6,C.showerTile],[1.2,5.52,0,1.95,.05,6.67,'#dfe8ea','glass'],[1.25,5.5,3.2,.05,.1,.5,C.nickel],
     [1.4,2.5,6.6,.5,.5,.05,C.nickel,'cyl'],[2.9,2.6,3.3,.25,.4,.6,C.nickel]]});
-  put(M,'primary bath','Toilet, Wellworth comfort height','selection',13.73,22.95,'S',toilet());
+  put(M,'primary bath','Toilet, Wellworth comfort height (water closet)','selection',12.5,28.8,'E',toilet());
+  put(M,'primary bath','Linen shelves','drawing',12.5,24.8,'E',shelving(3.5,{H:7,Dp:1.6,n:5,color:C.laminate,seed:21}));
   put(M,'primary bath','Towel bar (Eva, brushed nickel)','selection',17.0,14.5,'S',towelBar(2.2,4.2));
   put(M,'primary bath','Bath rug','design',16.3,16.0,'S',rug(2.2,3.6,D_.linen));
   put(M,'primary bath','Plant','design',17.6,14.9,'S',plant(.55,D_.white));

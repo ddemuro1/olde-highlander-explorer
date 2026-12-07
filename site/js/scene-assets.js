@@ -109,20 +109,28 @@ const exterior3D={
   // Stone veneer and sill per A-4.00: wainscot on the front walls and garage piers, 1'-0" returns on the sides.
   stoneHeight:2.67,
   entry:'#865439', garage:'#624832',
+  // Positions from the window tags on A-2.00/A-2.50 (11/19/2026) and heights from A-4.00/A-4.50:
+  // first-floor heads 6'-11 3/8" (7'-11 3/8" in the primary bedroom), second-floor heads 17'-1".
   openings:{
-    '0,1':[[5.3,1.7,9,6,3,'rear'],[19.9,1.7,9,6,3,'rear'],[19.9,11.9,9,6,3,'rear']],
-    '2,3':[[3.0,1.7,8.3,6.2,3,'rear'],[3.0,9.6,8.3,4.0,3,'rear']],
+    // Rear: primary 2660 SH / 3060 FX / 2660 SH; dinette 2860 / 3860 / 2860; second primary 2850 / 3850 / 2850.
+    '0,1':[[2.83,1.95,7.94,6,3,'rear'],[20.12,1.7,9,6,3,'rear'],[20.43,12.1,9,5,3,'rear']],
+    // Great room rear: 2860 / 3860 / 2860 below, 2840 / 3840 / 2840 above.
+    '2,3':[[4.04,1.7,9,6.2,3,'rear'],[4.07,9.6,9,4.0,3,'rear']],
     // A-2.00 shows the slider on the east-facing dinette return (1→2).
     '1,2':[[.68,0,6,6+8/12,2,'slider'],[.68,6.85,6,1.5,1,'transom']],
-    '3,4':[[1.55,2.8,3.0,6,1,'side'],[1.55,10.4,3.0,4.2,1,'side'],[13.8,2.8,3.0,6,1,'side'],[13.8,10.4,3.0,4.2,1,'side'],[20.35,.35,2.75,4.0,1,'side'],[20.35,10.4,2.75,4.2,1,'side']],
-    '5,6':[[2.1,4.1,2.9,3.1,1,'side'],[11.25,4.1,2.9,3.1,1,'side']],
-    '6,7':[[3.2,2.8,5.75,5.4,2,'front']],
-    // Bedroom 4 sits in the stone gable, over the dining window (A-4.00).
-    '10,11':[[2.1,3,5.75,5.1,2,'front'],[2.1,12.1,5.75,5.0,2,'front']],
-    // West wall, north from the garage corner. Upper row: bedrooms 3 and 2 per A-2.50 (plan y 29.0-34.25 and 17.625-22.75).
-    '17,0':[[2.0,4.5,2.4,2.35,1,'side'],[12.0,4.5,2.4,2.35,1,'side'],[18.0,3.6,3.0,3.1,1,'side'],[28.1,3.6,3.0,3.1,1,'side'],[1.08,12.03,5.25,5.0,2,'side'],[12.58,12.03,5.125,5.0,2,'side']],
-    // Foyer window in the upper wall behind the porch (A-2.50 x 46.125-48.75).
-    'foyer':[[2.625,12.1,2.625,5.0,1,'front']]
+    // Great room east (A-4.50): tall windows below the 2840 FX upper row; the 2840 at the stair.
+    '3,4':[[2.34,1.8,2.67,6,1,'side'],[2.34,9.2,2.67,4,1,'side'],[14.72,1.8,2.67,6,1,'side'],[14.72,9.2,2.67,4,1,'side'],[22.0,.35,2.67,4,1,'side'],[22.0,9.2,2.67,4,1,'side']],
+    // Study east: two 2830 FX.
+    '5,6':[[1.26,4.0,2.67,3,1,'side'],[11.1,4.0,2.67,3,1,'side']],
+    // Study front: TW 2850 SH.
+    '6,7':[[3.47,1.95,5.46,5,2,'front']],
+    // Dining TW 2850 and bedroom 4 above it in the stone gable.
+    '10,11':[[3.1,1.95,5.46,5,2,'front'],[3.1,12.1,5.46,5,2,'front']],
+    // West wall, north from the garage corner: water closet and bath 2020 AW, primary bedroom 2830 FX x2;
+    // bedrooms 3 and 2 TW 2850 above.
+    '17,0':[[5.34,4.95,2,2,1,'side'],[15.42,4.95,2,2,1,'side'],[21.39,4.95,2.67,3,1,'side'],[31.59,4.95,2.67,3,1,'side'],[1.08,12.03,5.25,5.0,2,'side'],[12.58,12.03,5.125,5.0,2,'side']],
+    // Foyer 2840 in the upper wall behind the porch.
+    'foyer':[[2.58,13.03,2.67,4.0,1,'front']]
   },
   garageDoors:[8,18]
 };
