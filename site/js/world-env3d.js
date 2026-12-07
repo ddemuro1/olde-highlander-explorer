@@ -216,6 +216,20 @@ const WorldEnv3D=(()=>{
     const env={group,builtFor:terrain};
     // Streetlamps along the traced streets.
     const lamps=[];
+    // Driveways and front walks: a lamp never stands on one (it slides along the curb to a clear spot).
+    const paved=[];
+    try{for(const h of neighborHomes)if(h.drive)paved.push(h.drive)}catch{}
+    try{paved.push(...contextDrives,...communityDrives)}catch{}
+    try{const f=frontPaving3D();for(const ring of [f.driveway,f.entryWalk,f.crossing])if(ring)paved.push(ring)}catch{}
+    const boxes=paved.filter(r=>Array.isArray(r)&&r.length>2).map(ring=>{
+      const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
+      return {ring,x0:Math.min(...xs)-11,x1:Math.max(...xs)+11,y0:Math.min(...ys)-11,y1:Math.max(...ys)+11};
+    });
+    const within=(x,y,ring)=>{let c=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){const a=ring[i],b=ring[j];
+      if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+    // Clear of paving by about 10 ft (lamps go near lot lines, not at the mouth of a driveway).
+    const blocked=(x,y)=>boxes.some(b=>x>b.x0&&x<b.x1&&y>b.y0&&y<b.y1&&
+      [[0,0],[10,0],[-10,0],[0,10],[0,-10],[7,7],[-7,7],[7,-7],[-7,-7]].some(([u,v])=>within(x+u,y+v,b.ring)));
     try{
       const spacing=118;
       // The traced community roads, plus the neighborhood's own streets (centerline from their two curb lines).
@@ -229,8 +243,16 @@ const WorldEnv3D=(()=>{
           if(len<.5)continue;
           const nx=-(by-ay)/len,ny=(bx-ax)/len;
           while(carried<len){
-            const t=carried/len,x=ax+(bx-ax)*t+nx*half*side,y=ay+(by-ay)*t+ny*half*side;
-            lamps.push([x,y]);side=-side;carried+=spacing;
+            // Try the regular spot, then nudge up and down the curb, then the other side of the street.
+            let spot=null;
+            for(const s of [side,-side])for(const shift of [0,8,-8,16,-16,24,-24,32,-32]){
+              if(spot)break;
+              const t=(carried+shift)/len;if(t<0||t>1)continue;
+              const x=ax+(bx-ax)*t+nx*half*s,y=ay+(by-ay)*t+ny*half*s;
+              if(!blocked(x,y))spot=[x,y];
+            }
+            if(spot)lamps.push(spot);
+            side=-side;carried+=spacing;
           }
           carried-=len;
         }
@@ -241,7 +263,8 @@ const WorldEnv3D=(()=>{
       const pole=new T.BoxGeometry(.7,23,.7);pole.translate(0,11.5,0);
       const arm=new T.BoxGeometry(3.4,.55,.8);arm.translate(1.6,23.1,0);
       const merged=mergeGeometries([pole,arm]);
-      const mat=new T.MeshStandardMaterial({color:'#3a4046',roughness:.7});
+      const mat=new T.MeshStandardMaterial({color:'#3a4046',roughness:.7,emissive:'#000000'});
+      env.poleMaterial=mat;
       const poles=new T.InstancedMesh(merged,mat,env.lamps.length);
       const m=new T.Matrix4();
       env.lamps.forEach((l,i)=>{m.makeTranslation(l.x,l.z,l.y);poles.setMatrixAt(i,m)});
@@ -323,6 +346,8 @@ const WorldEnv3D=(()=>{
     // Windows glow from late dusk; fill light on house paint fades with the day.
     envA.z=s.lightsOn?Math.min(1,s.night*1.3+(1-s.day)*.4):0;
     windowThresholds(s.hour);
+    // Lamp poles: a little reflected light at night (their own lamp, the sky), so they read as painted metal.
+    if(cache.env?.poleMaterial)cache.env.poleMaterial.emissive.setRGB(.016,.018,.022).multiplyScalar(Math.min(1,(1-s.day)*1.2));
     envA.w=.15+.85*s.day*s.dim;
     envB.x=u[0];envB.y=u[1];envB.z=u[2];
     const env=cache.env&&cache.env.builtFor===terrain?cache.env:build(cache,terrain);

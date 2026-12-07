@@ -364,6 +364,16 @@ function graphicsFrame(terrain,quick,display,visible){
         };
       }
       const rideTube=b.name==='ridetube';
+      if(b.shell&&b.name!=='paint'&&b.name!=='glass'&&!b.leaf&&!mat.onBeforeCompile.toString().includes('shader')){
+        // Lot 251's textured siding, stone, trim and wood: the same faint fill neighbor homes' paint keeps at
+        // night (paint below), so the house reads as a dark house rather than a black cutout. Negligible by day.
+        mat.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+              totalEmissiveRadiance += diffuseColor.rgb * .035;`);
+        };
+        mat.customProgramCacheKey=()=>'shell-fill';
+      }
       if(b.name==='paint'){
         // A little fill light on house paint, so light colors still read on shaded walls.
         mat.onBeforeCompile=shader=>{
