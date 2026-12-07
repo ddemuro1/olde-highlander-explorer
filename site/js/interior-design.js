@@ -452,8 +452,8 @@ const InteriorDesign=(()=>{
   put(M,'study','Plant','design',62.4,47.0,'S',plant(.8,D_.white));
   // ---- Foyer
   put(M,'foyer','Round entry rug','design',47.45,37.6,'S',rug(4.6,4.6,'#a8a094','#8a6a4f'));
-  put(M,'foyer','Bench by the basement door','design',50.0,33.5,'W',bench(3.6,D_.cognac,C.black));   // clear of the coat closet door (west wall) and the basement door
-  put(M,'foyer','Mirror','design',50.9,33.5,'W',mirror(2.6,3.6,3.2,C.black));
+  put(M,'foyer','Bench on the west wall, north of the coat closet door','design',44.1,27.6,'E',bench(3.6,D_.cognac,C.black));
+  put(M,'foyer','Mirror','design',44.0,27.6,'E',mirror(2.6,3.6,3.2,C.black));
   put(M,'foyer','Coat closet: hanging rod, shelf above, shoe shelf','design',41.6,34.25,'E',{W:4.7,block:false,parts:[[0,0,6.4,4.7,1.9,.06,C.laminate],[.1,.9,5.7,4.5,.06,.06,C.nickel],[0,0,.9,4.7,1.5,.05,C.laminate],[.3,.3,6.46,.9,1.2,.5,'#e9e4d8'],[1.5,.3,6.46,.8,1.2,.4,'#d9d3c6']]});
   // ---- Garage
   put(M,'garage','Workbench and pegboard','design',.5,44.5,'E',{W:7,block:true,parts:[[0,0,0,7,2,3.0,'#8d8b84'],[0,0,3.0,7,2.1,.15,D_.oak],[0,0,4.0,7,.06,3,'#c6b896'],[0,0,0,.1,.1,.1,'#000']]});
