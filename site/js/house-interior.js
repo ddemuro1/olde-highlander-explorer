@@ -516,6 +516,20 @@ const HouseInterior=(()=>{
         }
       }
     }
+    // a continuous first floor under the room floors: the traced outlines stop at wall faces, and the slots between
+    // would show the lawn below (the stair opening to the basement stays open)
+    {
+      const garage=data.rooms.find(r=>r.kind==='garage'),xs=new Set(),ys=new Set();
+      for(const [x,y] of outline){xs.add(x);ys.add(y);}
+      for(const q of [...garage.rects,...(HOLE?[HOLE]:[])]){xs.add(q[0]);xs.add(q[2]);ys.add(q[1]);ys.add(q[3]);}
+      const X=[...xs].sort((p,q)=>p-q),Y=[...ys].sort((p,q)=>p-q);
+      for(let i=0;i<X.length-1;i++)for(let j=0;j<Y.length-1;j++){
+        const cx=(X[i]+X[i+1])/2,cy=(Y[j]+Y[j+1])/2;
+        if(!inside([cx,cy],outline)||HOLE&&rectHas(HOLE,cx,cy))continue;
+        const inGarage=garage.rects.some(q=>rectHas(q,cx,cy)),room=inGarage?garage:roomAt(cx,cy)||nearestRoom(cx,cy);
+        flat(solid,X[i],Y[j],X[i+1],Y[j+1],(inGarage?garageZ():0)-.02,colors[room?.mat]?room.mat:'lvt');
+      }
+    }
     // door thresholds (first floor)
     for(const d of doors){
       if(d.level!=='main')continue;

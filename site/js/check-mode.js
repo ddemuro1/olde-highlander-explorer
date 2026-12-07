@@ -21,6 +21,9 @@
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
                              and cars stand in the same places every run (for screenshot comparisons)
+     &interior               with view=inside:<spot>: walk the whole house before the screenshot (a flood fill over a
+                             1/4 ft grid from the front porch, using the walker's own collision and floor rules on all
+                             three floors) and report rooms reached, doors passed and floor jumps; failures count as errors
      &badge=0                hide the badge (for clean screenshots)
    The time and weather are not saved, so the visitor's own Display settings are untouched.
    window.OHCheck: { ready, errors, stats() } for automated checks. */
@@ -67,7 +70,7 @@
     const region=typeof gpuCache!=='undefined'&&gpuCache?.region?gpuCache.region.stats():{};
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,...region,
-      interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
+      interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,reach,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -99,7 +102,7 @@
         if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
         setupDone=true;draw();
         setTimeout(()=>{HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;draw()},1500);
-        setTimeout(()=>{ready=true;draw()},6000);
+        setTimeout(()=>{if(q.has('interior'))reachTest();ready=true;draw()},6000);
         return;
       }
       if(kind==='orbit'){
@@ -178,6 +181,49 @@
     setTimeout(()=>{ready=true;draw()},2600);
   }
 
+  // &interior: can a walker reach every room and pass every door of the Lot 251 house?
+  // Rooms the traced plan closes off completely (no door on the sheet) are reported, not failed.
+  const closedInPlan=['Basement - under study'];
+  let reach=null;
+  function reachTest(){
+    const H=HouseInterior,D=H.data,L=H.levels,SECOND=D.secondFloorZ,BZ=L.basement.z,s=.25,x0=-6,y0=-6,nx=312,ny=304;
+    // visited cells are kept per 2 ft height band, so flights that overlap in plan (the basement stair runs under
+    // the main stair) do not hide each other; coverage is per level
+    const band=z=>Math.max(0,Math.min(13,Math.floor((z+12)/2))),lvl=z=>z>SECOND-2.5?2:z<-3?0:1;
+    const seen=[...Array(14)].map(()=>new Uint8Array(nx*ny)),lv=[0,1,2].map(()=>new Uint8Array(nx*ny));
+    const idx=(i,j)=>j*nx+i,keep={point:walkView.point,ground:walkView.ground,z:H.state().z},t0=performance.now();
+    const start=[Math.round((47.5-x0)/s),Math.round((53-y0)/s)],q=[[...start,null]],jumps=[];
+    seen[band(0)][idx(...start)]=1;lv[1][idx(...start)]=1;
+    try{
+      while(q.length){
+        const [i,j,z]=q.pop();
+        for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const a=i+di,c=j+dj;if(a<0||c<0||a>=nx||c>=ny)continue;
+          H.setZ(z);const pt=H.planToWorld(x0+a*s,y0+c*s);walkView.point=pt;if(!canWalkTo(pt))continue;
+          walkFloor(pt);const zz=H.state().z,b=band(zz??0);
+          if(seen[b][idx(a,c)])continue;seen[b][idx(a,c)]=1;lv[zz==null?1:lvl(zz)][idx(a,c)]=1;
+          if(z!=null&&zz!=null&&Math.abs(zz-z)>.75)jumps.push((x0+a*s).toFixed(2)+','+(y0+c*s).toFixed(2));
+          q.push([a,c,zz]);
+        }
+      }
+    }finally{walkView.point=keep.point;walkView.ground=keep.ground;H.setZ(keep.z)}
+    const got=(l,x,y)=>lv[l][idx(Math.round((x-x0)/s),Math.round((y-y0)/s))];
+    const cover=(level,name,rects,l,z)=>{let free=0,n=0;
+      for(const r of rects)for(let x=r[0]+.125;x<r[2];x+=s)for(let y=r[1]+.125;y<r[3];y+=s){if(H.planBlocked(x,y,z))continue;free++;if(got(l,x,y))n++}
+      return {level,name,pct:free?Math.round(100*n/free):100}};
+    const rooms=[...D.rooms.map(r=>cover('main',r.names.join(' + '),r.rects,1,r.floorZ??0)),
+      ...L.upper.rooms.map(r=>cover('upper',r.names.join(' + '),r.rects,2,SECOND)),
+      ...L.basement.rooms.map(r=>cover('basement',r.names.join(' + '),r.rects,0,BZ))];
+    const doors=[...D.doors.map(d=>({...d,l:1})),...L.upper.doors.map(d=>({...d,l:2}))].filter(d=>!d.locked);
+    const shut=doors.filter(d=>{for(let u=d.a+.25;u<d.b;u+=.25)for(let v=-.5;v<=.5;v+=.25)if(d.orient==='h'?got(d.l,u,d.line+v):got(d.l,d.line+v,u))return false;return true});
+    const closed=rooms.filter(r=>closedInPlan.includes(r.name)),low=rooms.filter(r=>r.pct<60&&!closedInPlan.includes(r.name));
+    reach={rooms:rooms.length,low:low.map(r=>r.level+': '+r.name+' '+r.pct+'%'),closed:closed.map(r=>r.name),
+      doors:doors.length,shut:shut.map(d=>d.id),jumps:jumps.length,ms:Math.round(performance.now()-t0)};
+    for(const r of reach.low)errors.push('interior: room barely reached, '+r);
+    for(const id of reach.shut)errors.push('interior: door never passed, '+id);
+    if(jumps.length)errors.push('interior: floor height jumps at '+jumps.slice(0,4).join(' '));
+  }
+
   // The badge.
   let badge=null;
   function paint(){
@@ -200,6 +246,8 @@
       row('Porch / garage lights',s.fixturesLit??'–')+
       row('Regional traffic',s.regionBuilt!==undefined?s.regionVehicles+' vehicles · '+s.regionWalkers+' people':'–')+
       (s.interior?.active?row('Interior',s.interior.level+' · '+(s.interior.room||'–')+' · '+Math.round(s.interior.triangles/1000)+'k tris'):'')+
+      (reach?row('Walk test',(reach.rooms-reach.low.length-reach.closed.length)+' of '+reach.rooms+' rooms · '+(reach.doors-reach.shut.length)+' of '+reach.doors+' doors · '+reach.jumps+' jumps')+
+        (reach.closed.length?row('Closed in plan',reach.closed.join(', ')):''):'')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+
       (errors.length||shaderErrors.length?'<p>'+[...shaderErrors,...errors].slice(-2).map(e=>e.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')).join('<br>')+'</p>':'');
   }

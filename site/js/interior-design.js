@@ -436,7 +436,7 @@ const InteriorDesign=(()=>{
   put(U,'second primary bath','Frameless mirrors','selection',39.75,17.6,'W',mirror(4.8,3.0,4.0));
   put(U,'second primary bath','Shower: Elect 12x24 white, Ash grout; 72" bi-pass glass','selection',32.06,14.125,'S',{W:3.4,block:true,parts:[
     [0,0,0,3.4,.06,8,C.showerTile],[3.3,.06,0,.1,1.4,3.6,C.showerTile],[3.32,1.45,0,.05,3.3,6,'#dfe8ea','glass'],[.1,.06,5.6,.4,.4,.05,C.nickel,'cyl'],[0,4.8,0,3.4,.05,.25,C.porcelain]]});
-  put(U,'second primary bath','Toilet','selection',35.0,23.375,'N',toilet());
+  put(U,'second primary bath','Toilet','selection',37.9,23.375,'N',toilet()); // east of the closet door (33.875-36), clear of the vanity
   put(U,'second primary bath','Linen shelves','drawing',30.4,21.4,'E',shelving(3.8,{H:7.5,Dp:1.8,n:6,seed:30}));
   put(U,'second primary bath','Bath rug','design',36.7,17.8,'S',rug(2.2,3.4,D_.white));
   // ---- Second primary walk-in closet

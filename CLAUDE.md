@@ -49,3 +49,7 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
   Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
   `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).
+  Add `&interior` to walk the whole house first (a flood fill from the front porch with the walker's own
+  collision and floor rules): the badge and `stats().reach` give rooms reached, doors passed and floor jumps, and
+  failures count as errors. The `inside-great` scene runs it. Hand fixes to traced walls are listed in the data's
+  `corrections`.
