@@ -80,9 +80,15 @@ const HouseInterior=(()=>{
   // Corrections from the builder set that the first-floor trace does not carry (see the levels data source note):
   //  the island's 34 1/4" half wall, the flex room's cased opening (DWO on A-101), the study's single-lite glass double
   //  doors, the basement door (now leads to the modeled basement stair) and no gate at the top of the stairs.
-  const walls1=data?data.walls.map(w=>same([37.875,14,38.75,20.625],w.slice(0,4))?[...w.slice(0,4),2.85]:w):[];
+  // Added to the traced walls: the wall between the primary water closet and the walk-in beyond it (A-101), and the
+  // pocket-door opening between the primary bedroom and bath widened to a 30" door (the trace left a 21" gap).
+  const walls1=data?[...data.walls.map(w=>same([37.875,14,38.75,20.625],w.slice(0,4))?[...w.slice(0,4),2.85]:
+    same([12.5,14,18.25,14.375],w.slice(0,4))?[12.5,14,18,14.375,w[4]]:
+    same([20,14,26.125,14.375],w.slice(0,4))?[20.5,14,26.125,14.375,w[4]]:w).filter(w=>!same([12.5,20.125,15.75,20.5],w.slice(0,4))&&!same([15.25,19.5,15.75,20.125],w.slice(0,4))),
+    [12.5,29.75,18.25,30.125,9]]:[];  // (the two dropped rects are the vanity's second sink outline, traced as a wall)
   const doors=data?[
     ...data.doors.map(d=>d.id==='flex-french'?{...d,kind:'cased',label:'Cased opening (DWO), flex room'}:
+      d.id==='bath-pocket'?{...d,a:18,b:20.5,label:'30/68 pocket door to primary bath'}:
       d.id==='wc-door'?{...d,label:'24/68 closet door, primary bath'}:
       d.id==='flex-foyer'?{...d,kind:'cased',label:'Cased opening, flex room to rear foyer'}:
       d.id==='basement'&&levels?{...d,locked:false,label:'28/68 door to the basement stair'}:d),
@@ -1062,6 +1068,7 @@ const HouseInterior=(()=>{
     state.active=wantInterior;
     const room=wantInterior?(level==='main'?(roomAt(x,y)||nearestRoom(x,y)):roomAtLevel(level,x,y)):null;
     state.room=room;
+    state.sheltered=inFoot?(room?.kind==='garage'?.55:1):0;
     // the yard's grass blades would stand up through the garage slab: hold them back while the visitor is in there
     if(host.verge&&!host.verge.interiorWrapped){const update=host.verge.update;host.verge.update=(x,y,v)=>update(x,y,v&&!state.hideGrass);host.verge.interiorWrapped=true;}
     state.hideGrass=wantInterior&&room?.kind==='garage';
@@ -1072,7 +1079,7 @@ const HouseInterior=(()=>{
   }
   function deactivate(){
     if(state.built){setBelowGrade(state.built.host,state.built,false);setShell(state.built.host,false);state.built.group.visible=false;state.built.skinGroup.visible=false;}
-    state.active=false;state.shellHidden=false;state.level='main';updateBadge(null,false);
+    state.active=false;state.sheltered=0;state.shellHidden=false;state.level='main';updateBadge(null,false);
   }
   function animateDoors(b,p,z){
     const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-(state.time||now)));state.time=now;
@@ -1134,7 +1141,7 @@ const HouseInterior=(()=>{
   const roomNameAt=point=>{if(!data)return null;const [x,y]=worldToPlan(point);const r=roomAtLevel(levelOf(state.z??0),x,y);return r?r.names.join(' + '):null;};
 
   return {data,levels,enabled,near,canWalk,floorAt,sync,needsFrame,planToWorld,worldToPlan,roomNameAt,roomAt:(x,y)=>data?roomAt(x,y):null,
-    roomAtLevel,surfaces,houseDatum,planBlocked,spots,goTo,
+    roomAtLevel,surfaces,houseDatum,planBlocked,spots,goTo,sheltered:()=>state.sheltered||0,
     solidsAt:(x,y,z=0)=>{prepareCollision();return solids.filter(s=>s[4]<z+5.5&&s[5]>z+.5&&distToRect(s,x,y)<RADIUS);},
     state:()=>({built:!!state.built,active:state.active,shellHidden:state.shellHidden,level:state.level,z:state.z,room:state.area??state.room?.names?.[0]??null,
       lighting:state.lastLighting??null,triangles:state.built?.triangles??0}),

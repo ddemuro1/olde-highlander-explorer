@@ -229,7 +229,7 @@ const InteriorDesign=(()=>{
   function vanity(W,box,top,{sinks=1,H=2.9,Dp=1.75,mid=null}={}){
     const p=[[0,0,0,W,Dp,.33,C.black],[0,0,.33,W,Dp,H-.33,box],[-.02,0,H,W+.04,Dp+.06,.1,top],[0,0,H+.1,W,.06,.33,top]];
     const sinkU=sinks===1?[W/2]:[W*.22,W*.78];
-    for(const u of sinkU){p.push([u-.75,.45,H-.02,1.5,.95,.13,C.porcelain]);p.push([u-.06,.12,H+.1,.12,.35,.45,C.nickel,'cyl']);p.push([u-.06,.2,H+.5,.12,.45,.06,C.nickel]);}
+    for(const u of sinkU){p.push([u-.75,.45,H+.1,1.5,.95,.03,'#cfd3d2']);p.push([u-.6,.55,H+.13,1.2,.75,.015,'#8f989a']);p.push([u-.06,.12,H+.1,.12,.35,.45,C.nickel,'cyl']);p.push([u-.06,.2,H+.5,.12,.45,.06,C.nickel]);}
     const n=Math.max(1,Math.round(W/1.25)),dw=W/n;
     for(let i=0;i<n;i++){p.push([i*dw+.04,Dp,.4,dw-.08,.04,H-.5,box]);p.push([i*dw+dw/2-.2,Dp+.04,H-.4,.4,.04,.04,C.nickel]);}
     if(mid){for(let k=0;k<mid.count;k++){const u0=mid.u0+k*mid.w;for(let j=0;j<3;j++)p.push([u0+.04,Dp+.01,.45+j*(H-.55)/3,mid.w-.08,.04,(H-.55)/3-.06,box]);}}
@@ -253,7 +253,7 @@ const InteriorDesign=(()=>{
       const y0=at(a),y1=at(b),L=y1-y0;
       if(kind==='range'){
         parts.push(...place(W0,(y0+y1)/2,'E',L,[[0,0,0,L,2.1,3.0,C.stainless],[0,0,3.0,L,2.1,.08,C.black],[.1,2.08,.5,L-.2,.04,1.85,C.stainlessDark],[.1,2.12,2.55,L-.2,.04,.3,C.black],
-          ...[.25,.5,.75].map(f=>[L*f-.12,2.12,2.6,.12,.05,.12,C.nickel,'cyl']),[0,1.65,3.08,L,.4,.45,C.stainless]]));
+          ...[.25,.5,.75].map(f=>[L*f-.12,2.12,2.6,.12,.05,.12,C.nickel,'cyl']),[0,0,3.08,L,.35,.5,C.stainless],[.1,.05,3.58,L-.2,.2,.12,C.black],...[[.25,.3],[.75,.3],[.25,.72],[.75,.72]].map(([fu,fv])=>[L*fu-.3,.3+fv*1.2,3.08,.6,.6,.04,C.black,'cyl'])]));
         continue;
       }
       parts.push(...place(W0,(y0+y1)/2,'E',L,baseRun(L,C.briar,C.izaro,{doors:kind!=='filler'})));
@@ -298,7 +298,7 @@ const InteriorDesign=(()=>{
       [2.0,2,.4,2.9,.04,1.8,C.briar],[2.05,2,2.35,2.8,.04,.45,C.briar],                            // sink base
       [5.0,2,.4,1.55,.04,2.4,C.briar],[5.2,2.04,2.5,1.15,.04,.04,C.nickel]]));                    // trash pull-out
     isl.push([35.75,13.85,2.88,5.0,7.0,.12,C.izaro]);                                            // quartz top over cabinets, half wall and overhang
-    isl.push([36.15,16.0,2.84,1.7,1.25,.08,C.sinkGrey],[37.05,16.05,2.84,.8,1.15,.06,'#5d6062'],[36.25,16.0,2.84,.08,2.6,.01,C.sinkGrey]);
+    isl.push([36.15,15.95,3.0,1.7,2.6,.03,C.sinkGrey],[36.3,16.1,3.03,.75,2.3,.015,'#4f5254'],[37.1,16.1,3.03,.65,2.3,.015,'#4f5254'],[36.9,16.35,3.03,.1,.1,.6,C.nickel,'cyl'],[36.85,16.3,3.6,.25,.08,.06,C.nickel]);
     isl.push([36.15,16.0,2.84,1.7,2.65,.05,C.sinkGrey]);                                         // 60/40 bowls (60 side to the right/south)
     isl.push([37.55,17.2,3.0,.14,.14,1.15,C.stainless,'cyl'],[37.0,17.22,4.1,.62,.1,.08,C.stainless]);
     isl.push([37.6,16.2,3.0,.1,.1,.35,C.nickel,'cyl']);                                          // disposal air switch
@@ -349,19 +349,21 @@ const InteriorDesign=(()=>{
   put(M,'primary bedroom','Table lamp','design',12.75,11.75,'E',{W:1,parts:tableLamp('#efe8da')});
   put(M,'primary bedroom','Bench at foot of bed','design',19.9,7.75,'E',bench(5));
   put(M,'primary bedroom','Rug 9x12','design',14.5,7.75,'E',rug(9.5,11.8,D_.linen,'#c9bfae'));
-  put(M,'primary bedroom','Dresser, walnut','design',23.0,14.0,'N',dresser(6));
-  put(M,'primary bedroom','Television','design',23.0,14.0,'N',tv(4.6,4.3));
-  put(M,'primary bedroom','Reading chair','design',27.3,.6,'S',armchair(D_.sage,{W:2.6}));
+  put(M,'primary bedroom','Dresser, walnut','design',29.95,4.4,'W',dresser(4));
+  put(M,'primary bedroom','Television','design',29.95,4.4,'W',tv(4.0,4.3));
   put(M,'primary bedroom','Floor lamp','design',29.2,.7,'S',floorLamp());
   put(M,'primary bedroom','Art over bed','design',12.5,7.75,'E',art(5,2.6,'#c7b8a0',D_.walnut,5.3));
   // ---- Primary bath: Pewter raised-height vanity (two VSB3334B, drawer stacks between), Carrara Pisa; tiled shower w/ bench
   put(M,'primary bath','Double vanity, Pewter, Carrara Pisa quartz, Kohler Caxton sinks','drawing',12.5,17.95,'E',
     vanity(6.7,C.pewter,C.carrara,{sinks:2,H:3.0,Dp:1.85,mid:{u0:2.75,w:.6,count:2}}));
   for(const y of [15.4,20.5])put(M,'primary bath','Frameless mirror','selection',12.5,y,'E',mirror(2.6,3.2,4.0));
-  put(M,'primary bath','Shower: Elect 12x24 white to ceiling, tiled bench and ledge, frameless door','selection',18.3,23.8,'E',{W:5.6,block:true,parts:[
-    [3.12,0,0,.08,5.6,8.95,C.showerTile],[0,0,0,3.2,.08,8.95,C.showerTile],[0,0,0,3.2,1.25,1.55,C.showerTile],     // walls and bench
-    [0,5.52,0,1.2,.08,3.6,C.showerTile],[1.2,5.52,0,1.95,.05,6.67,'#dfe8ea','glass'],[1.25,5.5,3.2,.05,.1,.5,C.nickel],
-    [1.4,2.5,6.6,.5,.5,.05,C.nickel,'cyl'],[2.9,2.6,3.3,.25,.4,.6,C.nickel]]});
+  // Shower in plan coordinates (x 18.6-21.5, y 21-26.6): tile to the ceiling on the north, east and south walls, bench at the south end,
+  // glass on the west side (fixed panel and door) where it opens to the bath
+  add(M,'primary bath','Shower: Elect 12x24 white to ceiling, tiled bench, frameless glass door','selection',[
+    [18.7,21.0,0,2.78,.05,8.95,C.showerTile],[21.45,21.05,0,.05,5.55,8.95,C.showerTile],[18.7,26.57,0,2.78,.05,8.95,C.showerTile],
+    [19.8,24.9,0,1.65,1.67,1.5,C.showerTile],[19.8,24.9,1.5,1.65,1.67,.08,'#e4e2dc'],
+    [18.45,21.75,0,.05,2.4,6.67,'#dfe8ea','glass'],[18.4,24.2,3.0,.1,.06,.5,C.nickel],[18.45,24.2,0,.05,2.3,.12,C.nickel],[18.45,24.2,6.55,.05,2.3,.12,C.nickel],
+    [21.2,23.6,3.3,.25,.4,.6,C.nickel],[21.0,23.7,6.5,.45,.45,.05,C.nickel,'cyl']]);
   put(M,'primary bath','Toilet, Wellworth comfort height (water closet, south of the bath)','selection',12.5,28.6,'E',toilet());
   put(M,'primary bath','Linen closet shelves','drawing',12.5,24.8,'E',shelving(2.4,{H:7,Dp:1.0,n:6,seed:6}));
   put(M,'primary bath','Towel bar (Eva, brushed nickel)','selection',17.0,14.5,'S',towelBar(2.2,4.2));
@@ -379,7 +381,7 @@ const InteriorDesign=(()=>{
   put(M,'laundry','Front-load washer','design',20.0,27.25,'S',washer());
   put(M,'laundry','Front-load steam dryer (water line added)','selection',22.35,27.25,'S',washer());
   put(M,'laundry','Laundry cabinets RSB30B + B18R, Briar; quartz top over the dryer','drawing',25.85,27.25,'S',{W:4,block:true,parts:[
-    ...baseRun(4,C.briar,C.izaro,{Dp:2.1}),[-3.55,0,3.15,3.55,2.4,.1,C.izaro],[.3,.5,2.97,1.6,1.2,.08,C.porcelain],[1.05,.15,3.07,.12,.35,.9,C.nickel,'cyl'],
+    ...baseRun(4,C.briar,C.izaro,{Dp:2.1}),[-3.55,0,3.15,3.55,2.4,.1,C.izaro],[.3,.5,2.98,1.6,1.2,.04,'#c9ccca'],[.45,.62,3.02,1.3,.95,.015,'#8e9698'],[1.05,.15,3.07,.12,.35,.9,C.nickel,'cyl'],
     ...upperRun(4,C.briar,{Dp:1.05,z0:5.0,z1:7.5,crown:false}),[0,0,3.07,4,.04,1.9,C.backsplash]]});
   put(M,'laundry','Hamper baskets','design',25.0,35.5,'N',{W:3,parts:[[0,0,0,1.3,1.2,1.6,'#c4ae8a'],[1.6,0,0,1.3,1.2,1.6,'#c4ae8a']]});
   // ---- Rear foyer drop zone (VB3034B + W3036B, Calacatta Izaro, 4" splash)
