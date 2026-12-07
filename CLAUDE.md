@@ -38,3 +38,9 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
 - People and cars are one unlit mesh (`webGL()` in `site/js/neighborhood-motion.js`), dimmed at night by
   `envB`, which is converted to linear light in `world-env3d.js` `sync()`.
 - `site/js/debug.js` (`?debug=1`) exposes `OHDebug` for console tests.
+- Regional traffic beyond the neighborhood: `site/js/region-traffic.js` draws instanced vehicles and people
+  whose positions the vertex shader reads from a route texture (no per-frame CPU work). Routes come from
+  `site/data/traffic-network.js`, generated from the OpenStreetMap roads by `node tools/build-traffic.js`
+  (rerun it whenever `surroundings.js` changes; `--svg file.svg` draws the routes for checking). Directions,
+  lanes, speeds and volumes are estimates by road class. Check views: `view=region:<n>` (a highway car),
+  `region:truck:<n>`, `region:walker:<n>`, or any orbit view with `cam=x,y,distance,azimuth,pitch`.

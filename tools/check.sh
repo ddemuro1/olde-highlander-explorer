@@ -27,5 +27,9 @@ else
   run rain-car       "hour=21&weather=rain&view=car&graphics=high&t=150"
   run late-night     "hour=1&view=orbit:orbitNeighborhood&graphics=high&t=150"
   run day            "hour=13&view=walk:home&graphics=high&t=150"
+  # Regional traffic (region-traffic.js): Highway 16 from above at night and by day, and a close look at one car.
+  run region-night   "hour=20.5&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
+  run region-day     "hour=13&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
+  run region-car     "hour=12&view=region:3&graphics=high&t=150"
 fi
 exit $status

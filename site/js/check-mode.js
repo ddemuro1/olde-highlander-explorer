@@ -9,6 +9,10 @@
                              orbit:<button id> uses a 3D viewpoint button (orbitNeighborhood, orbitOverview,
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
+                             region:<n> overview camera close beside a highway vehicle of the regional traffic
+                             (region-traffic.js), the n-th nearest; region:truck:<n> a truck, region:walker:<n> a person
+     &cam=x,y,d,az,pitch     orbit: then place the camera freely (target x,y in plan feet, distance, azimuth and
+                             pitch in degrees), e.g. cam=2600,-400,2400,140,22 looks over Highway 16
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
@@ -57,8 +61,9 @@
   }
   function stats(){
     const env=typeof WorldEnv3D!=='undefined'&&WorldEnv3D.stats?WorldEnv3D.stats():{};
+    const region=typeof gpuCache!=='undefined'&&gpuCache?.region?gpuCache.region.stats():{};
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
-      screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,
+      screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,...region,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -77,10 +82,20 @@
         setupDone=true;draw();
         return;
       }
+      if(kind==='region'){
+        gameView('map');toggle3D(true);
+        document.getElementById('orbitNeighborhood')?.click();
+        setupDone=true;draw();
+        meetRegion(Date.now(),view.split(':').slice(1));
+        return;
+      }
       if(kind==='orbit'){
         gameView('map');
         toggle3D(true);
         document.getElementById(target||'orbitNeighborhood')?.click();
+        const at=(q.get('cam')||'').split(',').map(Number);
+        if(at.length===5&&at.every(Number.isFinite))
+          Object.assign(camera,{x:at[0],y:at[1],z:0,distance:at[2],azimuth:at[3]*Math.PI/180,pitch:at[4]*Math.PI/180});
       }else{
         gameView('explore');
         if(target&&target!=='home'){
@@ -105,6 +120,32 @@
     if(!(at>=0))at=neighborhoodTime();
     const still=()=>at;still.frozen=true;
     neighborhoodTime=still;
+  }
+  // Hover beside a highway vehicle of the regional traffic, with the clock held so it stays in frame.
+  function meetRegion(started,args){
+    const region=typeof gpuCache!=='undefined'&&gpuCache?.region;
+    if(!region){
+      if(Date.now()-started<60000)setTimeout(()=>meetRegion(started,args),500);
+      else{errors.push('check: regional traffic never built');ready=true}
+      return;
+    }
+    freeze();
+    const truck=args[0]==='truck',walker=args[0]==='walker',want=parseInt(args.at(-1))||0,time=neighborhoodTime();
+    // The n-th nearest to the neighborhood, so the scene is the same each run and close to home.
+    const [w,n,e,s]=community.extent,list=[];
+    for(let i=0;i<(walker?region.walkers:region.size);i++){
+      const at=region.locate(i,time,walker);
+      if((walker||at.group===0&&at.truck===truck)&&at.shown)list.push({...at,d:Math.hypot(at.x-(w+e)/2,at.y-(n+s)/2)});
+    }
+    const found=list.sort((a,b)=>a.d-b.d)[want];
+    if(!found){errors.push('check: no regional vehicle found');ready=true;return}
+    Object.assign(camera,{x:found.x,y:found.y,distance:walker?24:62,azimuth:found.yaw+2.3,pitch:walker?.2:.32});
+    // The camera's height is taken from the neighborhood terrain under it; out here the ground is the backdrop's.
+    const d=camera.distance*Math.cos(camera.pitch);
+    const ground=layers.terrain?(routeLook.detail?routeElevation:neighborhoodTerrain):flatTerrain;
+    camera.z=found.z-ground(found.x-d*Math.sin(camera.azimuth),found.y-d*Math.cos(camera.azimuth));
+    draw();
+    setTimeout(()=>{ready=true;draw()},4000);
   }
   // Stand beside the road some way ahead of a moving car, looking back at it.
   function meetCar(started){
@@ -144,6 +185,7 @@
       row('Beams · haze · spills',[s.beams,s.haze,s.spills].map(v=>v??'–').join(' · '))+
       row('Streetlamps lit',s.streetlamps??'–')+
       row('Porch / garage lights',s.fixturesLit??'–')+
+      row('Regional traffic',s.regionBuilt!==undefined?s.regionVehicles+' vehicles · '+s.regionWalkers+' people':'–')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+
       (errors.length||shaderErrors.length?'<p>'+[...shaderErrors,...errors].slice(-2).map(e=>e.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')).join('<br>')+'</p>':'');
   }
