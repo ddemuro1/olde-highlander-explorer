@@ -62,7 +62,7 @@ const RegionTraffic=(()=>{
     for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*(s[i+1]-s[i])*7));
     for(let i=1;i<n;i++)v[i]=Math.min(v[i],Math.sqrt(v[i-1]**2+2*(s[i]-s[i-1])*4.5));
     const t=[0];for(let i=1;i<n;i++)t.push(t[i-1]+2*(s[i]-s[i-1])/(v[i]+v[i-1]));
-    return {t,duration:t[n-1]};
+    return {t,duration:t[n-1],v};
   }
   function timeSamples(pts,t,dt){
     const out=[],count=Math.max(2,Math.floor(t.at(-1)/dt)+1);
@@ -94,7 +94,8 @@ const RegionTraffic=(()=>{
     const edge=D.half*.94,onMap=([x,y])=>Math.abs(x-D.center[0])<edge&&Math.abs(y-D.center[1])<edge;
     const keepRoad=p=>onMap(p)&&!(D.modeled(p)&&(D.nearStreet(p[0],p[1],45)||D.inMask(p)));
     const keepWalk=p=>!D.modeled(p)&&!D.inMask(p);
-    const texels=[],cars=[],trucks=[],walkers=[];
+    const texels=[],cars=[],trucks=[],walkers=[],sims=[];
+    const signals=net.signals||[];
     let wanted=0;
     const add=samples=>{const start=texels.length/4;for(const [x,y] of samples)texels.push(x,height(x,y),y,0);return start;};
     for(const route of net.drive){
@@ -108,13 +109,20 @@ const RegionTraffic=(()=>{
         const s0=s[index.get(piece[0])],s1=s[index.get(piece.at(-1))];
         if(s1-s0<260)continue;
         const top=route.v*1.4667*(.97+.06*hash(route.p[0],route.p[1]));
-        const {t,duration}=drive(piece,top,{minor,junctions:route.j.filter(x=>x>s0&&x<s1).map(x=>x-s0)});
-        const dt=Math.min(1,Math.max(.4,30/top));
-        const samples=timeSamples(piece,t,dt),start=add(samples);
+        const {t,duration,v}=drive(piece,top,{minor,junctions:route.j.filter(x=>x>s0&&x<s1).map(x=>x-s0)});
         const lanes=route.n||1,width=widths[kind]||26;
         // Two-way roads: the right half; a one-way carriageway: its lanes about the centerline.
         const laneAt=i=>route.two?(lanes>1?width*.08+i*11:width*.24):(i-(lanes-1)/2)*11.5;
         const expected=info.flow*lanes*duration/3600;
+        // Through a traffic signal: simulated on the CPU (queues need cars that react to each other).
+        const lights=(route.g||[]).filter(([,at])=>at-s0>90&&at<s1-20).map(([g,at])=>({g,at:at-s0}));
+        if(lights.length&&signals.length){
+          wanted+=expected;
+          sims.push(simPiece(piece,height,v,t,duration,lights,signals,{kind,group:info.group,lanes,laneAt,expected,seed:hash(piece[0][0],piece[0][1])}));
+          continue;
+        }
+        const dt=Math.min(1,Math.max(.4,30/top));
+        const samples=timeSamples(piece,t,dt),start=add(samples);
         wanted+=expected;
         const seed=hash(start,samples.length);
         const count=Math.floor(expected)+(hash(start,7)<expected%1?1:0);
@@ -154,10 +162,98 @@ const RegionTraffic=(()=>{
       const cutoff=list.map(c=>c.rank).sort((a,b)=>a-b)[cap];
       return list.filter(c=>c.rank<cutoff);
     };
-    const vehicles=cars.length+trucks.length,share=Math.min(1,budget.cars/Math.max(1,vehicles));
-    return {texels:new Float32Array(texels),cars:trim(cars,Math.round(cars.length*share)),
+    const simCount=sims.reduce((n,p)=>n+p.cars.length,0);
+    const vehicles=cars.length+trucks.length+simCount,share=Math.min(1,budget.cars/Math.max(1,vehicles));
+    // Simulated vehicles under budget too: the lowest ranks stay (rank is spread evenly in each lane).
+    for(const p of sims){for(const lane of p.lanes)lane.cars=lane.cars.filter(c=>c.rank<share);p.cars=p.lanes.flatMap(l=>l.cars);}
+    return {texels:new Float32Array(texels),sims,signals,cars:trim(cars,Math.round(cars.length*share)),
       trucks:trim(trucks,Math.round(trucks.length*share)),walkers:trim(walkers,budget.walkers),
       wanted:Math.round(wanted),rows:Math.ceil(texels.length/4/W)};
+  }
+
+
+  /* ---- traffic signals and queues ----
+     Routes through a signal (data/traffic-network.js: inferred intersections, estimated timings) are simulated:
+     each lane is a line of vehicles following the one ahead with the Intelligent Driver Model, and a red or
+     yellow light (when there is room to stop) is a stopped vehicle at the stop line. Queues form, release on
+     green and ripple back. Vehicles leaving the end of a piece wait to come back in at its start, so each lane
+     keeps its share of the busiest-hour volume; the hour's level decides which of them drive (checked as they
+     enter, so traffic thins without anyone vanishing mid-road). Positions are reseeded from the free-flowing
+     schedule 90 s before the clock whenever time jumps, then stepped, like the neighborhood's own traffic. */
+  const SETBACK=34,WARM=90;
+  function simPiece(pts,height,v,t,duration,lights,signals,{kind,group,lanes,laneAt,expected,seed}){
+    const n=pts.length,s=new Float64Array(n),z=new Float32Array(n),h=new Float32Array(n);
+    for(let i=1;i<n;i++)s[i]=s[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+    for(let i=0;i<n;i++){
+      const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)];
+      h[i]=Math.atan2(b[0]-a[0],b[1]-a[1]);z[i]=height(pts[i][0],pts[i][1]);
+    }
+    const index=at=>{let lo=0,hi=n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(s[m]<=at)lo=m;else hi=m;}return lo;};
+    // Which phase this approach belongs to: along the intersection's major axis, or across it.
+    const stops=lights.map(({g,at})=>{
+      const i=index(at),axis=signals[g][2]*Math.PI/180;
+      return {g,at:Math.max(10,at-SETBACK),phase:Math.abs(Math.sin(h[i]-axis))<.6?0:1};
+    }).sort((a,b)=>a.at-b.at);
+    const P={kind,group,pts,s,z,h,v,t,L:s[n-1],duration,stops,index,lanes:[]};
+    const count=Math.max(1,Math.round(expected));
+    for(let l=0;l<lanes;l++)P.lanes.push({offset:laneAt(l),cars:[]});
+    for(let k=0;k<count;k++){
+      const r=hash(k,seed*1e6),truck=(kind==='trunk'||kind==='motorway')&&r<.08;
+      P.lanes[k%lanes].cars.push({rank:(spread(Math.floor(k/lanes)+1)+seed)%1,look:hash(k,seed*1e6+5),truck,
+        half:truck?26:7.3,temper:.94+.1*hash(k,seed*1e6+9),phase:(k+.3*hash(k,seed*1e6+3))/count*duration,
+        s:0,v:0,acc:0,on:false,i:0});
+    }
+    P.cars=P.lanes.flatMap(l=>l.cars);
+    return P;
+  }
+  // 0 green, 1 yellow, 2 red. [x, y, axis, cycle, major share]: all-red 2 s and yellow 4 s at each change.
+  function signalState(sig,phase,time){
+    const [x,y,,C,split]=sig,u=((time+hash(x,y)*C)%C+C)%C,gA=split*C-6,gB=(1-split)*C-6;
+    if(phase===0)return u<gA?0:u<gA+4?1:2;
+    const b=gA+6;return u<b?2:u<b+gB?0:u<b+gB+4?1:2;
+  }
+  function simReset(P,signals,time,levels){
+    for(const lane of P.lanes){
+      for(const c of lane.cars){
+        const u=(((time-WARM)+c.phase)%P.duration+P.duration)%P.duration;
+        let i=0;while(i<P.t.length-2&&P.t[i+1]<u)i++;
+        c.on=c.rank<levels[P.group];c.s=c.on?P.s[i]:-1;c.v=c.on?P.v[i]*c.temper:0;c.acc=0;c.i=0;
+      }
+      lane.cars.sort((a,b)=>b.s-a.s);
+    }
+    for(let k=0;k<WARM/.25;k++)simStep(P,signals,time-WARM+k*.25,.25,levels);
+  }
+  function simStep(P,signals,time,dt,levels){
+    const A=4.6,B=7.5,S0=7,TH=1.35,L=P.L;
+    for(const lane of P.lanes){
+      const list=lane.cars;let ahead=null;
+      for(const c of list){
+        if(c.s<0)continue;
+        let i=c.i;while(i<P.s.length-2&&P.s[i+1]<c.s)i++;c.i=i;
+        const v0=Math.max(8,P.v[i]*c.temper);
+        let gap=1e9,vl=0;
+        if(ahead){gap=ahead.s-c.s-ahead.half-c.half;vl=ahead.v;}
+        for(const st of P.stops){
+          const d=st.at-c.s-c.half;
+          if(d<-.5)continue;              // already over the line: carry on through
+          if(d>500)break;
+          const state=signalState(signals[st.g],st.phase,time);
+          if((state===2||state===1&&d>c.v*c.v/(2*B))&&d<gap){gap=d;vl=0;}
+          break;                          // only the next signal matters
+        }
+        const want=S0+Math.max(0,c.v*TH+c.v*(c.v-vl)/(2*Math.sqrt(A*B)));
+        const acc=Math.max(-28,A*(1-(c.v/v0)**4-(want/Math.max(.1,gap))**2));
+        c.acc=acc;c.v=Math.max(0,c.v+acc*dt);c.s+=c.v*dt;
+        ahead=c;
+      }
+      // Off the end: wait to come back in at the start.
+      while(list.length&&list[0].s>L){const c=list.shift();c.s=-1;c.v=0;c.i=0;c.on=c.rank<levels[P.group];list.push(c);}
+      // In at the start when there is room behind the last vehicle on the road.
+      let last=null;for(const c of list)if(c.s>=0)last=c;
+      const next=list.find(c=>c.s<0&&c.on);
+      if(next&&(!last||last.s-last.half-next.half>28)){next.s=0;next.v=Math.min(P.v[0]*next.temper,last?last.v+6:1e9);next.i=0;}
+      for(const c of list)if(c.s<0&&!c.on)c.on=c.rank<levels[P.group]; // the hour may have picked up
+    }
   }
 
   // ---- geometry: local x to the right, y up, z forward, in feet ----
@@ -243,11 +339,17 @@ const RegionTraffic=(()=>{
       rtFade=aCar.z<level?clamp(min(u,duration-u)/1.6,0.,1.):0.;
       return p+rtRight*aCar.y;
     }`;
-  function bodyMaterial(T,uniforms,walker){
+  // Simulated vehicles: the CPU gives each one's pose (x, height, y, heading) and state (fade, braking).
+  const simCommon=`
+    uniform float uTime;
+    attribute vec4 aPose;attribute vec2 aState;attribute vec3 aSize;
+    float rtFade;vec3 rtFwd;vec3 rtRight;
+    vec3 routePoint(float pace){rtFwd=vec3(sin(aPose.w),0.,cos(aPose.w));rtRight=vec3(-rtFwd.z,0.,rtFwd.x);rtFade=aState.x;return aPose.xyz;}`;
+  function bodyMaterial(T,uniforms,walker,sim=false){
     const m=new T.MeshBasicMaterial({vertexColors:true,fog:true,side:T.DoubleSide});
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,uniforms);
-      s.vertexShader=s.vertexShader.replace('void main() {',common+`
+      s.vertexShader=s.vertexShader.replace('void main() {',(sim?simCommon:common)+`
         attribute vec3 aTint;attribute float paint;
         void main() {`).replace('#include <begin_vertex>',`
         vec3 base=routePoint(${walker?'aSize.x':'1.'});
@@ -256,15 +358,15 @@ const RegionTraffic=(()=>{
         vec3 transformed=base+rtRight*local.x+vec3(0.,local.y,0.)+rtFwd*local.z;`)
         .replace('#include <color_vertex>','#include <color_vertex>\n  vColor.rgb*=mix(vec3(1.),aTint,paint);');
     };
-    m.customProgramCacheKey=()=>'region-'+(walker?'walker':'vehicle');
+    m.customProgramCacheKey=()=>'region-'+(walker?'walker':sim?'sim':'vehicle');
     return m;
   }
-  function lampMaterial(T,uniforms){
+  function lampMaterial(T,uniforms,sim=false){
     const m=new T.MeshBasicMaterial({vertexColors:false,transparent:true,depthWrite:false,blending:T.AdditiveBlending,fog:true});
     m.defines={ENV_EXEMPT:''};
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,uniforms);
-      s.vertexShader=s.vertexShader.replace('void main() {',common+`
+      s.vertexShader=s.vertexShader.replace('void main() {',(sim?simCommon:common)+`
         attribute vec2 corner;attribute float lampKind;varying vec3 vLamp;uniform float uLights;
         void main() {`).replace('#include <begin_vertex>',`
         vec3 base=routePoint(1.);
@@ -272,7 +374,9 @@ const RegionTraffic=(()=>{
         vec3 transformed=base+rtRight*local.x+vec3(0.,local.y,0.)+rtFwd*local.z;
         vec3 toEye=normalize(cameraPosition-transformed);
         float facing=dot(rtFwd,toEye)*lampKind;
-        float glow=rtFade*uLights*smoothstep(-.15,.45,facing);
+        // Simulated vehicles also show brake lights, day or night, as they slow for a queue or a red light.
+        float lit=${sim?'lampKind>0.?uLights:max(uLights*.8,aState.y)':'uLights'};
+        float glow=rtFade*lit*smoothstep(-.15,.45,facing);
         vLamp=(lampKind>0.?vec3(1.,.93,.74):vec3(1.,.16,.08))*glow*(lampKind>0.?1.:.8);`)
         .replace('#include <project_vertex>',`#include <project_vertex>
         // A minimum on-screen size, so streams of lights still read from far away.
@@ -282,7 +386,7 @@ const RegionTraffic=(()=>{
       s.fragmentShader=s.fragmentShader.replace('void main() {','varying vec3 vLamp;\nvoid main() {')
         .replace('vec4 diffuseColor = vec4( diffuse, opacity );','vec4 diffuseColor = vec4( vLamp, 1. );');
     };
-    m.customProgramCacheKey=()=>'region-lamps';
+    m.customProgramCacheKey=()=>'region-lamps'+(sim?'-sim':'');
     return m;
   }
   function instances(T,geo,list,tint,size){
@@ -343,19 +447,89 @@ const RegionTraffic=(()=>{
       const mesh=new T.Mesh(geo,bodyMaterial(T,uniforms,true));
       mesh.frustumCulled=false;group.add(mesh);meshes.push(mesh);
     }
+    // Simulated vehicles (routes through signals): poses written each frame.
+    const simCars=P.sims.flatMap(p=>p.lanes.flatMap(lane=>lane.cars.map(c=>({c,p,lane}))));
+    const simSets=[false,true].map(truck=>{
+      const list=simCars.filter(e=>e.c.truck===truck);
+      if(!list.length)return null;
+      const geo=truck?truckGeometry(T):carGeometry(T),n=list.length,color=new T.Color();
+      const tint=new Float32Array(n*3),size=new Float32Array(n*3);
+      list.forEach(({c},i)=>{
+        color.set(truck?pick(['#b33a2e','#2a4f7a','#e4e2dc','#3d6a46','#22272b','#c8a13b'],c.look):pick(paints,(c.look*7.31)%1));
+        tint.set([color.r,color.g,color.b],i*3);size.set(truck?[1,1,1]:carSize(c),i*3);
+      });
+      const attrs={aPose:new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage),
+        aState:new T.InstancedBufferAttribute(new Float32Array(n*2),2).setUsage(T.DynamicDrawUsage),
+        aTint:new T.InstancedBufferAttribute(tint,3),aSize:new T.InstancedBufferAttribute(size,3)};
+      for(const [k,a] of Object.entries(attrs))geo.setAttribute(k,a);
+      geo.instanceCount=n;
+      const lampGeo=lampGeometry(T,truck?[[-3.2,3.2,21.7,1],[3.2,3.2,21.7,1],[-3.4,4.2,-30.2,-1],[3.4,4.2,-30.2,-1]]:
+        [[-2.3,2.7,7.3,1],[2.3,2.7,7.3,1],[-2.3,2.8,-7.3,-1],[2.3,2.8,-7.3,-1]]);
+      for(const [k,a] of Object.entries(attrs))lampGeo.setAttribute(k,a);
+      lampGeo.instanceCount=n;
+      const body=new T.Mesh(geo,bodyMaterial(T,uniforms,false,true)),glow=new T.Mesh(lampGeo,lampMaterial(T,uniforms,true));
+      glow.renderOrder=2;
+      for(const m of [body,glow]){m.frustumCulled=false;group.add(m);meshes.push(m);}
+      return {list,attrs};
+    }).filter(Boolean);
+    // Signal heads: a lamp over each approach's lanes at its stop line, in the color it shows now.
+    const heads=P.sims.flatMap(p=>p.stops.map(st=>{
+      const i=p.index(st.at),[x,y]=p.pts[i],hd=p.h[i],off=p.lanes.reduce((a,l)=>a+l.offset,0)/p.lanes.length;
+      return {p,st,x:x-Math.cos(hd)*off,y:y+Math.sin(hd)*off,z:p.z[i]+17};
+    }));
+    let headPoints=null;
+    if(heads.length){
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(heads.flatMap(h=>[h.x,h.z,h.y]),3));
+      geo.setAttribute('color',new T.BufferAttribute(new Float32Array(heads.length*3),3).setUsage(T.DynamicDrawUsage));
+      // Solid colors (not added light), so red, yellow and green read against a sunlit road too.
+      headPoints=new T.Points(geo,new T.PointsMaterial({size:3.6,sizeAttenuation:true,vertexColors:true,fog:true}));
+      headPoints.frustumCulled=false;headPoints.renderOrder=3;group.add(headPoints);meshes.push(headPoints);
+    }
+    const headColors=[[.25,1,.35],[1,.72,.1],[1,.12,.08]];
+    let simTime=null;
+    function simulate(time,levels){
+      if(!P.sims.length)return;
+      if(simTime===null||time<simTime||time-simTime>5){for(const p of P.sims)simReset(p,P.signals,time,levels);simTime=time;}
+      else if(time>simTime){
+        const steps=Math.ceil((time-simTime)/.25),dt=(time-simTime)/steps;
+        for(let k=0;k<steps;k++)for(const p of P.sims)simStep(p,P.signals,simTime+k*dt,dt,levels);
+        simTime=time;
+      }
+      for(const {list,attrs} of simSets){
+        const pose=attrs.aPose.array,state=attrs.aState.array;
+        list.forEach(({c,p,lane},k)=>{
+          const live=c.s>=0&&c.s<=p.L;
+          const i=live?p.index(c.s):0,f=live?Math.min(1,(c.s-p.s[i])/((p.s[i+1]-p.s[i])||1)):0;
+          const a=p.pts[i],b=p.pts[Math.min(i+1,p.pts.length-1)],hd=p.h[i];
+          const x=a[0]+(b[0]-a[0])*f-Math.cos(hd)*lane.offset,y=a[1]+(b[1]-a[1])*f+Math.sin(hd)*lane.offset;
+          pose.set([x,p.z[i]+(p.z[Math.min(i+1,p.z.length-1)]-p.z[i])*f,y,hd],k*4);
+          const fade=live?Math.min(1,c.s/25,(p.L-c.s)/25):0;
+          state[k*2]=Math.max(0,fade);state[k*2+1]=c.acc<-3||c.v<.6?1:0;
+        });
+        attrs.aPose.needsUpdate=attrs.aState.needsUpdate=true;
+      }
+      if(headPoints){
+        const col=headPoints.geometry.attributes.color;
+        heads.forEach(({st},k)=>col.setXYZ(k,...headColors[signalState(P.signals[st.g],st.phase,time)]));
+        col.needsUpdate=true;
+      }
+    }
     // gpuCache teardown disposes geometry and materials; the route texture goes with them.
     meshes[0]?.material.addEventListener('dispose',()=>texture.dispose());
     const counts={cars:P.cars.length,trucks:P.trucks.length,walkers:P.walkers.length};
     let shown={vehicles:0,walkers:0},level=[1,1,1,1];
     function visible(){
       const live=list=>list.filter(c=>c.rank<level[c.group]).length;
-      return {vehicles:live(P.cars)+live(P.trucks),walkers:live(P.walkers)};
+      const sim=simCars.filter(({c})=>c.on&&c.s>=0).length;
+      return {vehicles:live(P.cars)+live(P.trucks)+sim,walkers:live(P.walkers),sim};
     }
     return {group,
       // time: neighborhood clock (s); levels: share of each daily curve [arterial, collector, local, walkers].
       update(time,levels,lights,on){
         group.visible=on;
         uniforms.uTime.value=time%86400;
+        if(on)simulate(time%86400,levels);
         level=levels;uniforms.uLevel.value.set(...levels);
         uniforms.uLights.value=lights?1:0;
         for(const g of glows)g.visible=on&&lights;
@@ -372,8 +546,15 @@ const RegionTraffic=(()=>{
       },
       get size(){return P.cars.length+P.trucks.length;},
       get walkers(){return P.walkers.length;},
-      stats(){shown=visible();return {regionVehicles:shown.vehicles,regionWalkers:shown.walkers,regionBuilt:counts.cars+counts.trucks,
-        regionWanted:P.wanted,regionMs:P.ms};}};
+      get simulated(){return simCars.length;},
+      stats(){shown=visible();return {regionVehicles:shown.vehicles,regionWalkers:shown.walkers,regionBuilt:counts.cars+counts.trucks+simCars.length,
+        regionWanted:P.wanted,regionMs:P.ms,regionSignals:P.signals.length,regionSimulated:shown.sim,
+        regionQueued:simCars.filter(({c,p})=>c.on&&c.s>=0&&c.s<=p.L&&c.v<1).length};},
+      // Signalized intersections, nearest first, with an approach to look along (for checks).
+      signals(){
+        return heads.map(({p,st,x,y})=>({x,y,yaw:p.h[p.index(st.at)],state:signalState(P.signals[st.g],st.phase,simTime??0),
+          queue:p.lanes.reduce((n,l)=>n+l.cars.filter(c=>c.on&&c.s>=0&&c.s<st.at&&st.at-c.s<400&&c.v<1).length,0)}));
+      }};
   }
   // Most regional vehicles and people at once, by graphics setting (performance budgets, not claims).
   function budgetFor(level,phone){

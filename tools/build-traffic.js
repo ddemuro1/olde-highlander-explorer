@@ -141,13 +141,58 @@ const starts=edges.filter(e=>e.prev<0).map(e=>e.id);
 for(const s of starts)routes.push(follow(s));
 for(const e of edges)if(!used[e.id])routes.push(follow(e.id));
 
+// ---- traffic signals (inferred; the extract has no signal tags) ----
+// A signal wherever pieces of tertiary-or-bigger road, at least one secondary or bigger, (not motorways or ramps) meet with at least three arms,
+// one of them crossing the others (a way passing through a shared point gives two arms, one ending there one).
+// That leaves out a road that is merely split, and a divided highway merging back into one road. The points of
+// one crossing (each carriageway of a divided road meets the other road separately) are one intersection with
+// one timing. Cycle and green split are estimates: 90 s where a trunk or primary road crosses, 75 s otherwise,
+// with the bigger road getting the longer green.
+const signalKinds=new Set(['trunk','primary','secondary','tertiary']);
+const vkey=(x,y)=>Math.round(x/snap)+','+Math.round(y/snap);
+const meet=new Map();
+ways.forEach((w,wi)=>{
+  if(!signalKinds.has(w.kind))return;
+  w.pts.forEach((p,i)=>{
+    const k=vkey(p[0],p[1]);if(!meet.has(k))meet.set(k,{x:p[0],y:p[1],arms:[]});
+    const m=meet.get(k),L=w.pts.length;
+    if(i>0)m.arms.push({wi,kind:w.kind,h:heading(p,w.pts[i-1])});
+    if(i<L-1)m.arms.push({wi,kind:w.kind,h:heading(p,w.pts[i+1])});
+  });
+});
+const signalPoints=[];
+for(const [k,m] of meet){
+  if(new Set(m.arms.map(a=>a.wi)).size<2||m.arms.length<3)continue;
+  const crossing=m.arms.some(a=>m.arms.some(b=>Math.abs(Math.sin(a.h-b.h))>.6));
+  if(crossing)signalPoints.push({k,...m});
+}
+// Cluster the points of one intersection.
+const parent=signalPoints.map((_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i]));
+for(let i=0;i<signalPoints.length;i++)for(let j=i+1;j<signalPoints.length;j++)
+  if(Math.hypot(signalPoints[i].x-signalPoints[j].x,signalPoints[i].y-signalPoints[j].y)<200)parent[find(i)]=find(j);
+const clusters=new Map();
+signalPoints.forEach((p,i)=>{const r=find(i);if(!clusters.has(r))clusters.set(r,[]);clusters.get(r).push(p);});
+const signals=[],signalAt=new Map();
+for(const list of clusters.values()){
+  const arms=list.flatMap(p=>p.arms),top=arms.reduce((a,b)=>rank[b.kind]>rank[a.kind]?b:a);
+  const minor=arms.filter(a=>Math.abs(Math.sin(a.h-top.h))>.6).reduce((a,b)=>!a||rank[b.kind]>rank[a.kind]?b:a,null);
+  // Two county roads crossing in the country usually get a four-way stop, not a signal.
+  if(rank[top.kind]<rank.secondary)continue;
+  const big=['trunk','primary'].includes(top.kind);
+  const x=list.reduce((s,p)=>s+p.x,0)/list.length,y=list.reduce((s,p)=>s+p.y,0)/list.length;
+  for(const p of list)signalAt.set(p.k,signals.length);
+  // [x, y, major axis heading (degrees), cycle (s), green share of the major axis]
+  signals.push([Math.round(x),Math.round(y),Math.round(((top.h*180/Math.PI)%180+180)%180),big?90:75,
+    minor&&rank[top.kind]>rank[minor.kind]?.6:.5]);
+}
+
 const round=v=>Math.round(v);
 const out={source:'Inferred from the OpenStreetMap roads in surroundings.js by tools/build-traffic.js; '+
   'directions, lanes and speeds are estimates by road class.',drive:[],walk:[]};
 const length=pts=>pts.reduce((s,p,i)=>i?s+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]):0,0);
 const totals={};
 for(const chain of routes){
-  const pts=[];const junctions=[];let s=0;
+  const pts=[],kinds=[],junctions=[];let s=0;
   // Dominant class by length.
   const byKind={};
   for(const e of chain){
@@ -157,9 +202,17 @@ for(const chain of routes){
       const n=nodes[e.from];
       if(n.degree>=3)junctions.push(round(s));
     }
-    for(const p of (pts.length?e.pts.slice(1):e.pts))pts.push(p);
+    for(const p of (pts.length?e.pts.slice(1):e.pts)){pts.push(p);kinds.push(e.kind);}
     s+=L;
   }
+  // Signals along the route, [intersection, station]: one stop per intersection (a divided crossing road
+  // is met twice, once per carriageway; drivers stop only before the first).
+  const lights=[];let along=0;
+  pts.forEach((p,i)=>{
+    if(i)along+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
+    const g=signalAt.get(vkey(p[0],p[1]));
+    if(g!==undefined&&!kinds[i].startsWith('motorway')&&!lights.some(([h,at])=>h===g&&along-at<400))lights.push([g,round(along)]);
+  });
   const kind=Object.entries(byKind).sort((a,b)=>b[1]-a[1])[0][0];
   const L=length(pts);
   if(L<200)continue;
@@ -167,7 +220,7 @@ for(const chain of routes){
   // Starting and ending at a dead end or the map edge vs. a junction: the renderer fades cars there.
   const flat=[];for(const p of pts)flat.push(round(p[0]),round(p[1]));
   out.drive.push({c:kind,two:two?1:0,n:lanes[kind]&&(!two||kind==='motorway')?lanes[kind]:1,v:mph[kind],
-    j:junctions,p:flat});
+    j:junctions,...(lights.length?{g:lights}:{}),p:flat});
   totals[kind]=totals[kind]||{routes:0,miles:0};totals[kind].routes++;totals[kind].miles+=L/5280;
 }
 for(const w of walks){
@@ -175,6 +228,7 @@ for(const w of walks){
   if(length(w.pts)>=120)out.walk.push({c:w.kind,p:flat});
 }
 out.drive.sort((a,b)=>rank[b.c]-rank[a.c]);
+out.signals=signals;
 
 const file=path.join(root,'site/data/traffic-network.js');
 fs.writeFileSync(file,'/* Regional traffic routes for site/js/region-traffic.js, in local feet (x east, y south).\n'+
@@ -182,6 +236,7 @@ fs.writeFileSync(file,'/* Regional traffic routes for site/js/region-traffic.js,
   '   Generated by tools/build-traffic.js; do not edit by hand. */\nconst TRAFFIC_NETWORK='+JSON.stringify(out)+';\n');
 const ends=edges.length,joined=edges.filter(e=>e.next>=0).length;
 console.log('ways',ways.length,'divided carriageways found',twins,'directed edges',ends,'continuing through a junction',joined);
+console.log('signalized intersections',signals.length,'from',signalPoints.length,'meeting points; routes with signals',out.drive.filter(r=>r.g).length);
 console.log('drive routes',out.drive.length,'walk routes',out.walk.length,'file',(fs.statSync(file).size/1024).toFixed(0)+' KB');
 for(const [k,v] of Object.entries(totals).sort((a,b)=>rank[b[0]]-rank[a[0]]))
   console.log(' ',k.padEnd(15),String(v.routes).padStart(5),'routes',v.miles.toFixed(1).padStart(7),'mi');
@@ -199,5 +254,6 @@ if(svgAt>0){
   }
   for(const w of out.walk){const pts=[];for(let i=0;i<w.p.length;i+=2)pts.push(w.p[i]+','+w.p[i+1]);
     svg+=`<polyline fill="none" stroke="#2e86de" stroke-width="12" points="${pts.join(' ')}"/>`;}
+  for(const [x,y] of signals)svg+=`<circle cx="${x}" cy="${y}" r="90" fill="none" stroke="#e00" stroke-width="30"/>`;
   fs.writeFileSync(process.argv[svgAt+1],svg+'</svg>');
 }
