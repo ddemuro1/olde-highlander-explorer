@@ -10,7 +10,9 @@
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
                              region:<n> overview camera close beside a highway vehicle of the regional traffic
-                             (region-traffic.js), the n-th nearest; region:truck:<n> a truck, region:walker:<n> a person
+                             (region-traffic.js), the n-th nearest; region:truck:<n> a truck, region:walker:<n> a person,
+                             region:signal:<n> behind the stop line of the n-th nearest traffic signal approach (signal:queue the
+                             approach with the longest queue)
      &cam=x,y,d,az,pitch     orbit: then place the camera freely (target x,y in plan feet, distance, azimuth and
                              pitch in degrees), e.g. cam=2600,-400,2400,140,22 looks over Highway 16
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
@@ -146,6 +148,19 @@
       return;
     }
     freeze();
+    if(args[0]==='signal'){
+      const [w,n,e,s]=community.extent,list=region.signals().map(h=>({...h,d:Math.hypot(h.x-(w+e)/2,h.y-(n+s)/2)}))
+        .sort((a,b)=>a.d-b.d);
+      // region:signal:queue picks the approach with the longest queue.
+      const at=args[1]==='queue'?list.reduce((a,b)=>b.queue>a.queue?b:a,list[0]):list[parseInt(args[1])||0];
+      if(!at){errors.push('check: no traffic signal found');ready=true;return}
+      // Looking along the approach at the light, from over the queue.
+      Object.assign(camera,{x:at.x-Math.sin(at.yaw)*55,y:at.y-Math.cos(at.yaw)*55,distance:170,azimuth:at.yaw,pitch:.36});
+      const d=camera.distance*Math.cos(camera.pitch),ground=layers.terrain?(routeLook.detail?routeElevation:neighborhoodTerrain):flatTerrain;
+      camera.z=(surroundingsBuilt?.surface||ground)(camera.x,camera.y)-ground(camera.x-d*Math.sin(camera.azimuth),camera.y-d*Math.cos(camera.azimuth));
+      draw();setTimeout(()=>{ready=true;draw()},4000);
+      return;
+    }
     const truck=args[0]==='truck',walker=args[0]==='walker',want=parseInt(args.at(-1))||0,time=neighborhoodTime();
     // The n-th nearest to the neighborhood, so the scene is the same each run and close to home.
     const [w,n,e,s]=community.extent,list=[];
@@ -245,6 +260,7 @@
       row('Streetlamps lit',s.streetlamps??'–')+
       row('Porch / garage lights',s.fixturesLit??'–')+
       row('Regional traffic',s.regionBuilt!==undefined?s.regionVehicles+' vehicles · '+s.regionWalkers+' people':'–')+
+      row('Signals · simulated · waiting',s.regionSignals!==undefined?s.regionSignals+' · '+s.regionSimulated+' · '+s.regionQueued:'–')+
       (s.interior?.active?row('Interior',s.interior.level+' · '+(s.interior.room||'–')+' · '+Math.round(s.interior.triangles/1000)+'k tris'):'')+
       (reach?row('Walk test',(reach.rooms-reach.low.length-reach.closed.length)+' of '+reach.rooms+' rooms · '+(reach.doors-reach.shut.length)+' of '+reach.doors+' doors · '+reach.jumps+' jumps')+
         (reach.closed.length?row('Closed in plan',reach.closed.join(', ')):''):'')+

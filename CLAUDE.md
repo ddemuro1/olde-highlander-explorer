@@ -44,6 +44,10 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
   (rerun it whenever `surroundings.js` changes; `--svg file.svg` draws the routes for checking). Directions,
   lanes, speeds and volumes are estimates by road class. Check views: `view=region:<n>` (a highway car),
   `region:truck:<n>`, `region:walker:<n>`, or any orbit view with `cam=x,y,distance,azimuth,pitch`.
+- Traffic signals are inferred by the build tool (major roads crossing, at least one secondary or bigger;
+  timings estimated). Routes through a signal are simulated on the CPU instead (`simStep` in
+  `region-traffic.js`: car-following per lane, stopping at red and yellow), so queues form; about 0.4 ms a frame.
+  `view=region:signal:<n>` looks along the n-th nearest approach, `region:signal:queue` the longest queue.
 - The Lot 251 Birchwood interior (all three floors) is `site/js/house-interior.js`. First-floor walls are in
   `site/data/interior-birchwood.js`; the second floor and basement are in `site/data/interior-birchwood-levels.js`,
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
