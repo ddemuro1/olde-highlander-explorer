@@ -1,0 +1,28 @@
+# Runs the standard 3D check scenes (tools/check.sh) on every push and pull request, with software WebGL.
+# Fails on page errors, shader errors or a missing WebGL renderer. Differences from tools/baselines/ are
+# reported as warnings here (GPU-less rendering on GitHub's machines can differ slightly from where the
+# baselines were made); the screenshots are attached to the run as the "check-shots" artifact.
+name: check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  scenes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Check scenes
+        run: CHECK_DIFF=warn tools/check.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-shots
+          path: shots/
+          if-no-files-found: ignore

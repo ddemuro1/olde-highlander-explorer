@@ -5,7 +5,9 @@
       "Bash(tools/check.sh:*)",
       "Bash(./tools/check.sh)",
       "Bash(./tools/check.sh:*)",
-      "Bash(node tools/check.js:*)"
+      "Bash(node tools/check.js:*)",
+      "Bash(node tools/release.js)",
+      "Bash(CHECK_UPDATE=1 tools/check.sh)"
     ]
   }
 }

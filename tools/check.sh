@@ -2,7 +2,10 @@
 # Serves site/ on a local port, takes the standard set of check screenshots (or one scene), then stops.
 #   tools/check.sh                       all standard scenes
 #   tools/check.sh <name> "<query>"      one scene, e.g. tools/check.sh fog "hour=21&weather=fog&view=car"
-# Screenshots land in shots/; each scene prints its status figures. Exit status 1 if any scene had a problem.
+# Screenshots land in shots/; each scene prints its status figures and, when tools/baselines/ has one, how far
+# it differs from the approved screenshot. Exit status 1 if any scene had a problem or differs too much.
+# The standard scenes pin the neighborhood clock (t=150) so people and cars are in the same places each run.
+# After an intended visual change: CHECK_UPDATE=1 tools/check.sh (saves new baselines; commit them).
 set -u
 cd "$(dirname "$0")/.."
 port=$((20000 + RANDOM % 20000))
@@ -16,11 +19,11 @@ run(){ node tools/check.js "$1" "$2" || status=1; }
 if [ $# -ge 1 ]; then
   run "$1" "${2:-}"
 else
-  run night-street   "hour=22&view=walk:home&graphics=high"
-  run night-car      "hour=20&view=car&graphics=high"
-  run night-overview "hour=19&view=orbit:orbitNeighborhood&graphics=high"
-  run rain-car       "hour=21&weather=rain&view=car&graphics=high"
-  run late-night     "hour=1&view=orbit:orbitNeighborhood&graphics=high"
-  run day            "hour=13&view=walk:home&graphics=high"
+  run night-street   "hour=22&view=walk:home&graphics=high&t=150"
+  run night-car      "hour=20&view=car&graphics=high&t=150"
+  run night-overview "hour=19&view=orbit:orbitNeighborhood&graphics=high&t=150"
+  run rain-car       "hour=21&weather=rain&view=car&graphics=high&t=150"
+  run late-night     "hour=1&view=orbit:orbitNeighborhood&graphics=high&t=150"
+  run day            "hour=13&view=walk:home&graphics=high&t=150"
 fi
 exit $status

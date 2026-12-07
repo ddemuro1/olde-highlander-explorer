@@ -12,6 +12,8 @@
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
+     &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
+                             and cars stand in the same places every run (for screenshot comparisons)
      &badge=0                hide the badge (for clean screenshots)
    The time and weather are not saved, so the visitor's own Display settings are untouched.
    window.OHCheck: { ready, errors, stats() } for automated checks. */
@@ -64,6 +66,8 @@
     if(graphics)document.getElementById('graphics').value=graphics;
     if(typeof gpuFailed!=='undefined')gpuFailed=false;
     WorldEnv.set({clock:'fixed',hour,weather},true);
+    const pinned=parseFloat(q.get('t'));
+    if(pinned>=0)freeze(pinned);
     const [kind,target]=view.split(':');
     try{
       if(document.getElementById('dialog').open)document.getElementById('dialog').close();
@@ -96,9 +100,10 @@
 
   // Holds people and cars where they are (view=car always; any view with &freeze), so a slow renderer
   // still catches a scene as it was set up.
-  function freeze(){
+  function freeze(at){
     if(typeof neighborhoodTime!=='function'||neighborhoodTime.frozen)return;
-    const at=neighborhoodTime(),still=()=>at;still.frozen=true;
+    if(!(at>=0))at=neighborhoodTime();
+    const still=()=>at;still.frozen=true;
     neighborhoodTime=still;
   }
   // Stand beside the road some way ahead of a moving car, looking back at it.

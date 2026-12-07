@@ -1,0 +1,12 @@
+{
+  "name": "olde-highlander-explorer-tools",
+  "private": true,
+  "description": "Check tooling only; the app in site/ has no build step.",
+  "scripts": {
+    "check": "tools/check.sh",
+    "release": "node tools/release.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

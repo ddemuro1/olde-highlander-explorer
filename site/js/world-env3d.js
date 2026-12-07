@@ -372,7 +372,10 @@ const WorldEnv3D=(()=>{
     // Lamp poles: a little reflected light at night (their own lamp, the sky), so they read as painted metal.
     if(cache.env?.poleMaterial)cache.env.poleMaterial.emissive.setRGB(.016,.018,.022).multiplyScalar(Math.min(1,(1-s.day)*1.2));
     envA.w=.15+.85*s.day*s.dim;
-    envB.x=u[0];envB.y=u[1];envB.z=u[2];
+    // unlit() gives display (sRGB) brightness; shaders multiply in linear light, so convert it, or
+    // unlit things (cars, people, foliage cards) stay pale grey while lit houses go dark.
+    const lin=v=>Math.pow(v,2.2);
+    envB.x=lin(u[0]);envB.y=lin(u[1]);envB.z=lin(u[2]);
     const env=cache.env&&cache.env.builtFor===terrain?cache.env:build(cache,terrain);
     const quality=WorldEnv.quality();
     const height=renderer.domElement.height||600,fovTan=Math.tan((cam.fov||45)*Math.PI/360),scale=height/(2*fovTan);

@@ -910,7 +910,15 @@ const NeighborhoodMotion=(()=>{
       let count=0;
       draw((ring,tint)=>{
         if(!colors.has(tint))colors.set(tint,new T.Color(tint));
-        const {r,g,b}=colors.get(tint),glow=lampTints.has(tint)?1:0;
+        const glow=lampTints.has(tint)?1:0;
+        let {r,g,b}=colors.get(tint);
+        // The material is unlit, so shade each face by which way it points: tops brightest, sides a
+        // little darker (east-facing a touch lighter), so cars and people read as solid shapes.
+        if(!glow&&ring.length>2){
+          const [a,p,q]=ring,ux=p[0]-a[0],uy=p[1]-a[1],uz=p[2]-a[2],vx=q[0]-a[0],vy=q[1]-a[1],vz=q[2]-a[2];
+          const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,len=Math.hypot(nx,ny,nz);
+          if(len>1e-9){const k=.74+.26*Math.abs(nz)/len+.06*Math.abs(nx)/len;r*=k;g*=k;b*=k;}
+        }
         for(let i=1;i+1<ring.length;i++)for(const [x,y,z] of [ring[0],ring[i],ring[i+1]]){
           if(count>=buffers[0].count)break;
           lamp.setX(count,glow);
