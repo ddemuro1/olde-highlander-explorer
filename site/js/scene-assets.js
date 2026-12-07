@@ -101,11 +101,13 @@ function trailCamera3D(x) {
 
 // Lot 251 exterior. Dimensions are in feet relative to the first-floor datum.
 // A-4.00 and A-4.50 openings are traced from the elevation view and resolved
-// onto the matching plan wall. The roof mesh traces major forms from A-3.00.
+// onto the matching plan wall. Openings: [u along the wall from its first corner, sill z, width, height, panes, style].
 const exterior3D={
   siding:['#867766','#726454'], sidingJoint:'#685b4d',
   roof:['#333437','#3e3f42','#2d2e30'], trim:'#2f2f30',
   stone:['#d3cab9','#ebe4d5','#c9bdab','#e0d5c4'],
+  // Stone veneer and sill per A-4.00: wainscot on the front walls and garage piers, 1'-0" returns on the sides.
+  stoneHeight:2.67,
   entry:'#865439', garage:'#624832',
   openings:{
     '0,1':[[5.3,1.7,9,6,3,'rear'],[19.9,1.7,9,6,3,'rear'],[19.9,11.9,9,6,3,'rear']],
@@ -115,177 +117,164 @@ const exterior3D={
     '3,4':[[1.55,2.8,3.0,6,1,'side'],[1.55,10.4,3.0,4.2,1,'side'],[13.8,2.8,3.0,6,1,'side'],[13.8,10.4,3.0,4.2,1,'side'],[20.35,.35,2.75,4.0,1,'side'],[20.35,10.4,2.75,4.2,1,'side']],
     '5,6':[[2.1,4.1,2.9,3.1,1,'side'],[11.25,4.1,2.9,3.1,1,'side']],
     '6,7':[[3.2,2.8,5.75,5.4,2,'front']],
-    '10,11':[[2.1,3,5.75,5.1,2,'front'],[2.1,12.9,5.75,4.9,2,'front']],
-    '17,0':[[2.0,4.5,2.4,2.35,1,'side'],[12.0,4.5,2.4,2.35,1,'side'],[18.0,3.6,3.0,3.1,1,'side'],[28.1,3.6,3.0,3.1,1,'side'],[7.5,11.8,5.9,5.0,2,'side'],[19,11.8,5.9,5.0,2,'side']]
+    // Bedroom 4 sits in the stone gable, over the dining window (A-4.00).
+    '10,11':[[2.1,3,5.75,5.1,2,'front'],[2.1,12.1,5.75,5.0,2,'front']],
+    // West wall, north from the garage corner. Upper row: bedrooms 3 and 2 per A-2.50 (plan y 29.0-34.25 and 17.625-22.75).
+    '17,0':[[2.0,4.5,2.4,2.35,1,'side'],[12.0,4.5,2.4,2.35,1,'side'],[18.0,3.6,3.0,3.1,1,'side'],[28.1,3.6,3.0,3.1,1,'side'],[1.08,12.03,5.25,5.0,2,'side'],[12.58,12.03,5.125,5.0,2,'side']],
+    // Foyer window in the upper wall behind the porch (A-2.50 x 46.125-48.75).
+    'foyer':[[2.625,12.1,2.625,5.0,1,'front']]
   },
   garageDoors:[8,18]
 };
 
-// A-3.00 roof plan coordinates, registered to A-2.00 exterior walls.
-// Use A-4.00 and the builder's showroom render to constrain the vertical forms.
-function birchwoodRoof(face, eye) {
-  const C=exterior3D;
-  const xy=(x,y)=>[G.house[0][0]+(x-382)/10.677,G.house[0][1]+(y-187)/10.677];
-  const pt=([x,y,z])=>[...xy(x,y),z];
-  const sheet=(pts,tone=0,axis='xy')=>{
-    const item=face(pts.map(pt),C.roof[tone]);
-    item.material='roof';item.axis=axis;
-    return item;
+// Roof and wall massing from the 11/19/2026 construction set: A-3.00 roof plan, A-4.00/A-4.50 elevations,
+// T.O. roof 27'-8 3/4". Plan feet: x east, y south, origin at the flex-room west wall and the rear wall
+// (world G.house[16][0], G.house[0][1]). Each block is a gable (or the porch's shed with a hip): rect is
+// the roof outline with its overhangs, body is the enclosed volume under it. The roof is the highest block
+// at each point; a one-storey block (lower rank) stays visible under a taller block's overhang.
+// The porch roof is 3/12 and 2 ft deeper per Change Order #6.
+const birchwoodMassing=(()=>{
+  const p8=8/12,p10=10/12,p3=3/12;
+  const alongX=(r,z,p)=>[[0,p,z-p*r],[0,-p,z+p*r]]; // ridge runs east-west at y=r
+  const alongY=(r,z,p)=>[[p,0,z-p*r],[-p,0,z+p*r]]; // ridge runs north-south at x=r
+  const blocks=[
+    {name:'main',rank:3,rect:[11.34,-.92,44,40.92],body:[11.875,0,44,40.125],planes:alongX(26.86,27.73,p8),open:'NWS'},
+    {name:'mainEast',rank:3,rect:[44,7.08,52,40.92],body:[44,8,52,40.125],planes:alongX(26.86,27.73,p8),open:'NES'},
+    {name:'rear',rank:3,rect:[28.92,-.67,44.92,20.8],body:[29.75,0,44,20.8],planes:alongY(36.92,23.69,p8),open:'NWE'},
+    {name:'great',rank:3,rect:[52,7.08,62.67,35.92],body:[52,8,62,35.125],planes:alongX(24.36,26.07,p8),open:'NES'},
+    {name:'front',rank:3,rect:[31.08,27.68,52.25,44.67],body:[31.875,27.68,51.375,44.125],planes:alongY(41.67,27.18,p10),open:'WES'},
+    {name:'stone',rank:2,rect:[31.08,44.125,45,49.67],body:[31.875,44.125,44,49.125],planes:alongY(38.04,24.16,p10),open:'WES',vent:[38.04,49.125]},
+    {name:'study',rank:1,rect:[50.2,35.125,64,49.67],body:[50.88,34.54,63.33,49],planes:alongY(57.1,15.06,p10),open:'WES',vent:[57.1,49]},
+    {name:'garage',rank:1,rect:[-.66,34.42,21.84,57.42],body:[0,35.33,21.84,56.5],planes:alongX(45.92,16.77,p8),open:'NWS'},
+    {name:'garageFront',rank:1,rect:[10.34,40,33.34,62.67],body:[11,40.125,32.67,62],planes:alongY(21.84,18.68,p10),open:'WES',vent:[21.84,62]},
+    {name:'porch',rank:1,rect:[32.67,43.63,51.88,56.92],body:[32.67,43.63,50.88,55.67],planes:[[0,-p3,9+56.92*p3],[-p3,0,9+51.88*p3]],open:'SE'}
+  ];
+  const named=Object.fromEntries(blocks.map(b=>[b.name,b]));
+  // Second-floor walls that stand back from the first-floor outline, oriented with the outside on the left
+  // (y down): from the roof below them up to the roof above.
+  const upper=[
+    {a:[11.875,40.125],b:[11.875,35.33],below:['garage','garageFront'],above:['main']},
+    {a:[31.875,40.125],b:[11.875,40.125],below:['garage','garageFront'],above:['main']},
+    {a:[31.875,49.125],b:[31.875,40.125],below:['garageFront','porch'],above:['stone','front']},
+    {a:[32.67,49.125],b:[31.875,49.125],below:['garageFront','porch'],above:['stone']},
+    {a:[51.375,44.125],b:[31.875,44.125],below:['stone','porch','study'],above:['front'],openings:'foyer'},
+    {a:[51.375,35.125],b:[51.375,44.125],below:['study'],above:['front']},
+    {a:[62,35.125],b:[51.375,35.125],below:['study'],above:['great','mainEast','front']},
+    {a:[52,7.08],b:[52,35.92],below:['great'],above:['mainEast']},
+    {a:[29.75,14],b:[29.75,0],below:['main'],above:['rear']}
+  ];
+  const at=([A,B,C],x,y)=>A*x+B*y+C;
+  const surf=(b,x,y)=>Math.min(...b.planes.map(q=>at(q,x,y)));
+  const inRect=(r,x,y,t=.01)=>x>=r[0]-t&&x<=r[2]+t&&y>=r[1]-t&&y<=r[3]+t;
+  const top=(list,key,x,y)=>{let z=-Infinity;for(const b of list)if(inRect(b[key],x,y))z=Math.max(z,surf(b,x,y));return z;};
+  // Sutherland-Hodgman against a*x+b*y+c>=0.
+  const clip=(poly,[a,b,c])=>{
+    const out=[];
+    for(let i=0;i<poly.length;i++){
+      const p=poly[i],q=poly[(i+1)%poly.length],fp=a*p[0]+b*p[1]+c,fq=a*q[0]+b*q[1]+c;
+      if(fp>=0)out.push(p);
+      if((fp>=0)!==(fq>=0)){const t=fp/(fp-fq);out.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]);}
+    }
+    return out;
   };
-  const vertical=(pts,fill)=>{
-    const world=pts.map(pt);
-    const item=face(world,fill);
-    if(fill===C.siding[0]){item.material='siding';item.axis='xz'}
-    return item;
+  const area=poly=>Math.abs(poly.reduce((s,p,i)=>{const q=poly[(i+1)%poly.length];return s+p[0]*q[1]-p[1]*q[0];},0))/2;
+  const halves=([x0,y0,x1,y1])=>[[1,0,-x0],[-1,0,x1],[0,1,-y0],[0,-1,y1]];
+  // poly minus the convex region where every half-plane holds: convex, disjoint pieces.
+  const subtract=(poly,region)=>{
+    const out=[];let rest=poly;
+    for(const h of region){
+      const outside=clip(rest,h.map(v=>-v));
+      if(outside.length>2&&area(outside)>1e-4)out.push(outside);
+      rest=clip(rest,h);
+      if(rest.length<3||area(rest)<1e-6)return out;
+    }
+    return out;
   };
-  const fascia=(a,b)=>{
-    const q=[b[0],b[1],b[2]-.29],p=[a[0],a[1],a[2]-.29];
-    vertical([a,b,q,p],C.trim);
-  };
-  const top=G.heightReference,eave=18.18;
-  const north=y=>eave+(top-eave)*(y-176)/275;
-  const south=y=>top+(eave-top)*(y-451)/171;
-  const n=(x,y)=>[x,y,north(y)],s=(x,y)=>[x,y,south(y)];
-
-  // The wide rear ridge crosses the house, with a step at the east section.
-  // The two north faces meet the rear cross gable at its valley lines.
-  sheet([n(375,176),n(562,176),n(562,322),n(648,407),n(733,322),
-    n(733,176),n(735,260),n(809,260),n(809,451),n(375,451)],0);
-  const rearRidge=[648,176,23.65], rearTip=n(648,407);
-  const rearLeft=[562,176,eave],rearRight=[733,176,eave];
-  sheet([rearLeft,rearRidge,rearTip,n(562,322)],1,'yx');
-  sheet([rearRidge,rearRight,n(733,322),rearTip],0,'yx');
-  fascia(rearLeft,rearRidge);fascia(rearRidge,rearRight);
-  if(buildingGPU||eye[1]<xy(648,176)[1])vertical([rearLeft,rearRidge,rearRight],C.siding[0]);
-
-  if(buildingGPU||eye[1]>xy(375,622)[1]){
-    vertical([[375,622,9.09],[809,622,9.09],[809,622,eave],[375,622,eave]],C.siding[0]);
-    fascia([375,622,eave],[586,622,eave]);
+  let cache=null;
+  function pieces(){
+    if(cache)return cache;
+    cache=[];
+    blocks.forEach((b,i)=>b.planes.forEach((P,k)=>{
+      let poly=halves(b.rect).reduce((p,h)=>clip(p,h),[[b.rect[0],b.rect[1]],[b.rect[2],b.rect[1]],[b.rect[2],b.rect[3]],[b.rect[0],b.rect[3]]]);
+      b.planes.forEach((Q,m)=>{if(m!==k)poly=clip(poly,[Q[0]-P[0],Q[1]-P[1],Q[2]-P[2]]);});
+      let parts=poly.length>2&&area(poly)>1e-4?[poly]:[];
+      blocks.forEach((o,j)=>{
+        if(j===i||!parts.length)return;
+        const eps=j<i?-1e-3:1e-3;
+        const region=[...halves(b.rank<o.rank?o.body:o.rect),...o.planes.map(Q=>[Q[0]-P[0],Q[1]-P[1],Q[2]-P[2]-eps])];
+        parts=parts.flatMap(p=>subtract(p,region));
+      });
+      for(const p of parts)cache.push({block:b,plane:P,tone:(i+k)%3,poly:p,axis:Math.abs(P[0])>Math.abs(P[1])?'yx':'xy'});
+    }));
+    return cache;
   }
-
-  const join=[699,463,top-.12],mainPeak=[699,661,top-.12];
-  const mainLeft=s(586,622),mainRight=s(809,622);
-  sheet([s(375,451),s(687,451),join,mainLeft,s(375,622)],1);
-  sheet([join,s(709,451),s(809,451),mainRight],0);
-  const eastRidge=25.65;
-  const wing=(x,y)=>[x,y,eave+(eastRidge-eave)*(y<=427?(y-260)/167:(568-y)/141)];
-  const wingNorth=wing(809,260),wingRidge=wing(809,427),wingSouth=wing(809,568);
-  // Stop the wing at the main span, then fill the step along the shared edge.
-  // The return and gable walls close the roof below its sloping surfaces.
-  sheet([wingNorth,wing(923,260),wing(923,427),wingRidge],0);
-  sheet([wingRidge,wing(923,427),wing(923,568),wingSouth],1);
-  const ridgeBreak=wing(809,451);
-  vertical([n(809,260),wingNorth,wingRidge,n(809,427)],C.siding[0]);
-  vertical([n(809,427),wingRidge,ridgeBreak,s(809,451)],C.siding[0]);
-  vertical([s(809,451),ridgeBreak,wingSouth,s(809,568)],C.siding[0]);
-  vertical([s(809,568),[809,568,15.9],[809,622,14],s(809,622)],C.siding[0]);
-  vertical([wing(923,260),wing(923,427),wing(923,568)],C.siding[0]);
-  vertical([[809,568,15.7],[923,568,8.9],wing(923,568),wingSouth],C.siding[0]);
-  fascia(wing(923,260),wing(923,427));fascia(wing(923,427),wing(923,568));
-  vertical([n(375,176),n(375,451),s(375,622)],C.siding[0]);
-  vertical([[375,554,9.09],[375,622,9.09],s(375,622),s(375,554)],C.siding[0]);
-
-  // Opaque underlay stays below the eaves. It also closes narrow valleys
-  // between separately traced roof planes when they are viewed from above.
-  sheet([[375,176,17.9],[733,176,17.9],[735,260,17.9],[923,260,17.9],
-    [923,567,17.9],[809,567,17.9],[809,621,17.9],[375,621,17.9]],0);
-
-  // Higher centered front gable and a smaller, forward stone gable.
-  const left=[586,621,eave],right=[809,621,eave];
-  const endL=[586,661,eave],endR=[809,661,eave];
-  sheet([left,join,mainPeak,endL],0,'yx');
-  sheet([join,right,endR,mainPeak],1,'yx');
-  fascia(endL,mainPeak);fascia(mainPeak,endR);
-  if(buildingGPU||eye[1]>xy(699,661)[1]){
-    vertical([endL,mainPeak,endR],C.siding[0]);
-    const y=xy(699,661)[1]-.3;
-    const a=xy(599,661)[0],b=xy(805,661)[0];
-    const wall=face([[b,y,10.3],[a,y,10.3],[a,y,eave],[b,y,eave]],C.siding[0]);
-    wall.material='siding';wall.axis='xz';
+  // Fascia runs along every piece edge that lies on an open side of its block's outline.
+  function eaves(){
+    const out=[];
+    for(const piece of pieces()){
+      const r=piece.block.rect,open=piece.block.open,poly=piece.poly;
+      for(let i=0;i<poly.length;i++){
+        const p=poly[i],q=poly[(i+1)%poly.length];
+        if(Math.hypot(q[0]-p[0],q[1]-p[1])<.05)continue;
+        const on=(v,w)=>Math.abs(v-w)<1e-3;
+        const side=on(p[1],r[1])&&on(q[1],r[1])?'N':on(p[1],r[3])&&on(q[1],r[3])?'S':on(p[0],r[0])&&on(q[0],r[0])?'W':on(p[0],r[2])&&on(q[0],r[2])?'E':'';
+        if(side&&open.includes(side))out.push([[...p,at(piece.plane,...p)],[...q,at(piece.plane,...q)]]);
+      }
+    }
+    return out;
   }
-  // Porch roof slopes outward across the flex room and entrance, and meets
-  // the separate study gable at its east end.
-  const porchRear=[585,615,14.0],porchFront=[608,772,8.75];
-  const eastPorchRear=[811,615,14.0],eastPorchFront=[809,772,8.75];
-  sheet([porchRear,eastPorchRear,eastPorchFront,porchFront],1);
-  fascia(porchFront,eastPorchFront);
-
-  const stoneL=[598,711,17.75],stoneR=[723,711,17.75],stonePeak=[660,711,22.75];
-  const stoneRidge=[660,605,22.75];
-  sheet([stoneL,stonePeak,stoneRidge,[598,641,17.75]],0,'yx');
-  sheet([stonePeak,stoneR, [723,643,17.75],stoneRidge],1,'yx');
-  vertical([[598,641,13.1],[598,711,10.7],stoneL,[598,641,17.75]],C.siding[0]);
-  vertical([[723,643,13.1],[723,711,10.7],stoneR,[723,643,17.75]],C.siding[0]);
-  fascia(stoneL,stonePeak);fascia(stonePeak,stoneR);
-  if(buildingGPU||eye[1]>xy(660,711)[1]){
-    const y=xy(660,711)[1]-.65;
-    const a=xy(600,711)[0],b=xy(721,711)[0],m=xy(660,711)[0];
-    const wall=face([[b,y,12.0],[a,y,12.0],[a,y,17.75],[m,y,22.55],[b,y,17.75]],C.stone[2]);
-    wall.material='stone';wall.axis='xz';
-    const patch=(x,z,w,h,color,depth)=>face([[x,y+.02,z],[x+w,y+.02,z],[x+w,y+.02,z+h],[x,y+.02,z+h]],color,'detail').depth=wall.depth-depth;
-    patch(m-2.75,13.1,5.5,5.05,C.trim,.004);
-    patch(m-2.49,13.36,4.98,4.53,'#849898',.006);
-    for(const d of [-1.24,0,1.24])patch(m+d-.04,d===0?13.36:15.62,.08,d===0?4.53:2.27,C.trim,.008);
-    patch(m-2.49,15.59,4.98,.09,C.trim,.009);
-    // The neighboring upper sash is recessed under the larger gable.
-    const upper=xy(751,694)[0],uy=xy(751,694)[1]+.025;
-    const sash=face([[upper-3.0,uy-.022,11.7],[upper+3,uy-.022,11.7],
-      [upper+3,uy-.022,17.85],[upper-3,uy-.022,17.85]],C.siding[0]);
-    sash.material='siding';sash.axis='xz';
-    const points=[[upper-1.3,uy,13.0],[upper+1.3,uy,13.0],[upper+1.3,uy,17.35],[upper-1.3,uy,17.35]];
-    const glass=face(points,'#819892',C.trim);
-    glass.depth=sash.depth-.002;
-    face([[upper-.035,uy,13],[upper+.035,uy,13],[upper+.035,uy,17.35],[upper-.035,uy,17.35]],C.trim,'detail').depth=sash.depth-.004;
+  const origin=()=>[G.house[16][0],G.house[0][1]];
+  const world=([x,y,...z])=>{const o=origin();return [x+o[0],y+o[1],...z];};
+  const plan=([x,y])=>{const o=origin();return [x-o[0],y-o[1]];};
+  // Height of the roof over a first-floor wall: the tallest block whose body holds the point.
+  const wallTop=(x,y)=>{const [u,v]=plan([x,y]),z=top(blocks,'body',u,v);return Number.isFinite(z)?z:9.09;};
+  // Profile [[u,z]...] of f along a->b (world), sampled finely and simplified.
+  function profile(a,b,f,step=.1){
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(2,Math.ceil(L/step)),pts=[];
+    for(let i=0;i<=n;i++){
+      const u=Math.min(Math.max(L*i/n,.02),L-.02),t=u/L;
+      pts.push([L*i/n,f(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)]);
+    }
+    const keep=[pts[0]];
+    for(let i=1;i<pts.length-1;i++){
+      const p=keep.at(-1),q=pts[i],r=pts[i+1];
+      const z=p[1]+(r[1]-p[1])*(q[0]-p[0])/(r[0]-p[0]);
+      if(Math.abs(z-q[1])>.004||!Number.isFinite(q[1])!==!Number.isFinite(p[1]))keep.push(q);
+    }
+    keep.push(pts.at(-1));
+    return keep;
   }
+  function upperWalls(){
+    return upper.map(w=>{
+      const a=world(w.a),b=world(w.b);
+      const lo=(x,y)=>{const [u,v]=plan([x,y]),z=top(w.below.map(n=>named[n]),'rect',u,v);return Number.isFinite(z)?z:0;};
+      const hi=(x,y)=>{const [u,v]=plan([x,y]);return top(w.above.map(n=>named[n]),'rect',u,v);};
+      return {a,b,bottom:profile(a,b,lo),top:profile(a,b,(x,y)=>Math.max(hi(x,y),lo(x,y))),openings:w.openings};
+    });
+  }
+  const vents=()=>blocks.filter(b=>b.vent).map(b=>{const [x,y]=b.vent;return {at:world([x,y]),peak:surf(b,x,y)};});
+  return {blocks,pieces,eaves,world,plan,wallTop,profile,upperWalls,vents,peak:27.73};
+})();
 
-  const studyL=[797,716,9.09],studyR=[940,716,9.09],studyPeak=[863,716,14.7];
-  const studyRidge=[863,567,14.7], studyBackR=[940,567,9.09], studyBackL=[809,567,15.9];
-  sheet([studyL,studyPeak,studyRidge,studyBackL],0,'yx');
-  sheet([studyPeak,studyR,studyBackR,studyRidge],1,'yx');
-  sheet([[923,555,10.32],[940,555,9.09],studyBackR,[923,567,10.32]],1);
-  fascia(studyL,studyPeak);fascia(studyPeak,studyR);
-  if(buildingGPU||eye[1]>xy(863,716)[1])vertical([studyL,studyPeak,studyR],C.siding[0]);
-
-  // Garage roof: a side-to-side ridge over the single bay runs into the
-  // long forward gable over the double bay. The shared valley is cut once.
-  const westEave=9.09, garageRidge=19.3;
-  const topJoin=[487,620,garageRidge],garagePeak=[487,856,garageRidge];
-  const garageL=[361,856,westEave],garageR=[613,856,westEave];
-  const singleMeet=[434,675,15.0];
-  sheet([[247,554,westEave],[375,554,westEave],[375,622,westEave],singleMeet,[247,675,15]],0);
-  sheet([[247,675,15],singleMeet,[361,799,westEave],[247,799,westEave]],1);
-  sheet([[375,622,westEave],topJoin,garagePeak,garageL,[361,799,westEave],singleMeet],0,'yx');
-  sheet([topJoin,[553,622,15.2],[613,771,westEave],garageR,garagePeak],1,'yx');
-  sheet([[553,622,15.2],[586,622,eave],[608,772,8.75],[613,771,westEave]],1);
-  vertical([[247,554,westEave],[247,675,15],[247,799,westEave]],C.siding[0]);
-  vertical([[375,622,westEave],topJoin,[553,622,15.2],[586,622,eave],[586,622,westEave]],C.siding[0]);
-  fascia(garageL,garagePeak);fascia(garagePeak,garageR);
-  fascia([247,799,westEave],[361,799,westEave]);
-  if(buildingGPU||eye[1]>xy(487,856)[1])vertical([garageL,garagePeak,garageR],C.siding[0]);
-
-  function vent(px,py,peak,width,height){
-    if(!buildingGPU&&eye[1]<=xy(px,py)[1])return;
-    const [x,y]=xy(px,py);
-    const peakZ=peak-.75;
-    const pts=[[x,y+.055,peakZ],[x+width/2,y+.055,peakZ-height],[x-width/2,y+.055,peakZ-height]];
-    const item=face(pts,'#45483e','detail');
-    item.depth-=.012;
+// Roof surfaces, fascia and gable vents. Walls are drawn by render3d.js from the same blocks.
+function birchwoodRoof(face) {
+  const C=exterior3D,M=birchwoodMassing;
+  for(const piece of M.pieces()){
+    const item=face(piece.poly.map(([x,y])=>M.world([x,y,piece.plane[0]*x+piece.plane[1]*y+piece.plane[2]])),C.roof[piece.tone]);
+    item.material='roof';item.axis=piece.axis;
+  }
+  for(const [p,q] of M.eaves()){
+    const a=M.world(p),b=M.world(q);
+    face([a,b,[b[0],b[1],b[2]-.29],[a[0],a[1],a[2]-.29]],C.trim);
+  }
+  for(const {at:[x,y0],peak} of M.vents()){
+    const y=y0+.07,peakZ=peak-1.1,width=3.4,height=1.4;
+    face([[x,y,peakZ],[x+width/2,y,peakZ-height],[x-width/2,y,peakZ-height]],'#45483e','detail');
     for(let i=1;i<=4;i++){
       const v=i/5,z=peakZ-height*v,r=width*v/2;
-      const seam=face([[x-r,y+.056,z],[x+r,y+.056,z],[x+r,y+.056,z-.031],[x-r,y+.056,z-.031]],'#6b6b5e','detail');
-      seam.depth=item.depth-.001;
+      face([[x-r,y+.003,z],[x+r,y+.003,z],[x+r,y+.003,z-.031],[x-r,y+.003,z-.031]],'#6b6b5e','detail');
     }
   }
-  vent(487,856,garageRidge,4.05,1.65);
-  vent(863,716,14.7,3.55,1.50);
-  vent(660,711,22.75,3.0,1.2);
-
-  // Long visible eaves give the soffit a continuous black edge.
-  fascia([375,176,eave],[562,176,eave]);
-  fascia([733,176,eave],[735,260,eave]);
-  fascia([735,260,eave],[923,260,eave]);
-  fascia([923,260,eave],[923,568,eave]);
-  fascia([375,176,eave],[375,622,eave]);
 }
 
 // Driveway and walk concept from the showroom image and R-1.5.

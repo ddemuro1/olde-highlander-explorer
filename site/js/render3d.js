@@ -1024,48 +1024,112 @@ function drawScene(preview=moving3D) {
       contextCrown(x,y,4,8,'cedar');
   }
   const eye=[camera.x-camera.distance*cp*sa,camera.y-camera.distance*cp*ca];
-  function facade(a,b,height,depth,shade,garage=false) {
+  // Wall profiles are [[u,z]...] along the wall: prof.top follows the roof, prof.bottom the ground or a lower roof.
+  const profAt=(pr,u)=>{
+    if(u<=pr[0][0])return pr[0][1];
+    for(let i=1;i<pr.length;i++)if(u<=pr[i][0]){const [u0,z0]=pr[i-1],[u1,z1]=pr[i];return u1>u0?z0+(z1-z0)*(u-u0)/(u1-u0):z1;}
+    return pr.at(-1)[1];
+  };
+  // The part of the box u0..u1, z0..z1 that lies between the profiles, as polygons in (u,z).
+  function clipBox(prof,u0,u1,z0,z1){
+    const cuts=new Set([u0,u1]);
+    for(const pr of [prof.top,prof.bottom])for(const [u] of pr)if(u>u0&&u<u1)cuts.add(u);
+    const us=[...cuts].sort((a,b)=>a-b),T=u=>profAt(prof.top,u),B=u=>profAt(prof.bottom,u);
+    const all=[us[0]];
+    for(let i=0;i<us.length-1;i++){
+      const a=us[i],b=us[i+1],extra=[];
+      // top and bottom are straight between a and b: add where they cross each other or the box edges
+      for(const f of [u=>T(u)-z1,u=>B(u)-z0,u=>T(u)-B(u),u=>T(u)-z0,u=>B(u)-z1]){
+        const fa=f(a),fb=f(b);
+        if(fa*fb<0)extra.push(a+(b-a)*fa/(fa-fb));
+      }
+      all.push(...extra.sort((p,q)=>p-q),b);
+    }
+    const lo=u=>Math.max(z0,B(u)),hi=u=>Math.min(z1,T(u)),polys=[];
+    let run=[];
+    const flush=()=>{
+      if(run.length>1){
+        const pts=[...run.map(u=>[u,hi(u)]),...run.slice().reverse().map(u=>[u,lo(u)])];
+        const clean=pts.filter((q,i)=>{const p=pts[(i+pts.length-1)%pts.length],r=pts[(i+1)%pts.length];
+          return Math.abs((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]))>1e-7;});
+        if(clean.length>2)polys.push(clean);
+      }
+      run=[];
+    };
+    for(let i=0;i<all.length;i++){
+      const u=all[i],open=hi(u)-lo(u)>1e-4,next=i<all.length-1?(u+all[i+1])/2:null;
+      if(open||next!==null&&hi(next)-lo(next)>1e-4){if(!run.length||run.at(-1)!==u)run.push(u);}
+      if(next!==null&&!(hi(next)-lo(next)>1e-4)){run.push(u);flush();}
+    }
+    if(run.length)flush();
+    return polys.map(poly=>poly.filter((q,i)=>i===0||q[0]!==poly[i-1][0]||q[1]!==poly[i-1][1]));
+  }
+  function facade(a,b,prof,depth,shade,opts={}) {
     const length=dist(a,b);
-    if(length<1)return;
+    if(length<.05)return;
     const wallX=(b[0]-a[0])/length,wallY=(b[1]-a[1])/length;
     const p=(u,z)=>[a[0]+u*wallX+wallY*.012,a[1]+u*wallY-wallX*.012,z];
-    const patch=(u,z,w,h,color,order)=>{
-      face([p(u,z),p(u+w,z),p(u+w,z+h),p(u,z+h)].map(([x,y,h])=>capture?[x+wallY*order*.009,y-wallX*order*.009,h]:[x,y,h]),color,'detail').depth=depth-order*.0002;
-    };
-    const {trim,stone,sidingJoint,openings}=exterior3D;
+    const patch=(u,z,w,h,color,order)=>clipBox(prof,u,u+w,z,z+h).map(poly=>{
+      const item=face(poly.map(([u,z])=>p(u,z)).map(([x,y,h])=>capture?[x+wallY*order*.009,y-wallX*order*.009,h]:[x,y,h]),color,'detail');
+      item.depth=depth-order*.0002;
+      return item;
+    });
+    const {trim,stone,sidingJoint,openings,stoneHeight}=exterior3D;
     const edge=G.house.findIndex(q=>q[0]===a[0]&&q[1]===a[1]);
     const next=G.house.findIndex(q=>q[0]===b[0]&&q[1]===b[1]);
-    const front=wallX<-.99;
-    const zones=front ? [[0,length,edge===10?height:2.05]] :
-      Math.abs(wallX)<.01 && a[1]>87 && (a[0]<28||a[0]>78) ? [[Math.max(0,length-1),length,2.05]] : [];
-    if(!preview)for(let z=.35;z<height;z+=.334)patch(0,z,length,.025,sidingJoint,1);
+    const garage=!!opts.garage,maxTop=Math.max(...prof.top.map(q=>q[1])),minTop=(u0,u1)=>Math.min(profAt(prof.top,u0),profAt(prof.top,u1),...prof.top.filter(q=>q[0]>u0&&q[0]<u1).map(q=>q[1]));
+    // Stone (A-4.00): wainscot on walls facing the street, full height on the stone gable (edge 10),
+    // and a 1'-0" return where a side wall meets the front.
+    const frontEnd=Math.max(a[1],b[1]),returnAt=b[1]>a[1]?[length-1,length]:[0,1];
+    let zones=opts.upper?[]:wallX<-.99?[[0,length,edge===10?maxTop:stoneHeight]]:
+      Math.abs(wallX)<.01&&frontEnd>G.house[0][1]+37?[[Math.max(0,returnAt[0]),Math.min(length,returnAt[1]),stoneHeight]]:[];
+    if(garage&&wallX<-.99){
+      // Garage fronts: stone on the piers only, not behind the doors.
+      const [left]=G.garage[0],right=G.garage[1][0],step=G.garage[3][0];
+      const doors=[[(left+step)/2,exterior3D.garageDoors[0]],[(step+right)/2,exterior3D.garageDoors[1]]]
+        .map(([mid,w])=>[a[0]-mid-w/2,a[0]-mid+w/2]).filter(([u0,u1])=>u1>0&&u0<length).sort((p,q)=>p[0]-q[0]);
+      let u=0;const piers=[];
+      for(const [u0,u1] of doors){if(u0>u)piers.push([u,u0,stoneHeight]);u=Math.max(u,u1);}
+      if(u<length)piers.push([u,length,stoneHeight]);
+      zones=piers;
+    }
+    if(!preview)for(let z=.35;z<maxTop;z+=.334)patch(0,z,length,.025,sidingJoint,1);
     for(const [start,end,top] of zones){
       if(preview){patch(start,.08,end-start,top-.08,stone[2],2);continue;}
       const rowHeight=top>3?.46:.41;
       for(let z=.08,row=0;z<top-.08;z+=rowHeight,row++){
         for(let u=start;u<end-.035;){
           const width=Math.min(end-u,1.07+.37*Math.sin(u*2+row*5));
-          patch(u,z,width-.023,Math.min(rowHeight-.028,top-z),stone[(Math.floor(u*7)+row)%4],2);
-          faces.at(-1).material='stone';faces.at(-1).axis=Math.abs(wallX)>.5?'xz':'yz';
+          for(const item of patch(u,z,width-.023,Math.min(rowHeight-.028,top-z),stone[(Math.floor(u*7)+row)%4],2)){
+            item.material='stone';item.axis=Math.abs(wallX)>.5?'xz':'yz';
+          }
           u+=width;
         }
       }
     }
-    patch(0,height-.28,length,.28,trim,3);
-    patch(0,.1,.16,height-.1,trim,4);
-    patch(length-.16,.1,.16,height-.1,trim,4);
+    // Frieze board under the roof, following gables and slopes.
+    const T=prof.top;
+    for(let i=0;i<T.length-1;i++){
+      const [u0,t0]=T[i],[u1,t1]=T[i+1];
+      if(u1-u0<.01||t0-profAt(prof.bottom,u0)<.3&&t1-profAt(prof.bottom,u1)<.3)continue;
+      const at=(u,z)=>{const [x,y,h]=p(u,z);return capture?[x+wallY*.027,y-wallX*.027,h]:[x,y,h];};
+      face([at(u0,t0-.28),at(u1,t1-.28),at(u1,t1),at(u0,t0)],trim,'detail').depth=depth-.0006;
+    }
+    patch(0,-1e3,.16,2e3,trim,4);
+    patch(length-.16,-1e3,.16,2e3,trim,4);
     if(!garage&&edge===1&&next===2){
       patch(length-.81,5.4,.46,1.4,trim,5);
-      patch(length-.73,5.64,.30,.91,'#ddc6a0',6);
-      if(capture)WorldEnv3D.markLamp(faces.at(-1),{out:[wallY,-wallX]});
+      const lamp=patch(length-.73,5.64,.30,.91,'#ddc6a0',6)[0];
+      if(capture&&lamp)WorldEnv3D.markLamp(lamp,{out:[wallY,-wallX]});
     }
     if(garage)return;
-    for(const [u,z,width,h,panes,type] of openings[edge+','+next]||[]){
-      const w=Math.min(width,length-u-.12), tall=Math.min(h,height-z-.1);
+    for(const [u,z,width,h,panes,type] of openings[opts.key??(edge+','+next)]||[]){
+      const w=Math.min(width,length-u-.12), tall=Math.min(h,minTop(u,u+w)-z-.1);
       if(w<=0||tall<=0)continue;
       patch(u-.12,z-.10,w+.24,tall+.20,trim,5);
-      patch(u,z,w,tall,'#617a82',6);
-      const glazed=faces.at(-1);if(capture)WorldEnv3D.markWindow(glazed,{house:'lot251',upper:z>8,out:[wallY,-wallX]});
+      const glazed=patch(u,z,w,tall,'#617a82',6)[0];
+      if(!glazed)continue;
+      if(capture)WorldEnv3D.markWindow(glazed,{house:'lot251',upper:z>8,out:[wallY,-wallX]});
       if(routeLook.detail&&capture){
         const offset=(u,z,n)=>p(u,z).map((value,i)=>i===0?value+wallY*n:i===1?value-wallX*n:value);
         const sill=z-.13,cap=z+tall+.07;
@@ -1100,12 +1164,34 @@ function drawScene(preview=moving3D) {
     const garage=G.garage;
     const house=[...G.house.slice(0,12),garage[1],G.house.at(-1)];
     const {siding}=exterior3D;
-    const upperBreak=G.house[4][1];
-    volume(house,(ax,ay,bx,by)=>Math.min(ay,by)>=upperBreak-.001?9.09:18.18,null,siding,0,facade);
-    volume(garage,9.09,null,siding,0,(...args)=>facade(...args,true));
+    // Walls rise to the roof above them (birchwoodMassing in scene-assets.js), so gable ends and the
+    // one-storey primary wing follow the construction set. G.house is the whole outline; edges 11-16 are the garage.
+    const M=birchwoodMassing;
+    const shellWall=(a,b,prof,opts)=>{
+      if(!capture){
+        const test=(b[0]-a[0])*(eye[1]-a[1])-(b[1]-a[1])*(eye[0]-a[0]);
+        if(test>=0)return;
+      }
+      const length=dist(a,b),dx=(b[0]-a[0])/length,dy=(b[1]-a[1])/length;
+      const shade=Math.abs(dx)>Math.abs(dy)?siding[0]:siding[1];
+      let depth=null;
+      for(const poly of clipBox(prof,0,length,-1e3,1e3)){
+        const wall=face(poly.map(([u,z])=>[a[0]+u*dx,a[1]+u*dy,z]),shade);
+        wall.material='siding';wall.axis=Math.abs(dx)>Math.abs(dy)?'xz':'yz';
+        // painter order: sort a gable wall by its middle at door height, as doors and fixtures do
+        if(!capture)wall.depth=worldToCamera([(a[0]+b[0])/2,(a[1]+b[1])/2,4.545])[2];
+        depth??=wall.depth;
+      }
+      if(depth!==null)facade(a,b,prof,depth,shade,opts);
+    };
+    G.house.forEach((a,i)=>{
+      const b=G.house[(i+1)%G.house.length],length=dist(a,b);
+      shellWall(a,b,{top:M.profile(a,b,M.wallTop),bottom:[[0,0],[length,0]]},{garage:i>=11&&i<=16});
+    });
+    for(const w of M.upperWalls())shellWall(w.a,w.b,w,{upper:true,key:w.openings});
     const [left,back]=garage[0], right=garage[1][0], step=garage[3][0];
     const front=garage[2][1], shortFront=garage[4][1];
-    birchwoodRoof(face,eye);
+    birchwoodRoof(face);
     for (const [from,to,yDoor,bay] of [[left,step,shortFront,0],[step,right,front,1]]) {
       if(!buildingGPU&&eye[1]<=yDoor)continue;
       const width=exterior3D.garageDoors[bay], mid=(from+to)/2, a=mid-width/2, b=mid+width/2, z=8, y=yDoor+.045;

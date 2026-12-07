@@ -483,9 +483,12 @@ const HouseInterior=(()=>{
 
     // --- first floor: floors and ceilings per room (traced outlines; finishes from the selections)
     const ceilAt=(x,y)=>{for(const z of data.ceilZones)if(x>=z[0]&&x<=z[2]&&y>=z[1]&&y<=z[3])return z[4];return data.ceiling;};
-    const cath=data.cathedral.box,hall=[26.1,9.7,29.8,13.4];
-    const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/3;
-    const ceil1=(x,y)=>rectHas(cath,x,y)&&!rectHas(hall,x,y)?cathZ(y):ceilAt(x,y);
+    // cathedral ceilings: each rises at its pitch from the room's walls to a ridge at mid-room;
+    // slope 'y' runs north-south (east-west ridge), 'x' east-west; 'flat' keeps a flat ceiling inside the box
+    const vaults=data.cathedrals||[];
+    const vaultZ=(v,x,y)=>{const b=v.box;return data.ceiling+(v.slope==='x'?Math.min(x-b[0],b[2]-x):Math.min(y-b[1],b[3]-y))*v.pitch;};
+    const vaultAt=(x,y)=>vaults.find(v=>rectHas(v.box,x,y)&&!(v.flat&&rectHas(v.flat,x,y)));
+    const ceil1=(x,y)=>{const v=vaultAt(x,y);return v?vaultZ(v,x,y):ceilAt(x,y);};
     function ceilingPiece(r,z){flat(solid,r[0],r[1],r[2],r[3],z,'ceiling',false);}
     for(const room of data.rooms){
       const fz=roomZ(room);
@@ -499,21 +502,26 @@ const HouseInterior=(()=>{
           pieces=next;
         }
         for(const [t,z] of tall)ceilingPiece(t,z);
-        for(const p of pieces){
-          const c1=clip(p,cath);
-          if(c1.in){
-            const c2=clip(c1.in,hall);
+        for(const v of vaults){
+          const next=[],b=v.box,alongX=v.slope==='x';
+          for(const p of pieces){
+            const c1=clip(p,b);
+            next.push(...c1.out);
+            if(!c1.in)continue;
+            const c2=v.flat?clip(c1.in,v.flat):{in:null,out:[c1.in]};
             if(c2.in)ceilingPiece(c2.in,data.ceiling);
             for(const s of c2.out){
-              const ridge=(cath[1]+cath[3])/2,parts=s[1]<ridge&&s[3]>ridge?[[s[0],s[1],s[2],ridge],[s[0],ridge,s[2],s[3]]]:[s];
+              const ridge=alongX?(b[0]+b[2])/2:(b[1]+b[3])/2,lo=alongX?s[0]:s[1],hi=alongX?s[2]:s[3];
+              const parts=lo<ridge&&hi>ridge?(alongX?[[s[0],s[1],ridge,s[3]],[ridge,s[1],s[2],s[3]]]:[[s[0],s[1],s[2],ridge],[s[0],ridge,s[2],s[3]]]):[s];
               for(const q of parts){
-                const za=cathZ(q[1]),zb=cathZ(q[3]);
-                solid.quad(P(q[0],q[1],za),P(q[2],q[1],za),P(q[2],q[3],zb),P(q[0],q[3],zb),col('ceiling'));
+                const z=(x,y)=>vaultZ(v,x,y);
+                solid.quad(P(q[0],q[1],z(q[0],q[1])),P(q[2],q[1],z(q[2],q[1])),P(q[2],q[3],z(q[2],q[3])),P(q[0],q[3],z(q[0],q[3])),col('ceiling'));
               }
             }
           }
-          for(const q of c1.out)ceilingPiece(q,ceilAt((q[0]+q[2])/2,(q[1]+q[3])/2));
+          pieces=next;
         }
+        for(const q of pieces)ceilingPiece(q,ceilAt((q[0]+q[2])/2,(q[1]+q[3])/2));
       }
     }
     // a continuous first floor under the room floors: the traced outlines stop at wall faces, and the slots between
@@ -539,12 +547,12 @@ const HouseInterior=(()=>{
     }
 
     // --- first-floor walls (the rake walls beside the stair follow the flights)
-    const cathWall=r=>r[0]<cath[2]&&r[2]>cath[0]&&r[1]<cath[3]&&r[3]>cath[1];
+    const cathWall=r=>vaults.find(({box:c})=>r[0]<c[2]&&r[2]>c[0]&&r[1]<c[3]&&r[3]>c[1]);
     const wallColors={all:'plaster',t:'plasterDark',b:'plasterDark'};
     for(const w of wallPieces1){
       const rake=rakeFor(w);
       if(rake){rakeWall(w,rake);continue;}
-      const h=cathWall(w)&&w[5]<=data.ceiling+.01?data.ceiling+(cath[3]-cath[1])/6:w[5];
+      const v=cathWall(w),h=v&&w[5]<=data.ceiling+.01?data.ceiling+(v.slope==='x'?v.box[2]-v.box[0]:v.box[3]-v.box[1])/2*v.pitch:w[5];
       box(solid,w[0],w[1],w[4],w[2],w[3],h,wallColors);
       // base trim on both faces of the long side
       if(w[4]>=-.01&&h>2){
@@ -641,7 +649,8 @@ const HouseInterior=(()=>{
     }
     const sidingPaint=(f,faceSouth,zBase=0)=>(u0,u1,z0,z1)=>{
       // siding above the low stone belt on the front; the belt is stone
-      if(faceSouth&&z0<2.05&&zBase<2.05){wallBox(f,u0,u1,z0,Math.min(z1,2.05),'stone');if(z1>2.05)wallBox(f,u0,u1,2.05,z1,'siding');}
+      const belt=typeof exterior3D!=='undefined'?exterior3D.stoneHeight:2.67;
+      if(faceSouth&&z0<belt&&zBase<belt){wallBox(f,u0,u1,z0,Math.min(z1,belt),'stone');if(z1>belt)wallBox(f,u0,u1,belt,z1,'siding');}
       else wallBox(f,u0,u1,z0,z1,'siding');
     };
     for(const f of frames){

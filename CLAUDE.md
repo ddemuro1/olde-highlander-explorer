@@ -48,6 +48,12 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
   timings estimated). Routes through a signal are simulated on the CPU instead (`simStep` in
   `region-traffic.js`: car-following per lane, stopping at red and yellow), so queues form; about 0.4 ms a frame.
   `view=region:signal:<n>` looks along the n-th nearest approach, `region:signal:queue` the longest queue.
+- The Lot 251 exterior follows the 11/19/2026 construction set (A-3.00 roof plan, A-4.00/A-4.50 elevations).
+  `birchwoodMassing` in `site/js/scene-assets.js` lists the roof as gable blocks in plan feet (outline with
+  overhangs, enclosed body, ridge, pitch): the roof is the highest block at each point, clipped exactly, and
+  `render3d.js` raises every wall to the roof above it (gable ends, the one-storey primary wing) plus the
+  second-floor walls that stand back over lower roofs. Openings per wall are in `exterior3D.openings`, keyed
+  by `G.house` edge. The porch is 2 ft deeper with a 3/12 roof per Change Order #6.
 - The Lot 251 Birchwood interior (all three floors) is `site/js/house-interior.js`. First-floor walls are in
   `site/data/interior-birchwood.js`; the second floor and basement are in `site/data/interior-birchwood-levels.js`,
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).

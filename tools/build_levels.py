@@ -18,7 +18,7 @@ import json, subprocess, sys, tempfile, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'site', 'data', 'interior-birchwood-levels.js')
 
-SECOND = 10.08            # top of second-floor deck (A-101 stair: 16 risers x 7.56 in)
+SECOND = 10.146           # T.O. second floor 10'-1 3/4" (A-4.00, 11/19/2026 construction set)
 UPPER_CEIL = 8.0          # "CEILING HEIGHT AT SECOND FLOOR IS 8'-0" UNLESS OTHERWISE NOTED" (A-102)
 BASEMENT = -10.0          # 9 ft foundation walls; finished height about 8'-10" (option 10045) under a 14 in floor
 JOIST = -1.17             # underside of the first-floor joists
