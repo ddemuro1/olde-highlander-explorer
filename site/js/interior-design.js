@@ -315,7 +315,7 @@ const InteriorDesign=(()=>{
   put(M,'dinette','Rug','design',37.15,.9,'S',rug(9.5,7.4,D_.greige,D_.linen));
   put(M,'dinette','Sideboard','design',30.25,4.3,'E',{W:5.5,block:true,parts:[[0,0,.4,5.5,1.5,2.4,D_.walnut],[.1,.1,0,.12,.12,.4,D_.ebony],[5.28,.1,0,.12,.12,.4,D_.ebony],[1.0,.3,2.8,.5,.5,1.2,D_.cream,'cyl'],[3.6,.2,2.8,.9,.9,.25,D_.oak,'cyl']]});
   put(M,'dinette','Art, abstract landscape','design',30.25,4.3,'E',art(4.5,3,'#9fa88f'));
-  put(M,'dinette','Fiddle-leaf fig','design',42.6,1.2,'S',plant(1.15,D_.white));
+  put(M,'dinette','Fiddle-leaf fig','design',31.7,1.0,'S',plant(1.15,D_.white));
   // ---- Great room: Dimplex Ignite XL, Arizona Drystack to the ceiling with returns, Marsh Cocoa box mantel
   {
     const fx=60.375,y0=14.25,y1=20.875,parts=[];
@@ -349,8 +349,8 @@ const InteriorDesign=(()=>{
   put(M,'primary bedroom','Table lamp','design',12.75,11.75,'E',{W:1,parts:tableLamp('#efe8da')});
   put(M,'primary bedroom','Bench at foot of bed','design',19.9,7.75,'E',bench(5));
   put(M,'primary bedroom','Rug 9x12','design',14.5,7.75,'E',rug(9.5,11.8,D_.linen,'#c9bfae'));
-  put(M,'primary bedroom','Dresser, walnut','design',24.0,14.0,'N',dresser(6));
-  put(M,'primary bedroom','Television','design',24.0,14.0,'N',tv(4.6,4.3));
+  put(M,'primary bedroom','Dresser, walnut','design',23.0,14.0,'N',dresser(6));
+  put(M,'primary bedroom','Television','design',23.0,14.0,'N',tv(4.6,4.3));
   put(M,'primary bedroom','Reading chair','design',27.3,.6,'S',armchair(D_.sage,{W:2.6}));
   put(M,'primary bedroom','Floor lamp','design',29.2,.7,'S',floorLamp());
   put(M,'primary bedroom','Art over bed','design',12.5,7.75,'E',art(5,2.6,'#c7b8a0',D_.walnut,5.3));
@@ -362,7 +362,8 @@ const InteriorDesign=(()=>{
     [3.12,0,0,.08,5.6,8.95,C.showerTile],[0,0,0,3.2,.08,8.95,C.showerTile],[0,0,0,3.2,1.25,1.55,C.showerTile],     // walls and bench
     [0,5.52,0,1.2,.08,3.6,C.showerTile],[1.2,5.52,0,1.95,.05,6.67,'#dfe8ea','glass'],[1.25,5.5,3.2,.05,.1,.5,C.nickel],
     [1.4,2.5,6.6,.5,.5,.05,C.nickel,'cyl'],[2.9,2.6,3.3,.25,.4,.6,C.nickel]]});
-  put(M,'primary bath','Toilet, Wellworth comfort height','selection',13.73,22.95,'S',toilet());
+  put(M,'primary bath','Toilet, Wellworth comfort height (water closet, south of the bath)','selection',12.5,28.6,'E',toilet());
+  put(M,'primary bath','Linen closet shelves','drawing',12.5,24.8,'E',shelving(2.4,{H:7,Dp:1.0,n:6,seed:6}));
   put(M,'primary bath','Towel bar (Eva, brushed nickel)','selection',17.0,14.5,'S',towelBar(2.2,4.2));
   put(M,'primary bath','Bath rug','design',16.3,16.0,'S',rug(2.2,3.6,D_.linen));
   put(M,'primary bath','Plant','design',17.6,14.9,'S',plant(.55,D_.white));
@@ -372,7 +373,7 @@ const InteriorDesign=(()=>{
   put(M,'primary closet','Shoe shelves, south wall','drawing',25.2,26.625,'N',shelving(5.4,{H:7,Dp:1.1,n:7,seed:9}));
   put(M,'primary closet','Ottoman','design',25.2,19.6,'S',ottoman(2.2,D_.blush));
   // second walk-in off the primary bath (between bath and laundry)
-  put(M,'primary closet','Double hang','drawing',12.5,31.3,'E',closetRun(7.4,{seed:4}));
+  put(M,'primary closet','Double hang','drawing',12.5,32.8,'E',closetRun(5.2,{seed:4}));
   put(M,'primary closet','Shelves','drawing',15.4,35.5,'N',shelving(5.0,{n:6,seed:4}));
   // ---- Laundry (Briar RSB30B + B18R, W3030B uppers, Calacatta Izaro, Mustee drop-in, Simplice faucet)
   put(M,'laundry','Front-load washer','design',20.0,27.25,'S',washer());
@@ -386,16 +387,16 @@ const InteriorDesign=(()=>{
     ...baseRun(2.6,C.briar,C.izaro,{Dp:1.75}),[0,0,3.0,2.6,.06,.33,C.izaro],...upperRun(2.6,C.briar,{Dp:1.05,z0:4.6,z1:7.6})]});
   // (the east wall holds the pantry opening and the powder door, so the rail and bench go on the short wall beside the laundry hall)
   put(M,'rear foyer','Coat hooks and bench','design',29.2,29.3,'S',{W:1.8,block:false,parts:[[0,0,5.4,1.8,.08,.4,D_.walnut],...[.3,.9,1.5].map(u=>[u,.08,5.5,.08,.25,.08,C.black]),
-    ...bench(1.7,D_.oatmeal,C.black).parts.map(p=>[p[0]+.05,p[1]+.05,p[2],p[3],p[4]*.8,p[5],p[6]]),[.1,.1,4.2,.55,.45,1.3,D_.navy],[1.1,.1,4.0,.55,.45,1.4,D_.cognac]]});
+    [.05,.05,1.25,1.7,.7,.35,D_.oatmeal],...[[.1,.1],[1.55,.1],[.1,.6],[1.55,.6]].map(([u,v])=>[u,v,0,.15,.15,1.25,C.black]),[.1,.1,4.2,.55,.45,1.3,D_.navy],[1.1,.1,4.0,.55,.45,1.4,D_.cognac]]});
   put(M,'rear foyer','Runner','design',32.1,29.9,'S',rug(2.6,5,D_.navy,'#3a3f4a'));
   // ---- Pantry (shelving)
-  put(M,'pantry','Pantry shelving','drawing',41.1,26.75,'S',shelving(4.6,{H:7,Dp:1.3,n:6,color:C.laminate,seed:12}));
+  put(M,'pantry','Pantry shelving','drawing',41.4,26.75,'S',shelving(4.6,{H:7,Dp:1.3,n:6,color:C.laminate,seed:12}));
   // ---- Powder room (Nautical VSB2731B, Frost White, Kohler Caxton oval, 2-light vanity light)
-  // vanity in the north-east corner, clear of the door's swing; toilet on the south wall, off the door and the vanity
-  put(M,'powder','Vanity VSB2731B, Nautical; Frost White quartz','drawing',39.9,31.75,'S',vanity(2.3,C.nautical,C.frost,{H:2.8,Dp:1.7}));
-  put(M,'powder','Frameless mirror','selection',39.9,31.75,'S',mirror(2.1,2.8,3.9));
-  put(M,'powder','Toilet, Wellworth elongated','selection',38.0,36.75,'N',toilet());
-  put(M,'powder','Art','design',41.1,35.3,'W',art(1.6,2.2,'#a6b59b',D_.brass,4.0));
+  // vanity and toilet side by side on the east wall (plan A-101); the door on the west wall swings clear
+  put(M,'powder','Vanity VSB2731B, Nautical; Frost White quartz','drawing',41.125,32.9,'W',vanity(2.3,C.nautical,C.frost,{H:2.8,Dp:1.7}));
+  put(M,'powder','Frameless mirror','selection',41.125,32.9,'W',mirror(2.1,2.8,3.9));
+  put(M,'powder','Toilet, Wellworth elongated','selection',41.125,35.5,'W',toilet());
+  put(M,'powder','Art','design',38.8,36.7,'N',art(1.6,2.2,'#a6b59b',D_.brass,4.0));
   // ---- Flex room: kids' play room (design proposal). Keep the door from the rear foyer (x 33-35.6) and the cased opening east (y 38-43) clear.
   const kidTable=()=>({W:3.4,block:false,parts:[[0,0,1.6,3.4,2.4,.12,D_.oak],[.15,.15,0,.15,.15,1.6,D_.walnut],[3.1,.15,0,.15,.15,1.6,D_.walnut],[.15,2.1,0,.15,.15,1.6,D_.walnut],[3.1,2.1,0,.15,.15,1.6,D_.walnut]]});
   const kidChair=c=>({W:1,block:false,parts:[[0,0,1.0,1,1,.12,c],[0,0,1.0,1,.12,.9,c],[.08,.08,0,.1,.1,1.0,D_.walnut],[.82,.08,0,.1,.1,1.0,D_.walnut],[.08,.82,0,.1,.1,1.0,D_.walnut],[.82,.82,0,.1,.1,1.0,D_.walnut]]});
@@ -454,7 +455,7 @@ const InteriorDesign=(()=>{
   put(U,'second primary bath','Frameless mirrors','selection',39.75,17.6,'W',mirror(4.8,3.0,4.0));
   put(U,'second primary bath','Shower: Elect 12x24 white, Ash grout; 72" bi-pass glass','selection',32.06,14.125,'S',{W:3.4,block:true,parts:[
     [0,0,0,3.4,.06,8,C.showerTile],[3.3,.06,0,.1,1.4,3.6,C.showerTile],[3.32,1.45,0,.05,3.3,6,'#dfe8ea','glass'],[.1,.06,5.6,.4,.4,.05,C.nickel,'cyl'],[0,4.8,0,3.4,.05,.25,C.porcelain]]});
-  put(U,'second primary bath','Toilet','selection',35.0,23.375,'N',toilet());
+  put(U,'second primary bath','Toilet','selection',39.75,21.75,'W',toilet());
   put(U,'second primary bath','Linen shelves','drawing',30.4,21.4,'E',shelving(3.8,{H:7.5,Dp:1.8,n:6,seed:30}));
   put(U,'second primary bath','Bath rug','design',36.7,17.8,'S',rug(2.2,3.4,D_.white));
   // ---- Second primary walk-in closet
@@ -466,7 +467,7 @@ const InteriorDesign=(()=>{
   put(U,'hall bath','Sterling Medley 5 ft tub/shower, curved rod','selection',27.36,14.5,'S',{W:4.95,block:true,parts:[
     [0,0,0,4.95,2.6,1.6,C.porcelain],[.2,.25,1.2,4.55,2.1,.42,'#e3e2dd'],[0,0,1.6,4.95,.08,5.4,C.porcelain],[0,0,1.6,.08,2.6,5.4,C.porcelain],[4.87,0,1.6,.08,2.6,5.4,C.porcelain],
     [0,2.75,6.6,4.95,.05,.05,C.nickel],[.15,2.6,2.4,1.5,.1,4.2,'#e8e0d0'],[3.2,.12,5.2,.35,.35,.05,C.nickel,'cyl']]});
-  put(U,'hall bath','Toilet','selection',25.75,19.95,'N',toilet());
+  put(U,'hall bath','Toilet','selection',29.875,18.6,'W',toilet());
   put(U,'hall bath','Bath mat','design',27.3,17.3,'S',rug(2.8,1.9,'#b8cfd0'));
   // ---- Bedroom 2 (nursery/guest)
   put(U,'bedroom 2','Queen bed','design',24.0,20.3,'W',bed('queen',{frame:D_.white,head:D_.white,duvet:D_.cream,throwC:D_.mustard}));
@@ -484,10 +485,10 @@ const InteriorDesign=(()=>{
   put(U,'bedroom 3','Reading chair','design',12.5,37.2,'E',armchair(D_.mustard,{W:2.4}));
   put(U,'bedroom 3','Rug','design',23.1,32.8,'W',rug(5.2,7.8,D_.linen,D_.navy));
   // ---- Bedroom 4 (guest / office)
-  put(U,'bedroom 4','Queen bed','design',32.5,42.6,'E',bed('queen',{frame:D_.greige,head:D_.sage,duvet:D_.white,throwC:D_.olive}));
-  put(U,'bedroom 4','Nightstand','design',32.5,38.95,'E',nightstand(D_.oak));
-  put(U,'bedroom 4','Nightstand','design',32.5,46.25,'E',nightstand(D_.oak));
-  put(U,'bedroom 4','Table lamp','design',32.75,38.7,'E',{W:1,parts:tableLamp()});
+  put(U,'bedroom 4','Queen bed','design',32.5,42.9,'E',bed('queen',{frame:D_.greige,head:D_.sage,duvet:D_.white,throwC:D_.olive}));
+  put(U,'bedroom 4','Nightstand','design',32.5,39.3,'E',nightstand(D_.oak));
+  put(U,'bedroom 4','Nightstand','design',32.5,46.55,'E',nightstand(D_.oak));
+  put(U,'bedroom 4','Table lamp','design',32.75,39.05,'E',{W:1,parts:tableLamp()});
   put(U,'bedroom 4','Dresser','design',43.5,42.5,'W',dresser(5,D_.oak));
   put(U,'bedroom 4','Rug','design',35.0,42.6,'E',rug(5.6,8,'#cfc3ad',D_.sage));
   put(U,'bedroom 4','Plant','design',41.6,47.4,'S',plant(.8,D_.white));
@@ -498,7 +499,7 @@ const InteriorDesign=(()=>{
   put(U,'loft','Gallery art','design',36.2,34.5,'N',art(4.2,2.6,'#b9a98f',D_.ebony,4.4));
   put(U,'loft','Storage baskets','design',36.2,34.3,'N',{W:4,parts:[[.2,0,0,1.6,1.1,1.1,'#c4ae8a'],[2.2,0,0,1.6,1.1,1.1,'#c4ae8a']]});
   put(U,'loft','Runner','design',36.6,29.6,'S',rug(9,2.6,'#c9bca8',D_.charcoal));
-  put(U,'loft','Fiddle-leaf fig','design',42.3,34.4,'N',plant(1.1,D_.cream));
+  put(U,'loft','Fiddle-leaf fig','design',29.6,34.4,'N',plant(1.1,D_.cream));
   // ---- Second-floor laundry (stacked washer/dryer here per the redline, folding shelf)
   put(U,'laundry','Stacked washer/dryer (redline: stacked here, water line to dryer)','selection',30.8,35.5,'N',washer(true));
   put(U,'laundry','Folding shelf and baskets','design',27.6,35.5,'N',{W:3,parts:[[0,0,3.0,3,1.8,.12,C.laminate],[0,0,5.0,3,1.2,.06,C.laminate],[.2,.2,0,1.2,1.4,1.6,'#c4ae8a'],[1.6,.2,0,1.2,1.4,1.6,'#c4ae8a']]});
@@ -531,7 +532,7 @@ const InteriorDesign=(()=>{
     {level:M,x:38.25,y:19.1,kind:'lantern4',drop:2.6,label:'Four-light lantern pendant, black (island)',prov:'selection'},
     {level:M,wall:'E',x:12.5,y:15.4,z:7.1,kind:'vanity3',label:'Three-light bath bar, satin nickel (1st-floor primary)',prov:'selection'},
     {level:M,wall:'E',x:12.5,y:20.5,z:7.1,kind:'vanity3',label:'Three-light bath bar, satin nickel (1st-floor primary)',prov:'selection'},
-    {level:M,wall:'S',x:39.9,y:31.75,z:6.9,kind:'vanity2',label:'Two-light bath bar, satin nickel (powder)',prov:'selection'},
+    {level:M,wall:'W',x:41.125,y:32.9,z:6.9,kind:'vanity2',label:'Two-light bath bar, satin nickel (powder)',prov:'selection'},
     {level:U,wall:'W',x:29.875,y:21.7,z:6.85,kind:'vanity3',label:'Three-light bath bar (hall bath)',prov:'selection'},
     {level:U,wall:'W',x:29.875,y:24.0,z:6.85,kind:'vanity3',label:'Three-light bath bar (hall bath)',prov:'selection'},
     {level:U,wall:'W',x:39.75,y:16.2,z:7.0,kind:'vanity3',label:'Three-light bath bar (2nd-floor primary)',prov:'selection'},

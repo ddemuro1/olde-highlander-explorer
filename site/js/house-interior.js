@@ -83,8 +83,10 @@ const HouseInterior=(()=>{
   const walls1=data?data.walls.map(w=>same([37.875,14,38.75,20.625],w.slice(0,4))?[...w.slice(0,4),2.85]:w):[];
   const doors=data?[
     ...data.doors.map(d=>d.id==='flex-french'?{...d,kind:'cased',label:'Cased opening (DWO), flex room'}:
+      d.id==='wc-door'?{...d,label:'24/68 closet door, primary bath'}:
       d.id==='flex-foyer'?{...d,kind:'cased',label:'Cased opening, flex room to rear foyer'}:
       d.id==='basement'&&levels?{...d,locked:false,label:'28/68 door to the basement stair'}:d),
+    {id:'pantry',orient:'v',line:36.125,a:27.4,b:30.375,t:.375,kind:'door',hinge:'y0+',label:'Pantry door',prov:'traced',ext:false,locked:false,h:6.67},
     ...(levels?[{id:'study',orient:'v',line:51.125,a:37.875,b:43,t:.5,kind:'double',glass:true,hinge:'',label:'Single-lite glass double doors, study',prov:'traced',ext:false,locked:false,h:6.67}]:[])
   ].map(d=>({...d,level:'main'})).concat(UP?UP.doors.map(d=>({...d,level:'upper',kind:d.kind==='bypass'?'slider':d.kind})):[]):[];
   const S=data?.stairs,BST=BS?.stair;
