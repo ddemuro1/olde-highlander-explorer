@@ -300,6 +300,11 @@ function activityDensity(){
     walkerScale:Math.min(budget.walkers,activityProfile('walkers',hour)),
     trips:Math.max(.08,activityProfile('local',hour)),focus:activityFocus};
 }
+// Share of each regional route's busiest-hour traffic drawn now: highways, county roads, side streets, people.
+function regionLevels(){
+  const hour=neighborhoodHour();
+  return [activityProfile('arterial',hour),activityProfile('collector',hour),activityProfile('local',hour),activityProfile('walkers',hour)];
+}
 function liveActivity(time,layers){
   const now=performance.now()/1000,held=new Set(),paused=new Set();
   for(const [id,flight] of bikeBumps){
@@ -415,15 +420,18 @@ function drawNeighborhoodActivity(time,eye,terrain,put,visible=()=>true){
   }
 }
 function refreshNeighborhoodActivity(){
-  if(document.hidden||hillRide||!view3D||(!displayPrefs.activity&&!WorldEnv.animating())||walkView.frame!==null||
-    moving3D||$('dialog').open||camera.distance>950)return;
-  if(reducedMotion.matches&&!bikeBumps.size)return;
   const classic=$('graphics').value==='classic';
+  // Zoomed out past the neighborhood, only the regional traffic moves: keep drawing, but less often.
+  const regional=!classic&&displayPrefs.activity&&typeof gpuCache!=='undefined'&&gpuCache?.region;
+  const far=camera.distance>950;
+  if(document.hidden||hillRide||!view3D||(!displayPrefs.activity&&!WorldEnv.animating())||walkView.frame!==null||
+    moving3D||$('dialog').open||far&&!regional)return;
+  if(reducedMotion.matches&&!bikeBumps.size)return;
   const now=performance.now();
   if(now<nextActivityDraw)return;
   draw3D(false);
   const spent=performance.now()-now;
-  nextActivityDraw=now+Math.max(classic?165:70,spent*(classic?3.2:2.4));
+  nextActivityDraw=now+Math.max(classic?165:far?120:70,spent*(classic?3.2:far?3:2.4));
 }
 let nextActivityDraw=0;
 setInterval(refreshNeighborhoodActivity,70);

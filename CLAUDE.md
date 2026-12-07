@@ -32,19 +32,20 @@ baseline differences show as warnings, and the screenshots are attached to the r
 
 The same badge works for a person: open the artifact URL with `?check&hour=21&view=car`.
 
-Inside Lot 251's house: `view=house:<spot>` (foyer, kitchen, stairtop, ... listed in `check-mode.js`) or
-`view=house:x,y,lookX,lookY[,pitch]` in plan feet. `&interior` walks the whole house from the front porch on a
-0.25 ft grid with the app's own collision and floor rules and fails the check if a room or unlocked door is not
-reached, the floor jumps, or the stairs stop short of the top landing (the `house-day` scene runs it).
-
 ## Notes
 - Night lighting lives in `site/js/world-env3d.js` (windows schedule, headlights, spotlights, spills);
   time and weather in `site/js/world-env.js`.
 - People and cars are one unlit mesh (`webGL()` in `site/js/neighborhood-motion.js`), dimmed at night by
   `envB`, which is converted to linear light in `world-env3d.js` `sync()`.
 - `site/js/debug.js` (`?debug=1`) exposes `OHDebug` for console tests.
-- The walkable interior is `site/js/house-interior.js` with data in `site/data/interior-birchwood.js` (traced from the
-  builder plan; hand fixes after tracing are listed in its `corrections`, badge names for parts of rooms in `labels`).
-  Floor height and collision depend on the level the visitor is on (`levelAt`), so the floor under the top landing
-  and the landing above it are both walkable. Night light in the rooms is a fill in proportion to each surface's
-  colour (`interiorShader`), not an emissive colour.
+- Regional traffic beyond the neighborhood: `site/js/region-traffic.js` draws instanced vehicles and people
+  whose positions the vertex shader reads from a route texture (no per-frame CPU work). Routes come from
+  `site/data/traffic-network.js`, generated from the OpenStreetMap roads by `node tools/build-traffic.js`
+  (rerun it whenever `surroundings.js` changes; `--svg file.svg` draws the routes for checking). Directions,
+  lanes, speeds and volumes are estimates by road class. Check views: `view=region:<n>` (a highway car),
+  `region:truck:<n>`, `region:walker:<n>`, or any orbit view with `cam=x,y,distance,azimuth,pitch`.
+- The Lot 251 Birchwood interior (all three floors) is `site/js/house-interior.js`. First-floor walls are in
+  `site/data/interior-birchwood.js`; the second floor and basement are in `site/data/interior-birchwood-levels.js`,
+  which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
+  Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
+  `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).

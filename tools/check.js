@@ -64,7 +64,7 @@ const {chromium}=require('playwright');
 })();
 
 // Mean per-block grey difference between a screenshot and its baseline, decoded and shrunk in the
-// browser so no image library is needed. Moving pixels (fps figure, header, the badge) are masked out.
+// browser so no image library is needed. Moving pixels (fps figure, header) are masked out.
 async function compare(page,shot,name){
   const fs=require('fs'),file=path.join(__dirname,'baselines',name+'.png');
   if(process.env.CHECK_UPDATE==='1'){
@@ -73,13 +73,16 @@ async function compare(page,shot,name){
   if(!fs.existsSync(file))return null;
   const url=f=>'data:image/png;base64,'+fs.readFileSync(f).toString('base64');
   const limit=+(process.env.CHECK_DIFF_LIMIT||1.5);
-  const score=await page.evaluate(async([a,b])=>{
+  // The badge's real size (it grows as rows are added), plus a margin; the old fixed mask as a floor.
+  const box=await page.evaluate(()=>{const r=document.getElementById('ohCheck')?.getBoundingClientRect();
+    return r&&r.width?{left:Math.min(990,r.left-6),bottom:Math.max(200,r.bottom+6)}:{left:990,bottom:200};});
+  const score=await page.evaluate(async([a,b,box])=>{
     const grey=async src=>{
       const img=new Image();img.src=src;await img.decode();
       const c=document.createElement('canvas');c.width=80;c.height=50;
       const g=c.getContext('2d');g.drawImage(img,0,0,80,50);
       const w=img.width,h=img.height;g.fillStyle='#000';
-      g.fillRect(0,0,80,Math.ceil(70/h*50));g.fillRect(Math.floor(990/w*80),0,80,Math.ceil(260/h*50));
+      g.fillRect(0,0,80,Math.ceil(70/h*50));g.fillRect(Math.floor(box.left/w*80),0,80,Math.ceil(box.bottom/h*50));
       const d=g.getImageData(0,0,80,50).data,out=[];
       for(let i=0;i<d.length;i+=4)out.push(.299*d[i]+.587*d[i+1]+.114*d[i+2]);
       return out;
@@ -88,7 +91,7 @@ async function compare(page,shot,name){
     let sum=0,blocks=0;
     x.forEach((v,i)=>{const d=Math.abs(v-y[i]);sum+=d;if(d>12)blocks++});
     return {mean:sum/x.length,blocks};
-  },[url(shot),url(file)]);
+  },[url(shot),url(file),box]);
   const blockLimit=+(process.env.CHECK_BLOCK_LIMIT||6);
   return {score:+score.mean.toFixed(2),limit,changedBlocks:score.blocks,blockLimit,
     over:score.mean>limit||score.blocks>blockLimit};

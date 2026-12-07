@@ -197,7 +197,7 @@ function audioViewChanged(){
   audioCurrentSurface=null;
   explorerAudio.activate(walkView.active&&view3D);
 }
-function openSound(){
+function openSound(back){
   const controls=[['master','Master'],['motion','Walking and biking'],['nature','Nature'],['places','Neighborhood activity']];
   modal('<h2>Sound</h2><button id="soundEnable" class="primary"></button><p id="soundStatus" role="status"></p><p id="soundNearby"></p>'+
     controls.map(([key,label])=>'<label class="sound-slider"><span>'+label+'</span><output id="sound-'+key+'-value">'+
@@ -223,8 +223,9 @@ function openSound(){
     explorerAudio.setLevels(audioVolume);
     write(audioVolumeKey,audioVolume);
   };
+  gameMenuBack(back);
 }
-$('soundMenu').onclick=openSound;
+$('soundMenu').onclick=()=>openSound();
 document.addEventListener('visibilitychange',audioViewChanged);
 
 resize();

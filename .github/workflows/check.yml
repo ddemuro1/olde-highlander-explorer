@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Traffic network is up to date with the map data
+        run: node tools/build-traffic.js && git diff --exit-code site/data/traffic-network.js
       - run: npx playwright install --with-deps chromium
       - name: Check scenes
         run: CHECK_DIFF=warn CHECK_TIMEOUT=300000 tools/check.sh

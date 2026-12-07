@@ -577,7 +577,7 @@ const WorldEnv3D=(()=>{
     const text=WorldEnv.label(),show=(typeof game==='undefined'||game.screen!=='welcome')&&!document.getElementById('dialog').open&&!(typeof golfRound!=='undefined'&&golfRound)&&!(typeof hillRide!=='undefined'&&hillRide);
     if(text!==chipKey){chipKey=text;chip.textContent=text}
     chip.hidden=!show;
-    if(!chip.onclick)chip.onclick=()=>document.getElementById('displayMenu').click();
+    if(!chip.onclick)chip.onclick=()=>typeof openDisplay==='function'?openDisplay(null,'time'):document.getElementById('displayMenu').click();
   }
   // Activities drawn on their own 2D canvas (pickleball): CSS filter for the light, and an overlay canvas
   // with a few rain streaks or flakes. Cleans itself up when the canvas leaves the page.
