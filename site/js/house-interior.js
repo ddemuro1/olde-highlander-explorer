@@ -83,6 +83,7 @@ const HouseInterior=(()=>{
   const walls1=data?data.walls.map(w=>same([37.875,14,38.75,20.625],w.slice(0,4))?[...w.slice(0,4),2.85]:w):[];
   const doors=data?[
     ...data.doors.map(d=>d.id==='flex-french'?{...d,kind:'cased',label:'Cased opening (DWO), flex room'}:
+      d.id==='flex-foyer'?{...d,kind:'cased',label:'Cased opening, flex room to rear foyer'}:
       d.id==='basement'&&levels?{...d,locked:false,label:'28/68 door to the basement stair'}:d),
     ...(levels?[{id:'study',orient:'v',line:51.125,a:37.875,b:43,t:.5,kind:'double',glass:true,hinge:'',label:'Single-lite glass double doors, study',prov:'traced',ext:false,locked:false,h:6.67}]:[])
   ].map(d=>({...d,level:'main'})).concat(UP?UP.doors.map(d=>({...d,level:'upper',kind:d.kind==='bypass'?'slider':d.kind})):[]):[];

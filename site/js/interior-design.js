@@ -90,7 +90,7 @@ const InteriorDesign=(()=>{
     'Dinette':'Lucent Oak LVP · three-light orb pendant · sliding door to the patio',
     'Great room':'Two-storey · Arizona Drystack stone to the ceiling · Marsh Cocoa mantel · six-light chandelier',
     'Foyer and stair':'Two-storey foyer · Cocoa cap and breadloaf rail, satin black balusters · carpeted treads',
-    'Flex room':'Cameo carpet · cased opening (DWO) to the foyer',
+    'Flex room':'Cameo carpet · cased openings to the rear foyer and the foyer · kids\' play room (proposal)',
     'Primary bedroom':'Cameo carpet · vaulted ceiling · Alabaster walls',
     'Primary bathroom':'Pewter raised vanity · Carrara Pisa quartz · tiled shower with bench · Bianco Marble LVT',
     'W.I.C. - primary':'Tailored Closet white laminate',
@@ -235,7 +235,8 @@ const InteriorDesign=(()=>{
     if(mid){for(let k=0;k<mid.count;k++){const u0=mid.u0+k*mid.w;for(let j=0;j<3;j++)p.push([u0+.04,Dp+.01,.45+j*(H-.55)/3,mid.w-.08,.04,(H-.55)/3-.06,box]);}}
     return {W,parts:p,block:true};
   }
-  const toilet=()=>({W:1.6,block:true,parts:[[.2,0,1.35,1.2,.65,1.15,C.porcelain],[.45,.55,0,.7,1.0,1.2,C.porcelain],[.3,.6,1.15,1,1.55,.25,C.porcelain],[.35,.7,1.4,.9,1.35,.06,'#ecebe6'],[.65,.05,2.45,.3,.08,.08,C.nickel]]});
+  const toilet=()=>({W:1.6,block:true,parts:[[.4,.05,0,.8,1.5,.9,C.porcelain],[.3,.55,.9,1.0,1.7,.5,C.porcelain],[.32,.6,1.4,.96,1.6,.07,'#ecebe6'],
+    [.2,0,.9,1.2,.7,1.6,C.porcelain],[.17,0,2.5,1.26,.74,.07,C.porcelain],[.65,.3,2.57,.3,.12,.05,C.nickel]]});
   const towelBar=(W,z=4)=>({W,block:false,parts:[[0,0,z,.08,.25,.08,C.nickel],[W-.08,0,z,.08,.25,.08,C.nickel],[0,.2,z,W,.06,.06,C.nickel],[.15,.22,z-1.5,W-.3,.12,1.5,D_.white]]});
   const washer=(stack=false,color='#eef0f0')=>({W:2.25,block:true,parts:[[0,0,0,2.25,2.4,3.1,color],[.45,2.4,.6,1.3,.03,1.3,'#5d666c','cyl'],[.1,2.38,2.65,2.05,.04,.35,'#cfd3d4'],
     ...(stack?[[0,0,3.15,2.25,2.4,3.0,color],[.45,2.4,3.75,1.3,.03,1.3,'#5d666c','cyl'],[.1,2.38,5.8,2.05,.04,.3,'#cfd3d4']]:[])]});
@@ -282,8 +283,8 @@ const InteriorDesign=(()=>{
     // south run: corner, 51" cased opening to the rear foyer, refrigerator with panels, bases to the pantry wall
     const S=26.5,sp=[];
     sp.push(...place(36.0+.06,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                       // REP24 end panel
-    sp.push(...place(37.6,S,'N',3.0,[[0,0,0,3.0,2.35,6.0,C.stainless],[.04,2.35,3.6,1.44,.03,2.35,C.stainless],[1.52,2.35,3.6,1.44,.03,2.35,C.stainless],
-      [.04,2.35,.3,2.92,.03,3.2,C.stainless],[1.38,2.38,3.9,.06,.08,1.6,C.stainlessDark],[1.56,2.38,3.9,.06,.08,1.6,C.stainlessDark],[.6,2.38,3.0,1.8,.08,.06,C.stainlessDark]]));
+    sp.push(...place(37.6,S,'N',3.0,[[0,0,0,3.0,2.35,6.0,C.stainless],[.04,2.35,2.6,1.44,.03,3.35,C.stainless],[1.52,2.35,2.6,1.44,.03,3.35,C.stainless],
+      [.04,2.35,.3,2.92,.03,2.2,C.stainless],[1.38,2.38,3.2,.06,.08,1.6,C.stainlessDark],[1.56,2.38,3.2,.06,.08,1.6,C.stainlessDark],[.6,2.38,2.25,1.8,.08,.06,C.stainlessDark]]));
     sp.push(...place(39.18,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));
     sp.push(...place(36.0+1.62,S,'N',3.24,upperRun(3.24,C.briar,{Dp:2.0,z0:6.3})));            // RW3733B over the refrigerator
     sp.push(...place(41.35,S,'N',4.25,baseRun(4.25,C.briar,C.izaro)));
@@ -383,24 +384,41 @@ const InteriorDesign=(()=>{
   // ---- Rear foyer drop zone (VB3034B + W3036B, Calacatta Izaro, 4" splash)
   put(M,'rear foyer','Drop zone: VB3034B base, W3036B upper, Briar; quartz with 4" splash','drawing',31.45,27.0,'S',{W:2.6,block:true,parts:[
     ...baseRun(2.6,C.briar,C.izaro,{Dp:1.75}),[0,0,3.0,2.6,.06,.33,C.izaro],...upperRun(2.6,C.briar,{Dp:1.05,z0:4.6,z1:7.6})]});
-  put(M,'rear foyer','Coat hooks and bench','design',35.9,31.0,'W',{W:4.5,block:false,parts:[[0,0,5.4,4.5,.08,.4,D_.walnut],...[.5,1.5,2.5,3.5,4.0].map(u=>[u,.08,5.5,.08,.25,.08,C.black]),
-    ...bench(4.0,D_.oatmeal,C.black).parts.map(p=>[p[0]+.25,p[1]+.1,p[2],p[3],p[4],p[5],p[6]]),[.6,.3,5.0,.8,.5,1.2,D_.navy],[2.8,.3,4.6,.9,.5,1.5,D_.cognac]]});
+  // (the east wall holds the pantry opening and the powder door, so the rail and bench go on the short wall beside the laundry hall)
+  put(M,'rear foyer','Coat hooks and bench','design',29.2,29.3,'S',{W:1.8,block:false,parts:[[0,0,5.4,1.8,.08,.4,D_.walnut],...[.3,.9,1.5].map(u=>[u,.08,5.5,.08,.25,.08,C.black]),
+    ...bench(1.7,D_.oatmeal,C.black).parts.map(p=>[p[0]+.05,p[1]+.05,p[2],p[3],p[4]*.8,p[5],p[6]]),[.1,.1,4.2,.55,.45,1.3,D_.navy],[1.1,.1,4.0,.55,.45,1.4,D_.cognac]]});
   put(M,'rear foyer','Runner','design',32.1,29.9,'S',rug(2.6,5,D_.navy,'#3a3f4a'));
   // ---- Pantry (shelving)
   put(M,'pantry','Pantry shelving','drawing',41.1,26.75,'S',shelving(4.6,{H:7,Dp:1.3,n:6,color:C.laminate,seed:12}));
   // ---- Powder room (Nautical VSB2731B, Frost White, Kohler Caxton oval, 2-light vanity light)
-  put(M,'powder','Vanity VSB2731B, Nautical; Frost White quartz','drawing',40.15,31.75,'S',vanity(2.3,C.nautical,C.frost,{H:2.8,Dp:1.7}));
-  put(M,'powder','Frameless mirror','selection',40.15,31.75,'S',mirror(2.1,2.8,3.9));
-  put(M,'powder','Toilet, Wellworth elongated','selection',38.55,36.75,'N',toilet());
-  put(M,'powder','Art','design',41.1,34.7,'W',art(1.6,2.2,'#a6b59b',D_.brass,4.0));
-  // ---- Flex room (den)
-  put(M,'flex room','Sectional, slate','design',37.9,48.4,'N',sectional(9.6,6.8,D_.slate));
-  put(M,'flex room','Throw pillows','design',37.9,48.4,'N',throwPillows(9.6,[D_.mustard,D_.cream,D_.rust,D_.cream]));
-  put(M,'flex room','Media console','design',38.3,37.0,'S',tvConsole(6.5));
-  put(M,'flex room','Television 65"','design',38.3,37.0,'S',tv(4.8,3.6));
-  put(M,'flex room','Ottoman coffee table','design',38.2,41.3,'S',ottoman(3.2,D_.cognac));
-  put(M,'flex room','Rug 8x10','design',38.5,39.6,'S',rug(8,7.8,D_.linen,D_.slate));
-  put(M,'flex room','Bookcase','design',43.4,46.5,'W',bookcase(3.3,6.5,D_.oak));
+  // vanity in the north-east corner, clear of the door's swing; toilet on the south wall, off the door and the vanity
+  put(M,'powder','Vanity VSB2731B, Nautical; Frost White quartz','drawing',39.9,31.75,'S',vanity(2.3,C.nautical,C.frost,{H:2.8,Dp:1.7}));
+  put(M,'powder','Frameless mirror','selection',39.9,31.75,'S',mirror(2.1,2.8,3.9));
+  put(M,'powder','Toilet, Wellworth elongated','selection',38.0,36.75,'N',toilet());
+  put(M,'powder','Art','design',41.1,35.3,'W',art(1.6,2.2,'#a6b59b',D_.brass,4.0));
+  // ---- Flex room: kids' play room (design proposal). Keep the door from the rear foyer (x 33-35.6) and the cased opening east (y 38-43) clear.
+  const kidTable=()=>({W:3.4,block:false,parts:[[0,0,1.6,3.4,2.4,.12,D_.oak],[.15,.15,0,.15,.15,1.6,D_.walnut],[3.1,.15,0,.15,.15,1.6,D_.walnut],[.15,2.1,0,.15,.15,1.6,D_.walnut],[3.1,2.1,0,.15,.15,1.6,D_.walnut]]});
+  const kidChair=c=>({W:1,block:false,parts:[[0,0,1.0,1,1,.12,c],[0,0,1.0,1,.12,.9,c],[.08,.08,0,.1,.1,1.0,D_.walnut],[.82,.08,0,.1,.1,1.0,D_.walnut],[.08,.82,0,.1,.1,1.0,D_.walnut],[.82,.82,0,.1,.1,1.0,D_.walnut]]});
+  const beanbag=c=>({W:2.2,block:false,parts:[[0,0,0,2.2,2.2,.9,c,'cyl'],[.25,.25,.9,1.7,1.7,.35,c,'cyl']]});
+  const cubbies=(W,H=2.6)=>{const p=[[0,0,0,W,1.3,.15,D_.oak],[0,0,H-.12,W,1.3,.12,D_.oak]],cols=Math.round(W/1.3),cw=W/cols,bins=[D_.mustard,D_.denim,D_.sage,D_.rust,D_.blush,D_.leaf];
+    for(let i=0;i<=cols;i++)p.push([Math.min(i*cw,W-.1),0,.15,.1,1.3,H-.27,D_.oak]);
+    p.push([0,0,1.3,W,1.3,.1,D_.oak]);
+    for(let i=0;i<cols;i++)for(let r=0;r<2;r++)if((i+r)%3!==1)p.push([i*cw+.2,.15,.2+r*1.15,cw-.3,1.0,.85,bins[(i*2+r)%bins.length]]);
+    return {W,block:true,parts:p};};
+  const playKitchen=()=>({W:3.2,block:true,parts:[[0,0,0,3.2,1.2,2.0,D_.white],[0,0,2.0,3.2,1.2,.1,D_.oak],[.3,.3,2.1,.6,.6,.05,C.black,'cyl'],[1.1,.3,2.1,.6,.6,.05,C.black,'cyl'],[.2,1.2,.3,1.5,.03,1.3,D_.denim],[1.9,1.2,.3,1.1,.03,1.3,D_.sage],[0,0,2.1,3.2,.1,1.5,D_.sage]]});
+  put(M,'flex room','Kids rug 8x8','design',37.6,40.0,'S',rug(8,7.5,D_.cream,D_.denim));
+  put(M,'flex room','Kids table','design',36.4,43.4,'S',kidTable());
+  put(M,'flex room','Kids chairs','design',33.6,44.6,'E',kidChair(D_.mustard));
+  put(M,'flex room','Kids chairs','design',39.2,44.6,'W',kidChair(D_.rust));
+  put(M,'flex room','Kids chairs','design',36.4,42.3,'S',kidChair(D_.sage));
+  put(M,'flex room','Kids chairs','design',36.4,46.9,'N',kidChair(D_.denim));
+  put(M,'flex room','Toy cubbies','design',38.0,48.5,'N',cubbies(6.5));
+  put(M,'flex room','Wall art','design',38.0,48.5,'N',art(3.2,2.0,'#c9b99a',D_.walnut,4.4));
+  put(M,'flex room','Low bookshelf','design',32.55,45.0,'E',bookcase(4,3.2,D_.oak));
+  put(M,'flex room','Bean bags','design',41.0,41.8,'S',beanbag(D_.terracotta));
+  put(M,'flex room','Bean bags','design',40.3,38.3,'S',beanbag(D_.denim));
+  put(M,'flex room','Play kitchen','design',43.45,46.2,'W',playKitchen());
+  put(M,'flex room','Toy bins','design',34.8,40.2,'S',{W:1.2,block:false,parts:[[0,0,0,1.2,.9,.8,D_.mustard],[1.6,.5,0,1,.9,.7,D_.leaf]]});
   // ---- Study (single-lite glass doors)
   put(M,'study','Writing desk facing the doors','design',60.6,42.0,'W',desk(5.4,D_.walnut,C.black));
   put(M,'study','Desk chair','design',61.75,42.0,'W',officeChair(D_.cognac));
@@ -513,7 +531,7 @@ const InteriorDesign=(()=>{
     {level:M,x:38.25,y:19.1,kind:'lantern4',drop:2.6,label:'Four-light lantern pendant, black (island)',prov:'selection'},
     {level:M,wall:'E',x:12.5,y:15.4,z:7.1,kind:'vanity3',label:'Three-light bath bar, satin nickel (1st-floor primary)',prov:'selection'},
     {level:M,wall:'E',x:12.5,y:20.5,z:7.1,kind:'vanity3',label:'Three-light bath bar, satin nickel (1st-floor primary)',prov:'selection'},
-    {level:M,wall:'S',x:40.15,y:31.75,z:6.9,kind:'vanity2',label:'Two-light bath bar, satin nickel (powder)',prov:'selection'},
+    {level:M,wall:'S',x:39.9,y:31.75,z:6.9,kind:'vanity2',label:'Two-light bath bar, satin nickel (powder)',prov:'selection'},
     {level:U,wall:'W',x:29.875,y:21.7,z:6.85,kind:'vanity3',label:'Three-light bath bar (hall bath)',prov:'selection'},
     {level:U,wall:'W',x:29.875,y:24.0,z:6.85,kind:'vanity3',label:'Three-light bath bar (hall bath)',prov:'selection'},
     {level:U,wall:'W',x:39.75,y:16.2,z:7.0,kind:'vanity3',label:'Three-light bath bar (2nd-floor primary)',prov:'selection'},
