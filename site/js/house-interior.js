@@ -1090,7 +1090,9 @@ const HouseInterior=(()=>{
     const wantInterior=inFoot||atDoor;
     b.group.visible=wantInterior;b.skinGroup.visible=wantInterior;
     state.level=wantInterior?level:'main';
-    setBelowGrade(host,b,wantInterior&&(level==='basement'||z<-.8)); // also on the basement stair, where the eye is already below the lawn
+    // at the basement door the stair drops below the lawn, so the ground would show through the stairwell: hold it back there too
+    const atBasementStair=wantInterior&&level==='main'&&x>48.3&&x<58&&y>29.5&&y<36.4;
+    setBelowGrade(host,b,wantInterior&&(level==='basement'||z<-.8||atBasementStair)); // also on the basement stair, where the eye is already below the lawn
     setShell(host,wantInterior);
     state.active=wantInterior;
     const room=wantInterior?(level==='main'?(roomAt(x,y)||nearestRoom(x,y)):roomAtLevel(level,x,y)):null;
