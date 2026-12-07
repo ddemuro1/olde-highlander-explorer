@@ -382,6 +382,13 @@ function drawNeighborHome(home,face,terrain){
   const post=porch-.55;
   quad([[post,step-3.85,.2],[post+.4,step-3.85,.2],[post+.4,step-3.85,8.6],[post,step-3.85,8.6]],trim);
   quad([[garage+3,step-.065,0],[garage+6,step-.065,0],[garage+6,step-.065,7],[garage+3,step-.065,7]],dark,frontWall);
+  // Porch light beside the front door: a dark backplate and a lens that lights from dusk to dawn.
+  quad([[garage+6.35,step-.08,5.2],[garage+6.85,step-.08,5.2],[garage+6.85,step-.08,6.6],[garage+6.35,step-.08,6.6]],'#2b2d2c',frontWall,2);
+  const porchLens=quad([[garage+6.45,step-.1,5.45],[garage+6.75,step-.1,5.45],[garage+6.75,step-.1,6.35],[garage+6.45,step-.1,6.35]],'#d9c8a7',frontWall,3);
+  if(typeof WorldEnv3D!=='undefined'){
+    const [fx,fy]=world(0,-1),[ox,oy]=world(0,0);
+    WorldEnv3D.markLamp(porchLens,{out:[fx-ox,fy-oy]});
+  }
   window(w-7,step-.09,2.7,4.5,4.2,frontWall);
   for(const x of [mainLeft+5,(w+mainLeft)/2-2,w-10]){
     window(x,d+.09,2.8,4.3,4.4,rearWall);

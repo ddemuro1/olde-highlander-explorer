@@ -88,6 +88,29 @@ const WorldEnv3D=(()=>{
       x:c[0],y:c[1],z:c[2],bottom:Math.min(...pts.map(p=>p[2])),nx,ny,width:len,out:Boolean(center||out)};
     return surface;
   }
+  /* Marks a light fixture's lens (garage and porch lights) drawn for the WebGL build. out: the direction the
+     wall faces. The lens glows from the glass shader's sibling ('lamp' batch in render3d.js) and gets a halo
+     and a pool of light on the wall and ground below, on the same dusk-to-dawn switch as the streetlights. */
+  function markLamp(surface,{out=[0,1]}={}){
+    if(!surface||!surface.points||typeof buildingGPU==='undefined'||!buildingGPU)return surface;
+    const pts=surface.points,n=pts.length;
+    const c=pts.reduce((a,p)=>[a[0]+p[0]/n,a[1]+p[1]/n,a[2]+p[2]/n],[0,0,0]);
+    const len=Math.hypot(out[0],out[1])||1;
+    surface.material='lamp';
+    surface.fixture={x:c[0],y:c[1],z:c[2],nx:out[0]/len,ny:out[1]/len};
+    return surface;
+  }
+  const fixtureGroups=new Map();
+  function registerFixtures(group,list){fixtureGroups.set(group,list)}
+  function sceneFixtures(scene){
+    const out=[];
+    for(const [group,list] of fixtureGroups){
+      let root=group;while(root.parent)root=root.parent;
+      if(root!==scene){if(!group.parent)fixtureGroups.delete(group);continue}
+      for(const f of list)out.push(f);
+    }
+    return out;
+  }
   // Glass with no window marks (older faces): a public pane with a seed from its position.
   const defaultWindow=(x,y,z)=>({seed:winHash(x*.31,y*.29,z*.7),upper:0,house:.5,kind:1});
   // Window lists per mesh group, so the ground spill follows whichever groups are in the scene.
@@ -209,7 +232,7 @@ const WorldEnv3D=(()=>{
     }
     return {seed,end};
   }
-  const RAIN_MAX=2800,SNOW_MAX=1800,LAMP_GLOWS=110,CAR_GLOWS=48,WINDOW_SPILL=90;
+  const RAIN_MAX=2800,SNOW_MAX=1800,LAMP_GLOWS=110,CAR_GLOWS=48,WINDOW_SPILL=90,FIXTURES=70;
 
   function build(cache,terrain){
     const group=new T.Group();group.name='world-env';group.frustumCulled=false;
@@ -272,7 +295,7 @@ const WorldEnv3D=(()=>{
       group.add(poles);env.poles=poles;
     }
     // Glow sprites.
-    const glowCount=LAMP_GLOWS+CAR_GLOWS*4;
+    const glowCount=LAMP_GLOWS+CAR_GLOWS*4+FIXTURES;
     const geo=new T.BufferGeometry();
     env.glowPos=new T.BufferAttribute(new Float32Array(glowCount*3),3).setUsage(T.DynamicDrawUsage);
     env.glowSize=new T.BufferAttribute(new Float32Array(glowCount),1).setUsage(T.DynamicDrawUsage);
@@ -286,7 +309,7 @@ const WorldEnv3D=(()=>{
     const flat=()=>{const g=new T.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);return g};
     const poolMat=shape=>new T.ShaderMaterial({vertexShader:poolVertex,fragmentShader:poolFragment(shape),transparent:true,depthWrite:false,
       blending:T.AdditiveBlending,fog:false,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
-    env.pools=new T.InstancedMesh(flat(),poolMat('round'),LAMP_GLOWS);
+    env.pools=new T.InstancedMesh(flat(),poolMat('round'),LAMP_GLOWS+FIXTURES);
     env.beams=new T.InstancedMesh((()=>{const g=flat();g.translate(0,0,.5);return g})(),poolMat('cone'),CAR_GLOWS);
     // Lamplight from lit ground-floor windows, a soft patch on the lawn or patio below each one.
     env.spill=new T.InstancedMesh((()=>{const g=flat();g.translate(0,0,.5);return g})(),poolMat('spill'),WINDOW_SPILL);
@@ -414,6 +437,26 @@ const WorldEnv3D=(()=>{
       }
     }
     lastStats.carsLit=cars.length;
+    // Garage and porch lights near the camera: a halo at the lens and a warm pool on the drive below.
+    let fixturesLit=0;
+    if(lightsOn){
+      const R=walking?320:Math.max(320,Math.min(600,eyeDistance*1.2)),R2=R*R,picked=[];
+      for(const f of sceneFixtures(cache.scene)){
+        const d2=(f.x-eye[0])**2+(f.y-eye[1])**2;if(d2<R2)picked.push([d2,f]);
+      }
+      picked.sort((a,b)=>a[0]-b[0]);
+      const m=new T.Matrix4(),col=new T.Color();
+      for(const [,f] of picked.slice(0,FIXTURES)){
+        const z=terrain(f.x,f.y);
+        addGlow(f.x+f.nx*.35,f.y+f.ny*.35,z+f.z,7.5,warm,fade);
+        if(pools<env.pools.instanceMatrix.count){
+          m.makeScale(15,1,15);m.setPosition(f.x+f.nx*3.2,terrain(f.x+f.nx*3.2,f.y+f.ny*3.2)+.3,f.y+f.ny*3.2);
+          env.pools.setMatrixAt(pools,m);col.setRGB(.42*fade,.29*fade,.13*fade);env.pools.setColorAt(pools,col);pools++;
+        }
+        fixturesLit++;
+      }
+    }
+    lastStats.fixturesLit=fixturesLit;
     // Light falling from lit ground-floor windows near the camera (the panes themselves glow in the glass shader).
     let spills=0;
     if(lightsOn&&envA.z>.05){
@@ -562,7 +605,7 @@ const WorldEnv3D=(()=>{
     const timer=setInterval(tick,70);
     tick();
   }
-  return {sync,paintSky,overlay,attach,envA,envB,envW,patchedAll,markWindow,defaultWindow,registerWindows,windowLit,
+  return {sync,paintSky,overlay,attach,envA,envB,envW,patchedAll,markWindow,defaultWindow,registerWindows,windowLit,markLamp,registerFixtures,
     stats:()=>(stats=true,{...lastStats}),
     carsSeen:()=>cars.length};
 })();

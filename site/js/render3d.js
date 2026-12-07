@@ -329,6 +329,7 @@ function graphicsFrame(terrain,quick,display,visible){
     }
     for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',!!f.houseShell,f.material==='glass'?f.win:null);
     WorldEnv3D.registerWindows(parent,windows);
+    WorldEnv3D.registerFixtures(parent,faces.filter(f=>f.points&&f.material==='lamp'&&f.fixture).map(f=>f.fixture));
     treeList.forEach(([x,y,w,h,style,depth=w],i)=>{
       if(routeLook.detail&&x>=-190&&x<=190&&y>=-145&&y<25){
         routeTree([x,y,w,h,style,depth],i,terrain,polygon,routeLook.season);
@@ -364,9 +365,19 @@ function graphicsFrame(terrain,quick,display,visible){
         };
       }
       const rideTube=b.name==='ridetube';
-      if(b.shell&&b.name!=='paint'&&b.name!=='glass'&&!b.leaf&&!mat.onBeforeCompile.toString().includes('shader')){
-        // Lot 251's textured siding, stone, trim and wood: the same faint fill neighbor homes' paint keeps at
-        // night (paint below), so the house reads as a dark house rather than a black cutout. Negligible by day.
+      if(b.name==='lamp'){
+        // Light fixture lenses: lit from dusk to dawn with the streetlights (envA.z), warm and bright.
+        mat.onBeforeCompile=shader=>{
+          shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+              totalEmissiveRadiance += vec3(1.,.74,.42) * 1.6 * envA.z;`);
+        };
+        mat.customProgramCacheKey=()=>'fixture-lamp';
+      }
+      if(b.name!=='paint'&&b.name!=='glass'&&!b.leaf&&!mat.onBeforeCompile.toString().includes('shader')){
+        // Every other built surface (Lot 251's siding, stone, trim and roof, the clubhouse, The Social, decks):
+        // the same faint fill neighbor homes' paint keeps at night (paint below), so buildings read as dark
+        // buildings rather than black cutouts. Negligible by day.
         mat.onBeforeCompile=shader=>{
           shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',
             `#include <emissivemap_fragment>
@@ -384,6 +395,8 @@ function graphicsFrame(terrain,quick,display,visible){
       }
       if(b.name==='glass'){
         mat.roughness=.19;
+        // Panes sit in the plane of their frames: always draw the glass in front, so lit windows don't stripe.
+        mat.polygonOffset=true;mat.polygonOffsetFactor=-2;mat.polygonOffsetUnits=-6;
         mat.onBeforeCompile=shader=>{
           shader.uniforms.envW={value:WorldEnv3D.envW};
           shader.vertexShader=shader.vertexShader.replace('void main() {','attribute vec4 aWin;\nvarying vec4 vWin;\nvoid main() {\n  vWin=aWin;');
@@ -1035,6 +1048,7 @@ function drawScene(preview=moving3D) {
     if(!garage&&edge===1&&next===2){
       patch(length-.81,5.4,.46,1.4,trim,5);
       patch(length-.73,5.64,.30,.91,'#ddc6a0',6);
+      if(capture)WorldEnv3D.markLamp(faces.at(-1),{out:[wallY,-wallX]});
     }
     if(garage)return;
     for(const [u,z,width,h,panes,type] of openings[edge+','+next]||[]){
@@ -1112,6 +1126,7 @@ function drawScene(preview=moving3D) {
       const y=yWall+.08,z=6.0,depth=worldToCamera([center,yWall,4.545])[2]-.013;
       face([[x-.24,y,z],[x+.24,y,z],[x+.24,y,z+1.35],[x-.24,y,z+1.35]],'#282a29','detail').depth=depth;
       face([[x-.16,y,z+.25],[x+.16,y,z+.25],[x+.16,y,z+1.09],[x-.16,y,z+1.09]],'#d9c8a7','detail').depth=depth-.001;
+      WorldEnv3D.markLamp(faces.at(-1),{out:[0,1]});
     }
     // A-4.00 rear service door and its second exterior fixture.
     if(buildingGPU||eye[1]<back){
@@ -1120,6 +1135,7 @@ function drawScene(preview=moving3D) {
       face([[x,y,0],[x+2.75,y,0],[x+2.75,y,6.67],[x,y,6.67]],'#292a29','detail').depth=depth;
       face([[x-.63,y,5.3],[x-.20,y,5.3],[x-.20,y,6.55],[x-.63,y,6.55]],'#282a29','detail').depth=depth;
       face([[x-.55,y,5.54],[x-.28,y,5.54],[x-.28,y,6.34],[x-.55,y,6.34]],'#d9c8a7','detail').depth=depth-.002;
+      WorldEnv3D.markLamp(faces.at(-1),{out:[0,-1]});
     }
     const porchStart=faces.length;
     const form=layers.frontPaving?frontPaving3D().porch:G.porch;

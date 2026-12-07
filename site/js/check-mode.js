@@ -138,6 +138,7 @@
       row('Spotlights on',(s.spotlights??'–')+' of '+(s.spotlightSlots??'–'))+
       row('Beams · haze · spills',[s.beams,s.haze,s.spills].map(v=>v??'–').join(' · '))+
       row('Streetlamps lit',s.streetlamps??'–')+
+      row('Porch / garage lights',s.fixturesLit??'–')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+
       (errors.length||shaderErrors.length?'<p>'+[...shaderErrors,...errors].slice(-2).map(e=>e.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')).join('<br>')+'</p>':'');
   }

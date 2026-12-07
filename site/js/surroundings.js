@@ -575,11 +575,16 @@ function drawSurroundingLabels(worldToCamera,toScreen){
   if(!D||!surroundingsShown()||walkView.active)return;
   ctx.save();ctx.font='italic 600 '+(W<500?10:11)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.lineJoin='round';
-  for(const {name,point} of D.labels){
-    const p=worldToCamera([...point,D.sea(...point)-gradeDatum+8]);
-    if(p[2]<60)continue;
+  // Nearer labels first; a label that would overlap one already drawn is left out.
+  const placed=[];
+  const shown=D.labels.map(({name,point})=>({name,p:worldToCamera([...point,D.sea(...point)-gradeDatum+8])}))
+    .filter(l=>l.p[2]>=60).sort((a,b)=>a.p[2]-b.p[2]);
+  for(const {name,p} of shown){
     const [x,y]=toScreen(p);
     if(x<30||x>W-30||y<40||y>H-20)continue;
+    const half=ctx.measureText(name).width/2+6;
+    if(placed.some(b=>Math.abs(b.x-x)<b.half+half&&Math.abs(b.y-y)<16))continue;
+    placed.push({x,y,half});
     ctx.globalAlpha=Math.max(.35,Math.min(.92,1.25-p[2]/16000));
     ctx.strokeStyle='#1d3a40b8';ctx.lineWidth=3;ctx.strokeText(name,x,y);
     ctx.fillStyle='#f2f7f4';ctx.fillText(name,x,y);
