@@ -10,9 +10,10 @@
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
-                             kitchen, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
+                             kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
                              suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementStair)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
+     &pitch=-25              on foot: look up (+) or down (-), degrees
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
@@ -35,7 +36,7 @@
   const hour=Number.isFinite(parseFloat(q.get('hour')))?parseFloat(q.get('hour')):22;
   const weather=q.get('weather')||'clear';
   const view=q.get('view')||'walk:home';
-  const yaw=parseFloat(q.get('yaw'));
+  const yaw=parseFloat(q.get('yaw')),pitch=parseFloat(q.get('pitch'));
   const graphics=q.get('graphics');
   let frames=0,fps=0,lastCount=performance.now(),ready=false,setupDone=false;
 
@@ -84,9 +85,9 @@
       if(kind==='inside'){
         gameView('explore');
         if(!HouseInterior.goTo(target||'foyer'))errors.push('check: no interior spot '+target);
-        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
         setupDone=true;draw();
-        setTimeout(()=>{HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;draw()},1500);
+        setTimeout(()=>{HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;draw()},1500);
         setTimeout(()=>{ready=true;draw()},6000);
         return;
       }
@@ -100,7 +101,7 @@
           const start=document.getElementById('walkStart');
           start.value=target;walkSpawn(target);
         }
-        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
       }
     }catch(error){errors.push('check setup: '+String(error?.stack||error).slice(0,400))}
     setupDone=true;

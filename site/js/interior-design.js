@@ -288,10 +288,13 @@ const InteriorDesign=(()=>{
       [.04,2.35,.3,2.92,.03,2.2,C.stainless],[1.38,2.38,3.2,.06,.08,1.6,C.stainlessDark],[1.56,2.38,3.2,.06,.08,1.6,C.stainlessDark],[.6,2.38,2.25,1.8,.08,.06,C.stainlessDark]]));
     sp.push(...place(39.18,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));
     sp.push(...place(36.0+1.62,S,'N',3.24,upperRun(3.24,C.briar,{Dp:2.0,z0:6.3})));            // RW3733B over the refrigerator
-    sp.push(...place(41.35,S,'N',4.25,baseRun(4.25,C.briar,C.izaro)));
+    // base run east of the refrigerator (cabinet set RL 12/7, redline: the 3-drawer 15 in at the wall end becomes a beverage fridge)
+    sp.push(...place(40.725,S,'N',3.0,baseRun(3.0,C.briar,C.izaro)));
+    sp.push(...place(42.85,S,'N',1.25,[[0,.15,0,1.25,1.75,.35,C.black],[.03,0,.35,1.19,2.0,2.5,C.stainless],[.1,2.0,.5,1.05,.04,2.15,'#27363c','glass'],
+      [.14,2.04,.65,.05,.07,1.5,C.nickel],[.1,2.0,.37,1.05,.04,.1,C.black],[-.02,0,2.88,1.29,2.08,.1,C.izaro]]));
     sp.push(...place(41.35,S,'N',4.25,upperRun(4.25,C.briar)));
     sp.push(...place(41.35,S,'N',4.25,[[0,0,3.0,4.25,.04,1.5,C.backsplash]]));
-    add(M,'kitchen','South wall: 36" French-door refrigerator with Briar panels and RW3733B, base and uppers','drawing',sp,{block:true});
+    add(M,'kitchen','South wall: 36" French-door refrigerator with Briar panels and RW3733B, 15" beverage fridge, base and uppers','drawing',sp,{block:true});
     // island: DWEP3DISH, RSB36B (Neoroc 60/40, Kohler Bellera faucet), B18TB double trash; 34.25" half wall; 2 ft seating overhang
     const isl=[];
     isl.push(...place(37.875,17.31,'W',6.62,[[0,0,0,6.62,2,.35,C.black],[0,0,.35,2.0,2,2.53,C.briar],[2.0,0,.35,2.9,2,1.5,C.briar],[4.9,0,.35,1.72,2,2.53,C.briar],   // base cabinet, open under the bowls
