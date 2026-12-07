@@ -64,7 +64,7 @@ const {chromium}=require('playwright');
 })();
 
 // Mean per-block grey difference between a screenshot and its baseline, decoded and shrunk in the
-// browser so no image library is needed. Moving pixels (fps figure, header) are masked out.
+// browser so no image library is needed. Moving pixels (fps figure, header, the badge) are masked out.
 async function compare(page,shot,name){
   const fs=require('fs'),file=path.join(__dirname,'baselines',name+'.png');
   if(process.env.CHECK_UPDATE==='1'){
@@ -79,7 +79,7 @@ async function compare(page,shot,name){
       const c=document.createElement('canvas');c.width=80;c.height=50;
       const g=c.getContext('2d');g.drawImage(img,0,0,80,50);
       const w=img.width,h=img.height;g.fillStyle='#000';
-      g.fillRect(0,0,80,Math.ceil(70/h*50));g.fillRect(Math.floor(990/w*80),0,80,Math.ceil(200/h*50));
+      g.fillRect(0,0,80,Math.ceil(70/h*50));g.fillRect(Math.floor(990/w*80),0,80,Math.ceil(260/h*50));
       const d=g.getImageData(0,0,80,50).data,out=[];
       for(let i=0;i<d.length;i+=4)out.push(.299*d[i]+.587*d[i+1]+.114*d[i+2]);
       return out;

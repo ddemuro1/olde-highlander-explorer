@@ -32,9 +32,19 @@ baseline differences show as warnings, and the screenshots are attached to the r
 
 The same badge works for a person: open the artifact URL with `?check&hour=21&view=car`.
 
+Inside Lot 251's house: `view=house:<spot>` (foyer, kitchen, stairtop, ... listed in `check-mode.js`) or
+`view=house:x,y,lookX,lookY[,pitch]` in plan feet. `&interior` walks the whole house from the front porch on a
+0.25 ft grid with the app's own collision and floor rules and fails the check if a room or unlocked door is not
+reached, the floor jumps, or the stairs stop short of the top landing (the `house-day` scene runs it).
+
 ## Notes
 - Night lighting lives in `site/js/world-env3d.js` (windows schedule, headlights, spotlights, spills);
   time and weather in `site/js/world-env.js`.
 - People and cars are one unlit mesh (`webGL()` in `site/js/neighborhood-motion.js`), dimmed at night by
   `envB`, which is converted to linear light in `world-env3d.js` `sync()`.
 - `site/js/debug.js` (`?debug=1`) exposes `OHDebug` for console tests.
+- The walkable interior is `site/js/house-interior.js` with data in `site/data/interior-birchwood.js` (traced from the
+  builder plan; hand fixes after tracing are listed in its `corrections`, badge names for parts of rooms in `labels`).
+  Floor height and collision depend on the level the visitor is on (`levelAt`), so the floor under the top landing
+  and the landing above it are both walkable. Night light in the rooms is a fill in proportion to each surface's
+  colour (`interiorShader`), not an emissive colour.
