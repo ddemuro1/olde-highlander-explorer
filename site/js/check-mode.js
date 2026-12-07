@@ -9,6 +9,9 @@
                              orbit:<button id> uses a 3D viewpoint button (orbitNeighborhood, orbitOverview,
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
+                             inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
+                             kitchen, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
+                             suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementStair)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
@@ -59,6 +62,7 @@
     const env=typeof WorldEnv3D!=='undefined'&&WorldEnv3D.stats?WorldEnv3D.stats():{};
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,
+      interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -75,6 +79,15 @@
         gameView('explore');
         meetCar(Date.now());
         setupDone=true;draw();
+        return;
+      }
+      if(kind==='inside'){
+        gameView('explore');
+        if(!HouseInterior.goTo(target||'foyer'))errors.push('check: no interior spot '+target);
+        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+        setupDone=true;draw();
+        setTimeout(()=>{HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;draw()},1500);
+        setTimeout(()=>{ready=true;draw()},6000);
         return;
       }
       if(kind==='orbit'){
@@ -144,6 +157,7 @@
       row('Beams · haze · spills',[s.beams,s.haze,s.spills].map(v=>v??'–').join(' · '))+
       row('Streetlamps lit',s.streetlamps??'–')+
       row('Porch / garage lights',s.fixturesLit??'–')+
+      (s.interior?.active?row('Interior',s.interior.level+' · '+(s.interior.room||'–')+' · '+Math.round(s.interior.triangles/1000)+'k tris'):'')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+
       (errors.length||shaderErrors.length?'<p>'+[...shaderErrors,...errors].slice(-2).map(e=>e.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')).join('<br>')+'</p>':'');
   }
