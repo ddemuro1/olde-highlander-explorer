@@ -396,10 +396,11 @@ const HouseInterior=(()=>{
     const simple=$('graphics').value==='light';
     // plan (x,y,z) -> THREE (east, up, south)
     const P=(x,y,z)=>[ox+x,datum+z,oy+y];
-    const solid=new Batch(),skin=new Batch(),glass=new Batch(),lamps=new Batch(),decor=new Batch();
+    const solid=new Batch(),skin=new Batch(),glass=new Batch(),lamps=new Batch(),decor=new Batch(),wells=new Batch();
     const materials={
       solid:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
       glass:new T.MeshStandardMaterial({color:'#bcd5de',transparent:true,opacity:.26,roughness:.08,metalness:.1,depthWrite:false,side:T.DoubleSide}),
+      well:Object.assign(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),{defines:{ENV_EXEMPT:''}}), // lit by the daylight coming down the well (applyLighting)
       lamp:Object.assign(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),{defines:{ENV_EXEMPT:''}}) // not dimmed at night (world-env3d.js)
     };
     // the interior fill (emissive) is scaled by each surface's own colour, so it reads as light bounced around the rooms
@@ -476,11 +477,11 @@ const HouseInterior=(()=>{
       const base=col(look.base);salt++;
       const size=look.plank||look.tile;
       if(simple||!size||(r[2]-r[0])*(r[3]-r[1])<.3){flat(solid,r[0],r[1],r[2],r[3],z,base.clone().multiplyScalar(1+(hash(salt)-.5)*(look.vary||0)));return;}
-      const [L,W]=size,plank=!!look.plank,g=plank?.012:.02;
+      const [L,W]=size,plank=!!look.plank,g=look.gap??(plank?.012:.02);
       flat(solid,r[0],r[1],r[2],r[3],z,plank?base.clone().multiplyScalar(.72):col(look.grout));
       for(let j=Math.floor(r[1]/W);j*W<r[3]-1e-6;j++){
         const y0=Math.max(r[1],j*W),y1=Math.min(r[3],(j+1)*W);if(y1-y0<.02)continue;
-        const off=plank?hash(j,7)*L:(j%2?L/2:0);
+        const off=plank?hash(j,7)*L:(look.grid?0:(j%2?L/2:0));
         for(let k=Math.floor((r[0]-off)/L);off+k*L<r[2]-1e-6;k++){
           const x0=Math.max(r[0],off+k*L),x1=Math.min(r[2],off+(k+1)*L);if(x1-x0<.02)continue;
           const v=1+(hash(j*13+k,salt%7)-.5)*2*(look.vary||0);
@@ -861,13 +862,33 @@ const HouseInterior=(()=>{
         wallBox(f,0,f.L,BASE_CEIL,-.06,'foundation',BS.wallT,'joist','joist',solid);
         for(const w of wins){
           drawWindow(f,w,BS.wallT);
-          // window well: corrugated steel, gravel, clear cover
-          const A=(u,s,z)=>fA(f,u,s,z),o=-3.2,u0=w.u0-.5,u1=w.u1+.5,zb=w.z0-.5,zt=.4;
-          const panel=(a,b,c,d)=>solid.quad(a,b,c,d,col('well'));
-          panel(A(u0,0,zb),A(u0,o,zb),A(u0,o,zt),A(u0,0,zt));panel(A(u1,0,zb),A(u1,0,zt),A(u1,o,zt),A(u1,o,zb));
-          panel(A(u0,o,zb),A(u1,o,zb),A(u1,o,zt),A(u0,o,zt));
-          solid.quad(A(u0,0,zb),A(u1,0,zb),A(u1,o,zb),A(u0,o,zb),col('gravel'));
-          glass.quad(A(u0,0,zt),A(u1,0,zt),A(u1,o,zt),A(u0,o,zt),col('#ffffff'));
+          // window well: a half-round retaining wall of stacked stone courses, gravel floor, clear cover; daylight comes down it
+          const A=(u,s,z)=>fA(f,u,s,z),zb=w.z0-.5,zt=.4,u0=w.u0-.5,u1=w.u1+.5,uc=(u0+u1)/2,R=(u1-u0)/2,sc=-.7;
+          const path=[[u0,0],[u0,sc]];
+          for(let i=1;i<=12;i++){const th=i/12*Math.PI;path.push([uc-R*Math.cos(th),sc-R*Math.sin(th)]);}
+          path.push([u1,0]);
+          const courses=Math.round((zt-zb)/.6),ch=(zt-zb)/courses;
+          for(let i=0;i<path.length-1;i++){
+            const [ua,sa]=path[i],[ub,sb]=path[i+1],len=Math.hypot(ub-ua,sb-sa);if(len<1e-3)continue;
+            let nu=-(sb-sa)/len,ns=(ub-ua)/len;
+            if(nu*(uc-(ua+ub)/2)+ns*(-1.6-(sa+sb)/2)<0){nu=-nu;ns=-ns;}
+            for(let k=0;k<courses;k++){
+              const z0=zb+k*ch,z1=z0+ch,inset=k%2?0:.09,tone=1+(hash(i*17+k,5)-.5)*.2;
+              const face=col('#e0d4b6').clone().multiplyScalar(tone*(k%2?1:.9));
+              const a0=A(ua+nu*inset,sa+ns*inset,z0),b0=A(ub+nu*inset,sb+ns*inset,z0),b1=A(ub+nu*inset,sb+ns*inset,z1-.05),a1=A(ua+nu*inset,sa+ns*inset,z1-.05);
+              wells.quad(a0,b0,b1,a1,face);
+              // the lit top edge of each course, and the shadowed underside of the one above
+              const c0=A(ua+nu*inset,sa+ns*inset,z1-.05),c1=A(ub+nu*inset,sb+ns*inset,z1-.05),c2=A(ub,sb,z1-.05+.0),c3=A(ua,sa,z1-.05);
+              wells.quad(c0,c1,c2,c3,col('#f3ead2'));
+              const d0=A(ua,sa,z1),d1=A(ub,sb,z1),d2=A(ub+nu*(k%2?.09:0),sb+ns*(k%2?.09:0),z1),d3=A(ua+nu*(k%2?.09:0),sa+ns*(k%2?.09:0),z1);
+              wells.quad(c3,c2,d1,d0,face.clone().multiplyScalar(.8));
+            }
+          }
+          // gravel floor and the clear cover over the half-round
+          const gravelPoly=path.map(([u,s2])=>A(u,s2,zb));
+          for(let i=1;i<gravelPoly.length-1;i++)solid.quad(gravelPoly[0],gravelPoly[i],gravelPoly[i+1],gravelPoly[0],col('gravel'));
+          const cover=path.map(([u,s2])=>A(u,s2,zt));
+          for(let i=1;i<cover.length-1;i++)glass.quad(cover[0],cover[i],cover[i+1],cover[0],col('#ffffff'));
           // the wall above the window up to the cover
           wallBox(f,w.u0,w.u1,w.z1,zt,'foundation',BS.wallT,'poured','poured',solid);
         }
@@ -976,15 +997,15 @@ const HouseInterior=(()=>{
     }
 
     // assemble
-    const solidMesh=solid.mesh(T,materials.solid),decorMesh=decor.mesh(T,materials.solid),lampMesh=lamps.mesh(T,materials.lamp);
-    for(const m of [solidMesh,decorMesh,lampMesh])if(m){m.frustumCulled=false;group.add(m);}
+    const solidMesh=solid.mesh(T,materials.solid),decorMesh=decor.mesh(T,materials.solid),lampMesh=lamps.mesh(T,materials.lamp),wellMesh=wells.mesh(T,materials.well);
+    for(const m of [solidMesh,decorMesh,lampMesh,wellMesh])if(m){m.frustumCulled=false;group.add(m);}
     const skinMesh=skin.mesh(T,materials.solid),glassMesh=glass.mesh(T,materials.glass);
     for(const m of [skinMesh,glassMesh])if(m){m.frustumCulled=false;skinGroup.add(m);}
     glassMesh&&(glassMesh.renderOrder=2);
     group.visible=skinGroup.visible=false;
     host.scene.add(group,skinGroup);
-    const triangles=[solid,decor,lamps,skin,glass].reduce((n,b)=>n+b.pos.length/9,0);
-    return {host,scene:host.scene,group,skinGroup,materials,doorRuntime,datum,triangles,lampMaterial:materials.lamp,solidMaterial:materials.solid,glassMaterial:materials.glass,
+    const triangles=[solid,decor,lamps,wells,skin,glass].reduce((n,b)=>n+b.pos.length/9,0);
+    return {host,scene:host.scene,group,skinGroup,materials,doorRuntime,datum,triangles,lampMaterial:materials.lamp,wellMaterial:materials.well,solidMaterial:materials.solid,glassMaterial:materials.glass,
       dispose(){host.scene.remove(group,skinGroup);for(const g of [group,skinGroup])g.traverse(m=>{if(m.isMesh)m.geometry.dispose();});for(const m of Object.values(materials))m.dispose();}};
   }
 
@@ -1010,6 +1031,7 @@ const HouseInterior=(()=>{
     b.lampMaterial.color.setScalar(Math.max(lampLevel,below*.9));
     const warm=Math.max(l.lamps,below*.8),fill=.2*Math.min(1,l.daylight*1.5);
     b.solidMaterial.emissive.setRGB(fill+.42*warm,fill+.36*warm,fill+.27*warm);
+    b.wellMaterial.color.setScalar(.2+.8*l.daylight);   // daylight bouncing down the window wells
     b.glassMaterial.opacity=.26+.2*(1-l.daylight);
     b.glassMaterial.color.set(l.daylight>.2?'#c5dde6':'#f5d9a8');
     state.lastLighting=l;

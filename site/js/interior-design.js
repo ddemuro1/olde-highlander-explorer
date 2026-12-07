@@ -80,7 +80,7 @@ const InteriorDesign=(()=>{
     carpet:{base:C.carpet,vary:.015,label:'Dwellings DW149 Profound I carpet, 174 Cameo'},
     marble:{base:C.marble,tile:[2,1],grout:C.grout,vary:.03,label:'Shaw Cortec 12x24 LVT, Bianco Marble (50/50)'},
     hex:{base:C.hex,tile:[.5,.5],grout:'#a9abab',vary:.04,label:'Resilience 2" hex mosaic, Stamina Grey'},
-    concrete:{base:C.concrete,vary:.02,label:'Concrete slab'}
+    concrete:{base:C.concrete,tile:[8,8],grid:true,gap:.05,grout:'#7d7d79',vary:.05,label:'Concrete slab with saw-cut control joints'}
   };
 
   // What the room badge says about each room.
