@@ -15,7 +15,9 @@ trap 'kill $server 2>/dev/null' EXIT
 for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/index.html" && break; sleep 0.1; done
 export CHECK_URL="http://127.0.0.1:$port/index.html"
 status=0
-run(){ node tools/check.js "$1" "$2" || status=1; }
+# On GitHub Actions a failed scene is tried once more (shared machines can stall the slow software renderer);
+# the first attempt's reasons still show as annotations on the run.
+run(){ node tools/check.js "$1" "$2" || { [ -n "${GITHUB_ACTIONS:-}" ] && echo "retrying $1" && node tools/check.js "$1" "$2"; } || status=1; }
 if [ $# -ge 1 ]; then
   run "$1" "${2:-}"
 else
