@@ -40,6 +40,13 @@ const {chromium}=require('playwright');
   if(baseline&&baseline.over)console.log((drifted?'DIFFERS':'warning: differs')+' from tools/baselines/'+name+'.png: '+
     baseline.score+' mean, '+baseline.changedBlocks+' blocks changed (limits '+baseline.limit+', '+baseline.blockLimit+'). If the change is intended: CHECK_UPDATE=1 tools/check.sh');
   process.exitCode=ok&&!drifted?0:1;
+  // On GitHub Actions, put the reasons on the run page as annotations, readable without opening logs.
+  if(process.env.GITHUB_ACTIONS){
+    const say=(level,text)=>console.log('::'+level+' title=check '+name+'::'+String(text).replace(/\r?\n/g,' ').slice(0,900));
+    if(!ok)say('error',JSON.stringify({renderer:stats?.renderer,errors:stats?.errorList,shader:stats?.shaderList,logs}));
+    if(baseline?.over)say(drifted?'error':'warning','differs from baseline: '+baseline.score+' mean, '+baseline.changedBlocks+' blocks');
+    else if(baseline)say('notice','baseline ok: '+baseline.score+' mean, '+baseline.changedBlocks+' blocks');
+  }
 })();
 
 // Mean per-block grey difference between a screenshot and its baseline, decoded and shrunk in the
