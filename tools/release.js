@@ -1,14 +1,14 @@
 // Prepares a publish of site/ to the artifact, and records one afterwards.
 //
 //   node tools/release.js          stamp versions, then list the files that differ from what is live
-//   node tools/release.js --mark   after publishing: move the `live` git tag to HEAD (commit first)
+//   node tools/release.js --mark   after publishing: move the `live` branch to HEAD and push it (commit first)
 //
 // Stamping: every script and stylesheet that site/index.html loads gets ?v=<first 8 hex of its content
 // hash>, so a changed file always gets a new URL (browsers fetch it fresh) and an unchanged one keeps its
 // URL (browsers keep their cached copy). Nothing to remember by hand.
 //
-// What is live: the `live` tag marks the commit that was last published. Files under site/ that changed
-// since then (committed or not, plus new ones) are listed with the JSON `files` argument for publish_files
+// What is live: the `live` branch (also on GitHub, so every clone knows it) marks the commit that was last
+// published; a newer origin/live wins over a stale local one. Files under site/ that changed since then (committed or not, plus new ones) are listed with the JSON `files` argument for publish_files
 // in patch mode. Deleted files are listed separately, for its `remove` argument.
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),{execFileSync}=require('child_process');
 const root=path.join(__dirname,'..'),site=path.join(root,'site'),index=path.join(site,'index.html');
@@ -17,8 +17,9 @@ const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 if(process.argv.includes('--mark')){
   if(git('status','--porcelain','--','site'))
     {console.error('site/ has uncommitted changes: commit what was published, then mark.');process.exit(1)}
-  git('tag','-f','live','HEAD');
-  console.log('live -> '+git('rev-parse','--short','HEAD')+'. Push the tag with: git push -f origin live');
+  git('branch','-f','live','HEAD');
+  try{git('push','-f','origin','live');console.log('live -> '+git('rev-parse','--short','HEAD')+', pushed to GitHub.')}
+  catch(e){console.error('live -> HEAD locally; pushing it failed, retry: git push -f origin live');process.exit(1)}
   process.exit(0);
 }
 
@@ -34,8 +35,12 @@ html=html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"?#:]+\.(?:js|cs
 if(stamped.length){fs.writeFileSync(index,html);console.log('Stamped new versions: '+stamped.join(', '))}
 
 // 2. Files that differ from the live commit.
-let base;try{base=git('rev-parse','--verify','-q','live^{commit}')}catch{}
-if(!base){console.error('No `live` tag: tag the commit that is published now (git tag live <commit>).');process.exit(1)}
+try{git('fetch','-q','origin','live')}catch{}
+let base;
+for(const ref of ['refs/heads/live','refs/remotes/origin/live'])if(!base)try{base=git('rev-parse','--verify','-q',ref)}catch{}
+if(base)try{const remote=git('rev-parse','--verify','-q','refs/remotes/origin/live');
+  if(remote!==base&&git('merge-base','--is-ancestor',base,remote)===''){base=remote}}catch{}
+if(!base){console.error('No `live` branch: point it at the commit that is published now (git branch live <commit>).');process.exit(1)}
 const lines=s=>s?s.split('\n'):[];
 const changed=new Set([...lines(git('diff','--name-only',base,'--','site')),
   ...lines(git('ls-files','--others','--exclude-standard','--','site'))]);

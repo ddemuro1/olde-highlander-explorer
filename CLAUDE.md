@@ -7,12 +7,12 @@
 ## Publishing
 
 1. `node tools/release.js`: stamps every script and stylesheet in `site/index.html` with `?v=<content hash>`
-   (never edit those by hand) and prints the files that differ from the `live` git tag, as a `files=[...]`
+   (never edit those by hand) and prints the files that differ from the `live` branch, as a `files=[...]`
    list ready for `publish_files`.
 2. Commit, then `publish_files` in patch mode with that list (`as` = path under `site/`).
-3. `node tools/release.js --mark` moves the `live` tag to HEAD; then `git push` and `git push -f origin live`.
+3. `git push`, then `node tools/release.js --mark`: moves the `live` branch to HEAD and pushes it.
 
-The `live` tag always marks the commit that is on the artifact, so GitHub and the artifact stay in step.
+The `live` branch always marks the commit that is on the artifact, so GitHub and the artifact stay in step.
 
 ## Checking changes
 
