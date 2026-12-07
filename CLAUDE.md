@@ -38,3 +38,8 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
 - People and cars are one unlit mesh (`webGL()` in `site/js/neighborhood-motion.js`), dimmed at night by
   `envB`, which is converted to linear light in `world-env3d.js` `sync()`.
 - `site/js/debug.js` (`?debug=1`) exposes `OHDebug` for console tests.
+- The Lot 251 Birchwood interior (all three floors) is `site/js/house-interior.js`. First-floor walls are in
+  `site/data/interior-birchwood.js`; the second floor and basement are in `site/data/interior-birchwood-levels.js`,
+  which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
+  Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
+  `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).

@@ -27,5 +27,8 @@ else
   run rain-car       "hour=21&weather=rain&view=car&graphics=high&t=150"
   run late-night     "hour=1&view=orbit:orbitNeighborhood&graphics=high&t=150"
   run day            "hour=13&view=walk:home&graphics=high&t=150"
+  run inside-great    "hour=13&view=inside:great&graphics=high&t=150"
+  run inside-loft     "hour=21&view=inside:loft&graphics=high&t=150"
+  run inside-basement "hour=13&view=inside:basement&graphics=high&t=150"
 fi
 exit $status
