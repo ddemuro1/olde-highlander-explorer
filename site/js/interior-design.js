@@ -434,7 +434,7 @@ const InteriorDesign=(()=>{
   put(M,'flex room','Kids chairs','design',36.4,42.3,'S',kidChair(D_.sage));
   put(M,'flex room','Kids chairs','design',36.4,46.9,'N',kidChair(D_.denim));
   put(M,'flex room','Toy cubbies','design',38.0,48.5,'N',cubbies(6.5));
-  put(M,'flex room','Wall art','design',38.0,48.5,'N',art(3.2,2.0,'#c9b99a',D_.walnut,4.4));
+  put(M,'flex room','Wall art (north wall; the south wall is all window)','design',39.6,37.2,'S',art(3.2,2.0,'#c9b99a',D_.walnut,4.4));
   put(M,'flex room','Low bookshelf','design',32.55,45.0,'E',bookcase(4,3.2,D_.oak));
   put(M,'flex room','Bean bags','design',41.0,41.8,'S',beanbag(D_.terracotta));
   put(M,'flex room','Bean bags','design',40.3,38.3,'S',beanbag(D_.denim));
