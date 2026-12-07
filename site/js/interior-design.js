@@ -356,7 +356,8 @@ const InteriorDesign=(()=>{
   // ---- Primary bath: Pewter raised-height vanity (two VSB3334B, drawer stacks between), Carrara Pisa; tiled shower w/ bench
   put(M,'primary bath','Double vanity, Pewter, Carrara Pisa quartz, Kohler Caxton sinks','drawing',12.5,17.95,'E',
     vanity(6.7,C.pewter,C.carrara,{sinks:2,H:3.0,Dp:1.85,mid:{u0:2.75,w:.6,count:2}}));
-  for(const y of [15.4,20.5])put(M,'primary bath','Frameless mirror','selection',12.5,y,'E',mirror(2.6,3.2,4.0));
+  // the west wall has a window over each end of the vanity (y 14.3-17.3 and 20.9-23.3): the mirror hangs on the wall between them
+  put(M,'primary bath','Frameless mirror','selection',12.5,19.15,'E',mirror(3.2,3.2,4.0));
   put(M,'primary bath','Shower: Elect 12x24 white to ceiling, tiled bench and ledge, frameless door','selection',18.3,23.8,'E',{W:5.6,block:true,parts:[
     [3.12,0,0,.08,5.6,8.95,C.showerTile],[0,0,0,3.2,.08,8.95,C.showerTile],[0,0,0,3.2,1.25,1.55,C.showerTile],     // walls and bench
     [0,5.52,0,1.2,.08,3.6,C.showerTile],[1.2,5.52,0,1.95,.05,6.67,'#dfe8ea','glass'],[1.25,5.5,3.2,.05,.1,.5,C.nickel],
