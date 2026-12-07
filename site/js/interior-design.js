@@ -297,10 +297,21 @@ const InteriorDesign=(()=>{
       [2.0,2,.4,2.9,.04,1.8,C.briar],[2.05,2,2.35,2.8,.04,.45,C.briar],                            // sink base
       [5.0,2,.4,1.55,.04,2.4,C.briar],[5.2,2.04,2.5,1.15,.04,.04,C.nickel]]));                    // trash pull-out
     isl.push([35.75,13.85,2.88,5.0,7.0,.12,C.izaro]);                                            // quartz top over cabinets, half wall and overhang
-    isl.push([36.15,16.0,2.84,1.7,1.25,.08,C.sinkGrey],[37.05,16.05,2.84,.8,1.15,.06,'#5d6062'],[36.25,16.0,2.84,.08,2.6,.01,C.sinkGrey]);
-    isl.push([36.15,16.0,2.84,1.7,2.65,.05,C.sinkGrey]);                                         // 60/40 bowls (60 side to the right/south)
-    isl.push([37.55,17.2,3.0,.14,.14,1.15,C.stainless,'cyl'],[37.0,17.22,4.1,.62,.1,.08,C.stainless]);
-    isl.push([37.6,16.2,3.0,.1,.1,.35,C.nickel,'cyl']);                                          // disposal air switch
+    // 60/40 undermount sink: rim, two recessed bowls (40 north, 60 south), divider, drains; Bellera pull-down faucet at the work (west) side
+    const sinkTop=3.0;
+    isl.push([36.1,15.95,sinkTop,1.8,2.75,.025,C.sinkGrey]);                                      // stone-edge flange
+    isl.push([36.5,16.05,sinkTop+.025,1.3,1.1,.012,'#3c3f41'],[36.5,17.3,sinkTop+.025,1.3,1.3,.012,'#3c3f41']); // bowl floors (dark)
+    isl.push([36.45,16.0,sinkTop+.025,1.4,.05,.02,'#8b8f91'],[36.45,18.6,sinkTop+.025,1.4,.05,.02,'#8b8f91'],
+             [36.45,16.0,sinkTop+.025,.05,2.65,.02,'#8b8f91'],[37.8,16.0,sinkTop+.025,.05,2.65,.02,'#8b8f91']); // inner lip
+    isl.push([36.45,17.19,sinkTop+.025,1.4,.1,.03,'#8b8f91']);                                    // divider
+    isl.push([37.1,16.5,sinkTop+.04,.22,.22,.012,'#222526','cyl'],[37.1,17.8,sinkTop+.04,.22,.22,.012,'#222526','cyl']); // drains
+    isl.push([36.2,17.15,sinkTop+.025,.3,.3,.06,C.stainless,'cyl']);                              // faucet base
+    isl.push([36.29,17.24,sinkTop+.08,.12,.12,1.05,C.stainless,'cyl']);                           // neck
+    isl.push([36.29,17.24,sinkTop+1.07,.8,.12,.1,C.stainless]);                                   // arched spout reaching over the divider
+    isl.push([37.0,17.22,sinkTop+.95,.16,.16,.22,C.stainlessDark,'cyl']);                         // spout head
+    isl.push([36.12,17.5,sinkTop+.025,.08,.08,.4,C.stainless,'cyl'],[36.12,17.5,sinkTop+.4,.3,.07,.07,C.stainless]); // side lever
+    isl.push([36.2,16.5,sinkTop+.025,.14,.14,.4,C.stainlessDark,'cyl']);                          // soap dispenser
+    isl.push([36.2,16.2,sinkTop+.025,.1,.1,.35,C.nickel,'cyl']);                                  // disposal air switch
     isl.push([38.75,13.95,0,2.0,6.9,.02,C.izaroVein,'flat']);                                    // shadow line under the overhang
     isl.push([40.55,14.0,0,.12,.12,2.88,C.briar],[40.55,20.5,0,.12,.12,2.88,C.briar]);           // overhang corbel posts
     isl.push([38.75,14.0,0,.06,6.6,2.88,C.briar]);                                               // wood back panel (24WP9634.5)
@@ -413,8 +424,9 @@ const InteriorDesign=(()=>{
   put(M,'study','Plant','design',62.4,47.0,'S',plant(.8,D_.white));
   // ---- Foyer
   put(M,'foyer','Round entry rug','design',47.45,37.6,'S',rug(4.6,4.6,'#a8a094','#8a6a4f'));
-  put(M,'foyer','Bench by the basement door','design',44.1,33.0,'E',bench(3.6,D_.cognac,C.black));
-  put(M,'foyer','Mirror','design',44.0,33.0,'E',mirror(2.6,3.6,3.2,C.black));
+  put(M,'foyer','Bench by the basement door','design',50.0,33.5,'W',bench(3.6,D_.cognac,C.black));   // clear of the coat closet door (west wall) and the basement door
+  put(M,'foyer','Mirror','design',50.9,33.5,'W',mirror(2.6,3.6,3.2,C.black));
+  put(M,'foyer','Coat closet','design',41.6,34.25,'E',{W:4.0,block:false,parts:[[0,0,5.6,1.9,4.0,.08,D_.walnut],[0,0,6.3,1.9,4.0,.08,D_.walnut],...[.4,.9,1.4,2.0,3.0,3.6].map(u=>[.3,u,5.0,.15,.15,.15,C.black])]});
   // ---- Garage
   put(M,'garage','Workbench and pegboard','design',.5,44.5,'E',{W:7,block:true,parts:[[0,0,0,7,2,3.0,'#8d8b84'],[0,0,3.0,7,2.1,.15,D_.oak],[0,0,4.0,7,.06,3,'#c6b896'],[0,0,0,.1,.1,.1,'#000']]});
   put(M,'garage','Storage shelving','design',.5,51.5,'E',shelving(4.5,{H:7,Dp:1.6,n:5,color:'#9a9d9f',seed:20}));
@@ -443,7 +455,7 @@ const InteriorDesign=(()=>{
   put(U,'second primary closet','Double hang','drawing',35.1,23.75,'S',closetRun(8.8,{seed:7}));
   put(U,'second primary closet','Long hang','drawing',35.1,28.625,'N',closetRun(8.8,{double:false,seed:8}));
   // ---- Hall bath (Peacock double vanity, Frost White, 5 ft Sterling Medley tub/shower, curved rod)
-  put(U,'hall bath','Double vanity VSB2731B x2, Peacock; Frost White quartz','drawing',29.875,22.85,'W',vanity(4.6,C.peacock,C.frost,{sinks:2,H:2.85,Dp:1.75}));
+  put(U,'hall bath','Double vanity VSB2731B x2, Peacock; Frost White quartz','drawing',29.875,22.875,'W',vanity(4.75,C.peacock,C.frost,{sinks:2,H:2.85,Dp:1.75}));
   put(U,'hall bath','Frameless mirror','selection',29.875,22.85,'W',mirror(4.2,2.9,3.95));
   put(U,'hall bath','Sterling Medley 5 ft tub/shower, curved rod','selection',27.36,14.5,'S',{W:4.95,block:true,parts:[
     [0,0,0,4.95,2.6,1.6,C.porcelain],[.2,.25,1.2,4.55,2.1,.42,'#e3e2dd'],[0,0,1.6,4.95,.08,5.4,C.porcelain],[0,0,1.6,.08,2.6,5.4,C.porcelain],[4.87,0,1.6,.08,2.6,5.4,C.porcelain],
@@ -482,8 +494,9 @@ const InteriorDesign=(()=>{
   put(U,'loft','Runner','design',36.6,29.6,'S',rug(9,2.6,'#c9bca8',D_.charcoal));
   put(U,'loft','Fiddle-leaf fig','design',42.3,34.4,'N',plant(1.1,D_.cream));
   // ---- Second-floor laundry (stacked washer/dryer here per the redline, folding shelf)
-  put(U,'laundry','Stacked washer/dryer (redline: stacked here, water line to dryer)','selection',30.8,35.5,'N',washer(true));
-  put(U,'laundry','Folding shelf and baskets','design',27.6,35.5,'N',{W:3,parts:[[0,0,3.0,3,1.8,.12,C.laminate],[0,0,5.0,3,1.2,.06,C.laminate],[.2,.2,0,1.2,1.4,1.6,'#c4ae8a'],[1.6,.2,0,1.2,1.4,1.6,'#c4ae8a']]});
+  put(U,'laundry','Stacked washer/dryer (redline: stacked here, water line to dryer), centered on the south wall','selection',29.06,35.5,'N',washer(true));
+  put(U,'laundry','Shelves west of the stack','design',26.98,35.5,'N',shelving(1.9,{H:7,Dp:1.3,n:5,seed:21}));
+  put(U,'laundry','Shelves east of the stack','design',31.17,35.5,'N',shelving(1.9,{H:7,Dp:1.3,n:5,seed:23}));
   // ---- Bedroom closets (laminate shelf and rod)
   put(U,'bedroom 2 closet','Shelf and rod','drawing',15.44,28.25,'N',closetRun(5.7,{double:false,H:8,seed:11}));
   put(U,'bedroom 3 closet','Shelf and rod','drawing',27.875,37.75,'W',closetRun(3.3,{double:false,H:8,seed:12}));

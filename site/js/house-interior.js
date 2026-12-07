@@ -541,11 +541,14 @@ const HouseInterior=(()=>{
     function rakeWall(w,rake){
       const [x0,y0,x1,y1]=w;
       if(rake.follows==='flightB'){
-        // a guard wall between the two flights: drywall to 36" over the upper flight, Cocoa cap
-        const B=S.flightB,top=x=>flightZ.B(Math.min(B.x1,Math.max(B.x0,x)))+3;
-        sloped(solid,x0,B.x0,y0,y1,-1.2,top(x0),top(B.x0),'plaster','rail');
-        sloped(solid,B.x0,x1,y0,y1,-1.2,top(B.x0),top(x1),'plaster','rail');
-        beam(decor,x0,B.x0,y0-.06,y1+.06,top(x0)+.08,top(B.x0)+.08,.14,'rail');beam(decor,B.x0,x1,y0-.06,y1+.06,top(B.x0)+.08,top(x1)+.08,.14,'rail');
+        // the open guard between the two flights: skirt wall to the treads, black balusters, Cocoa handrail (same as the rest of the stair)
+        const B=S.flightB,top=x=>flightZ.B(Math.min(B.x1,Math.max(B.x0,x)))+3,knee=x=>top(x)-2.45;
+        sloped(solid,x0,B.x0,y0,y1,-1.2,knee(x0),knee(B.x0),'plaster','rail');
+        sloped(solid,B.x0,x1,y0,y1,-1.2,knee(B.x0),knee(x1),'plaster','rail');
+        beam(decor,x0,B.x0,y0-.06,y1+.06,top(x0)-.08,top(B.x0)-.08,.14,'rail');beam(decor,B.x0,x1,y0-.06,y1+.06,top(B.x0)-.08,top(x1)-.08,.14,'rail');
+        const ymB=(y0+y1)/2;
+        for(let x=x0+.25;x<x1-.1;x+=.42)box(decor,x-.03,ymB-.03,knee(x),x+.03,ymB+.03,top(x)-.15,'iron');
+        for(const x of [x0+.05,x1-.25])box(decor,x,y0-.08,knee(x)-.2,x+.25,y1+.08,top(x)+.3,'rail');
         return;
       }
       // the open side of the first flight over the great room: skirt wall to the treads, black balusters, Cocoa handrail
@@ -681,7 +684,31 @@ const HouseInterior=(()=>{
         solid.quad(a,b,c,a,col(outer));solid.quad(a1,c1,b1,a1,col(inner));
       };
       gable(0,vb[1],'plaster','siding');gable(13.625,14.125,'plaster','plaster');
+      // diagonal walls arrive from the plan trace as chains of tiny stair-stepped boxes: draw each chain as one clean slab
+      const tiny=w=>w[2]-w[0]<=.65&&w[3]-w[1]<=.65,chains=[];
+      for(const w of UP.walls.filter(tiny)){
+        const hit=chains.filter(c=>c.some(v=>v[0]<=w[2]+.02&&v[2]>=w[0]-.02&&v[1]<=w[3]+.02&&v[3]>=w[1]-.02));
+        const merged=[w].concat(...hit);for(const c of hit)chains.splice(chains.indexOf(c),1);chains.push(merged);
+      }
+      const diag=new Set();
+      for(const c of chains){
+        if(c.length<4)continue;
+        const pts=c.map(v=>[(v[0]+v[2])/2,(v[1]+v[3])/2]);
+        // end points: the two centres farthest apart
+        let A=pts[0],B=pts[1],best=-1;for(const a of pts)for(const b of pts){const d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d>best){best=d;A=a;B=b;}}
+        const dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy),nx=-dy/L*.17,ny=dx/L*.17,z0=c[0][4],z1=c[0][5];
+        const cw=col('plaster'),ct=col('plasterDark');
+        const a0=[A[0]+nx,A[1]+ny],a1=[A[0]-nx,A[1]-ny],b0=[B[0]+nx,B[1]+ny],b1=[B[0]-nx,B[1]-ny];
+        solid.quad(P(a0[0],a0[1],z0),P(b0[0],b0[1],z0),P(b0[0],b0[1],z1),P(a0[0],a0[1],z1),cw);
+        solid.quad(P(b1[0],b1[1],z0),P(a1[0],a1[1],z0),P(a1[0],a1[1],z1),P(b1[0],b1[1],z1),cw);
+        solid.quad(P(a0[0],a0[1],z1),P(b0[0],b0[1],z1),P(b1[0],b1[1],z1),P(a1[0],a1[1],z1),ct);
+        solid.quad(P(a1[0],a1[1],z0),P(b1[0],b1[1],z0),P(b0[0],b0[1],z0),P(a0[0],a0[1],z0),ct);
+        solid.quad(P(a1[0],a1[1],z0),P(a0[0],a0[1],z0),P(a0[0],a0[1],z1),P(a1[0],a1[1],z1),cw);
+        solid.quad(P(b0[0],b0[1],z0),P(b1[0],b1[1],z0),P(b1[0],b1[1],z1),P(b0[0],b0[1],z1),cw);
+        for(const v of c)diag.add(v);
+      }
       for(const w of UP.walls){
+        if(diag.has(w))continue;
         box(solid,w[0],w[1],w[4],w[2],w[3],w[5],wallColors);
         if(w[2]-w[0]>.6||w[3]-w[1]>.6){
           const alongX=w[2]-w[0]>=w[3]-w[1];
@@ -1054,7 +1081,7 @@ const HouseInterior=(()=>{
     const wantInterior=inFoot||atDoor;
     b.group.visible=wantInterior;b.skinGroup.visible=wantInterior;
     state.level=wantInterior?level:'main';
-    setBelowGrade(host,b,wantInterior&&level==='basement');
+    setBelowGrade(host,b,wantInterior&&(level==='basement'||z<-.8)); // also on the basement stair, where the eye is already below the lawn
     setShell(host,wantInterior);
     state.active=wantInterior;
     const room=wantInterior?(level==='main'?(roomAt(x,y)||nearestRoom(x,y)):roomAtLevel(level,x,y)):null;
