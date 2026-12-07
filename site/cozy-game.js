@@ -8,7 +8,16 @@ const gameSymbols={
   yard:'<path d="M12 21v-8m0 3C6 16 4 13 4 8c5 0 8 3 8 8Zm0-2c0-5 3-8 8-8 0 5-3 8-8 8Z"/>',
   games:'<path d="M7 7h10a4 4 0 0 1 4 4l.8 4a2.5 2.5 0 0 1-4.1 2.3L15 15H9l-2.7 2.3A2.5 2.5 0 0 1 2.2 15l.8-4a4 4 0 0 1 4-4Zm0 3v4m-2-2h4m7 0h.01m3 1h.01"/>',
   sound:'<path d="M3 9v6h4l5 4V5L7 9Zm13 0a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11"/>',
-  menu:'<path d="M5 7h14M5 12h14M5 17h14"/>'
+  menu:'<path d="M5 7h14M5 12h14M5 17h14"/>',
+  search:'<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>',
+  clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 3v2.5m0 13V21m9-9h-2.5m-13 0H3m15.4-6.4-1.8 1.8M7.4 16.6l-1.8 1.8m12.8 0-1.8-1.8M7.4 7.4 5.6 5.6"/>',
+  full:'<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>',
+  help:'<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8m0 3h.01"/>',
+  info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5m0-9h.01"/>',
+  plan:'<path d="M4 4h16v16H4zm0 6h7v10m0-6h9"/>',
+  home:'<path d="m4 11 8-7 8 7v9h-5v-6H9v6H4z"/>',
+  bike:'<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="m6 16 4-7h5l3 7m-8-7-1.5-3H7m5 10 3-7"/>'
 };
 function gameIcon(icon){
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+gameSymbols[icon]+'</svg>';
@@ -204,6 +213,25 @@ function gameView(next){
   draw();
   welcomeScene();
 }
+function gameMenuItem(id,icon,title,detail,cls=''){
+  return '<button id="'+id+'" class="menu-item'+(cls?' '+cls:'')+'"><span class="menu-icon">'+gameIcon(icon)+'</span><span class="menu-text"><strong>'+
+    title+'</strong>'+(detail?'<small>'+detail+'</small>':'')+'</span></button>';
+}
+// A "Back to menu" button for dialogs opened from the menu.
+function gameMenuBack(back){
+  if(typeof back!=='function')return;
+  $('modal').insertAdjacentHTML('beforeend','<div class="game-tools menu-back">'+btn('menuBack','← Back to menu')+'</div>');
+  $('menuBack').onclick=back;
+}
+function gameControlsHelp(back){
+  const keys=[['On foot','WASD or arrow keys move · drag to look · Shift runs · Space jumps'],
+    ['On the bike','W pedals · A/D steer · S or Space brakes · release W to coast · F looks around'],
+    ['Nearby','E uses the highlighted action · B rings the bell'],
+    ['Anywhere','Esc opens this menu · H hides the screen controls (focus view)'],
+    ['Touchscreens','Use the stick and the on-screen buttons; drag the view to look']];
+  modal('<div class="game-modal"><h2>Controls</h2><dl class="menu-keys">'+keys.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl></div>');
+  gameMenuBack(back);
+}
 function gameMenu(){
   if(game.screen==='welcome'){
     if($('dialog').open)$('dialog').close();
@@ -213,51 +241,48 @@ function gameMenu(){
   if(typeof golfRound!=='undefined'&&golfRound)golfEnd();
   if(hillRide)finishHillRide();
   if(document.pointerLockElement===C)document.exitPointerLock();
+  const here=game.screen==='explore'&&walkView.active?gamePlaceName(walkView.point):'';
+  let daily='';
+  try{const t=Passport.today(passport(),passportDay());daily='Today: '+t.name+(t.done?' ✓':'');}catch{}
   const spots=gamePlaces.map(([place,name,detail])=>
-    '<button data-game-place="'+place+'">'+name+(detail?' · '+detail:'')+'</button>').join('');
-  const parked=game.bike?btn('gameLocateBike','Find my bike'):'';
-  modal('<div class="game-modal"><h2>Take a stroll</h2><button id="gamePlay" class="primary">Play activities</button><h3>Go somewhere</h3><div class="game-menu-list">'+spots+'</div>'+
-    '<div class="game-tools">'+btn('gameLots','Find a lot &amp; tour')+btn('gameSound','Sound')+btn('gameHelp','Controls')+parked+
-    btn('gameWelcomeBack','Welcome')+btn('gameFull','Full screen')+btn('gameSettings','Settings')+btn('gamePlanner','Planning tools')+'</div></div>');
+    '<button data-game-place="'+place+'">'+name+(detail?' <small>'+detail+'</small>':'')+'</button>').join('')+
+    (game.bike?'<button id="gameLocateBike" class="menu-bike">'+gameIcon('bike')+'Find my bike</button>':'');
+  const sound=explorerAudio.isEnabled()?'On':'Muted';
+  modal('<div class="game-modal game-main-menu"><h2>Menu</h2>'+(here?'<p class="menu-where">You’re at '+esc(here)+'</p>':'')+
+    '<div class="menu-feature">'+
+      gameMenuItem('gamePlay','games','Play games','Pickleball, mini golf, slides'+(daily?' · '+esc(daily):''),'menu-primary')+
+      gameMenuItem('gameLots','search','Find a lot &amp; tour','Look up any homesite and visit it')+
+    '</div>'+
+    '<h3>Go somewhere</h3><div class="game-menu-list">'+spots+'</div>'+
+    '<h3>Settings</h3><div class="menu-grid">'+
+      gameMenuItem('gameTime','clock','Time &amp; weather',esc(WorldEnv.label()))+
+      gameMenuItem('gameSettings','gear','Graphics &amp; display','Quality, labels, animation')+
+      gameMenuItem('gameSound','sound','Sound',sound)+
+      gameMenuItem('gameFull','full','Full screen','')+
+    '</div>'+
+    '<h3>Help &amp; more</h3><div class="menu-grid">'+
+      gameMenuItem('gameHelp','help','Controls','Keys and touch')+
+      gameMenuItem('gameAbout','info','About &amp; sources','Accuracy, corrections')+
+      gameMenuItem('gamePlanner','plan','Planning tools','Layouts, measurements, export')+
+      gameMenuItem('gameWelcomeBack','home','Welcome screen','')+
+    '</div></div>');
   $('modal').onclick=event=>{
     const place=event.target.closest('[data-game-place]')?.dataset.gamePlace;
     if(!place)return;
     $('dialog').close();gameGoTo(place);
   };
   $('gamePlay').onclick=activityMenu;
-  $('gameSound').onclick=openSound;
+  $('gameSound').onclick=()=>openSound(gameMenu);
   $('gameLots').onclick=()=>lotFinder.open();
-  $('gameHelp').onclick=()=>{
-    modal('<div class="game-modal"><h2>Controls</h2>'+
-    '<p><strong>On foot</strong> · WASD to move, drag or use the arrow keys to look, Shift to run, Space to jump.</p>'+
-    '<p><strong>On the bike</strong> · W to pedal, A/D or arrow keys to steer, S or Space to brake. Release W to coast.</p>'+
-    '<p><strong>Nearby actions</strong> · E to use the highlighted action, B to ring the bike bell. On touchscreens, use the stick and the on-screen buttons.</p>'+
-    btn('gameBack','Back to menu')+'</div>');
-    $('gameBack').onclick=gameMenu;
-  };
-  $('gameSettings').onclick=()=>{
-    modal('<div class="game-modal"><h2>Settings</h2><label for="gameQuality">Graphics</label><select id="gameQuality">'+
-      '<option value="balanced">Balanced</option><option value="high">High detail</option><option value="light">Light (saves memory)</option><option value="classic">Classic</option></select>'+
-      '<label class="display-option"><input type="checkbox" id="gameAnimation"'+(displayPrefs.activity?' checked':'')+'> Neighborhood animation</label>'+
-      '<label class="display-option"><input type="checkbox" id="gameCrossings"'+(displayPrefs.crossings?' checked':'')+'> Illustrative crosswalks</label>'+
-      btn('gameBack','Back to menu')+'</div>');
-    $('gameQuality').value=$('graphics').value;
-    $('gameQuality').onchange=event=>{
-      $('graphics').value=event.target.value;$('graphics').onchange();
-      event.target.value=$('graphics').value;write('fieldplan-game-graphics',$('graphics').value);if(typeof OHDevice!=='undefined')OHDevice.chose($('graphics').value);
-    };
-    $('gameCrossings').onchange=event=>{
-      displayPrefs.crossings=event.target.checked;write(displayKey,displayPrefs);draw();
-    };
-    $('gameAnimation').onchange=event=>{
-      displayPrefs.activity=event.target.checked;write(displayKey,displayPrefs);draw();
-    };
-    $('gameBack').onclick=gameMenu;
-  };
+  $('gameHelp').onclick=()=>gameControlsHelp(gameMenu);
+  $('gameAbout').onclick=()=>{showSources();gameMenuBack(gameMenu);};
+  $('gameSettings').onclick=()=>openDisplay(gameMenu);
+  $('gameTime').onclick=()=>openDisplay(gameMenu,'time');
   if(game.bike)$('gameLocateBike').onclick=()=>{$('dialog').close();gameFindBike()};
   $('gameWelcomeBack').onclick=()=>{$('dialog').close();gameView('welcome')};
   $('gamePlanner').onclick=()=>{$('dialog').close();gameView('planner')};
   $('gameFull').onclick=()=>{$('dialog').close();$('full').click()};
+  $('gamePlay').focus({preventScroll:true});
 }
 function gameAction(){
   if(!walkView.active||game.screen!=='explore')return null;
@@ -313,7 +338,7 @@ function gameHud(){
   gameText('gameSpeed',speed);
   gameText('gamePlace',gamePlaceName(walkView.point));
   gameText('gameHint',hillRide?'Blue slide ride':game.seat?'Look around and take a minute.':
-    bike?'W pedal · Release to coast · S brake':'WASD move · Drag to look');
+    bike?'W pedal · Release to coast · S brake · Esc menu':'WASD move · Drag to look · Esc menu');
   if(game.feedback<performance.now())$('gameFeedback').hidden=true;
 }
 function gameBell(){

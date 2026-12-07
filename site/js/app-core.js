@@ -388,6 +388,7 @@ C.addEventListener('wheel',e=>{
 $('plus').onclick=()=>view3D?zoom3D(1/1.3):zoom(1.3);$('minus').onclick=()=>view3D?zoom3D(1.3):zoom(1/1.3);$('fit').onclick=()=>view3D?preset3D('Overview'):fit();function panelHidden(hidden){
   document.body.classList.toggle('hidepanel',hidden);
   $('panelToggle').setAttribute('aria-expanded',String(!hidden));
+  $('panelToggle').textContent=hidden?'Show panel':'Hide panel';
 }
 $('panelToggle').onclick=()=>panelHidden(!document.body.classList.contains('hidepanel'));
 let panelBeforeFullscreen=false;
