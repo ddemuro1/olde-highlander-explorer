@@ -33,7 +33,7 @@ const HouseInterior=(()=>{
     carpet:DC.carpet||'#a69e91',lvt:DC.lvp||'#b59d80',laminate:DC.lvp||'#a98e6f',concrete:DC.concrete||'#9b9b97',threshold:'#8d7d6a',
     ceiling:DC.ceiling||'#f1eee8',door:DC.door||'#c9bca6',doorOuter:DC.mahogany||'#865439',garageDoor:'#624832',
     stairs:DC.carpet||'#b89a72',stairsSide:DC.trim||'#e4ded2',rail:DC.cocoa||'#4a4540',iron:DC.iron||'#1f1f20',
-    roof:'#3e3f42',joist:'#c9a877',subfloor:'#c4b18c',poured:'#a9a69e',duct:'#b9bdc0',steel:'#5b6166',pine:'#c8ab7e',
+    roof:'#3e3f42',joist:'#c9a877',subfloor:'#c4b18c',poured:'#ebe9e3',duct:'#b9bdc0',steel:'#5b6166',pine:'#c8ab7e',
     well:'#9fa3a6',gravel:'#8d8a84',chalk:'#e9e6dc',pvc:'#ecebe6'
   };
   const state={built:null,active:false,shellHidden:false,lighting:null,room:null,level:'main',z:null,badge:null,time:0,hidden:new Set(),badgeKey:''};
@@ -850,6 +850,8 @@ const HouseInterior=(()=>{
       const room=BS.rooms.flatMap(r=>r.rects);
       const lower=HOLE?subtract(room,[HOLE]):room;
       for(const r of room)floorFinish(r,BASE_Z+.01,'concrete');
+      // the slab also runs under the foyer and great room (stair foot, east side), which the plan's room list leaves out
+      for(const r of [[43.17,.83,43.95,8],[43.17,8,61.6,34.5]])floorFinish(r,BASE_Z+.01,'concrete');
       // first-floor framing overhead: subfloor, 2x joists at 16" (bearing on the beams), rim on the foundation
       for(const r of lower){
         flat(solid,r[0],r[1],r[2],r[3],-.06,'subfloor',false);
@@ -929,7 +931,7 @@ const HouseInterior=(()=>{
         const yr=run===st.run1?run.y1-.18:run.y0+.12;
         beam(decor,run.x0,run.x1,yr,yr+.1,run.z0+3,run.z1+3,.12,'rail');
       }
-      box(solid,...R(st.landing).slice(0,2),BASE_Z,...R(st.landing).slice(2),st.landing.z,step);
+      box(solid,...R(st.landing).slice(0,2),BASE_Z,...R(st.landing).slice(2),st.landing.z,{all:'plaster',t:'concrete'});   // the landing at the foot of the stair is slab, like the floor around it
     }
 
     // --- cabinetry, closets, fixtures and furnishings (InteriorDesign)
