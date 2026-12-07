@@ -341,23 +341,24 @@ const InteriorDesign=(()=>{
   put(M,'great room','Olive tree','design',60.6,10.2,'S',plant(1.3,D_.charcoal));
   put(M,'great room','Floor outlet (selection: stainless, great room)','selection',53.2,15.4,'S',{W:.4,parts:[[0,0,0,.4,.4,.02,C.stainless,'flat']]});
   // ---- Primary bedroom (cathedral ceiling)
-  put(M,'primary bedroom','King bed, upholstered','design',12.5,7.75,'E',bed('king',{frame:D_.greige,head:D_.oatmeal,throwC:D_.sage}));
-  put(M,'primary bedroom','Nightstand','design',12.5,3.5,'E',nightstand());
-  put(M,'primary bedroom','Nightstand','design',12.5,12.0,'E',nightstand());
-  put(M,'primary bedroom','Table lamp','design',12.75,3.25,'E',{W:1,parts:tableLamp('#efe8da')});
-  put(M,'primary bedroom','Table lamp','design',12.75,11.75,'E',{W:1,parts:tableLamp('#efe8da')});
-  put(M,'primary bedroom','Bench at foot of bed','design',19.9,7.75,'E',bench(5));
-  put(M,'primary bedroom','Rug 9x12','design',14.5,7.75,'E',rug(9.5,11.8,D_.linen,'#c9bfae'));
+  put(M,'primary bedroom','King bed, upholstered','design',12.5,7.25,'E',bed('king',{frame:D_.greige,head:D_.oatmeal,throwC:D_.sage}));
+  put(M,'primary bedroom','Nightstand','design',12.5,3.0,'E',nightstand());
+  put(M,'primary bedroom','Nightstand','design',12.5,11.5,'E',nightstand());
+  put(M,'primary bedroom','Table lamp','design',12.75,2.75,'E',{W:1,parts:tableLamp('#efe8da')});
+  put(M,'primary bedroom','Table lamp','design',12.75,11.25,'E',{W:1,parts:tableLamp('#efe8da')});
+  put(M,'primary bedroom','Bench at foot of bed','design',19.9,7.25,'E',bench(5));
+  put(M,'primary bedroom','Rug 9x12','design',14.5,7.25,'E',rug(9.5,11.8,D_.linen,'#c9bfae'));
   put(M,'primary bedroom','Dresser, walnut','design',24.0,14.0,'N',dresser(6));
   put(M,'primary bedroom','Television','design',24.0,14.0,'N',tv(4.6,4.3));
   put(M,'primary bedroom','Reading chair','design',27.3,.6,'S',armchair(D_.sage,{W:2.6}));
   put(M,'primary bedroom','Floor lamp','design',29.2,.7,'S',floorLamp());
-  put(M,'primary bedroom','Art over bed','design',12.5,7.75,'E',art(5,2.6,'#c7b8a0',D_.walnut,5.3));
+  put(M,'primary bedroom','Art over bed','design',12.5,7.25,'E',art(5,2.6,'#c7b8a0',D_.walnut,5.3));
   // ---- Primary bath: Pewter raised-height vanity (two VSB3334B, drawer stacks between), Carrara Pisa; tiled shower w/ bench
-  put(M,'primary bath','Double vanity, Pewter, Carrara Pisa quartz, Kohler Caxton sinks','drawing',12.5,17.95,'E',
-    vanity(6.7,C.pewter,C.carrara,{sinks:2,H:3.0,Dp:1.85,mid:{u0:2.75,w:.6,count:2}}));
-  // the west wall has a window over each end of the vanity (y 14.3-17.3 and 20.9-23.3): the mirror hangs on the wall between them
-  put(M,'primary bath','Frameless mirror','selection',12.5,19.15,'E',mirror(3.2,3.2,4.0));
+  // A-101: 8'-3" raised vanity, sinks 16.3 and 20.9 ft from the north wall, one 2020 awning window between them (y 17.6-19.6).
+  // Cabinet set RL 12/7: 33 in + two 15 in drawer cabinets + 34 in (98 in with fillers).
+  put(M,'primary bath','Double vanity, Pewter, Carrara Pisa quartz, Kohler Caxton sinks','drawing',12.5,18.6,'E',
+    vanity(8.17,C.pewter,C.carrara,{sinks:2,H:3.0,Dp:1.85,mid:{u0:2.83,w:1.25,count:2}}));
+  for(const y of [16.3,20.9])put(M,'primary bath','Frameless mirror','selection',12.5,y,'E',mirror(2.5,3.2,4.0));
   put(M,'primary bath','Shower: Elect 12x24 white to ceiling, tiled bench and ledge, frameless door','selection',18.3,23.8,'E',{W:5.6,block:true,parts:[
     [3.12,0,0,.08,5.6,8.95,C.showerTile],[0,0,0,3.2,.08,8.95,C.showerTile],[0,0,0,3.2,1.25,1.55,C.showerTile],     // walls and bench
     [0,5.52,0,1.2,.08,3.6,C.showerTile],[1.2,5.52,0,1.95,.05,6.67,'#dfe8ea','glass'],[1.25,5.5,3.2,.05,.1,.5,C.nickel],
