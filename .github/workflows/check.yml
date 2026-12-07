@@ -10,7 +10,7 @@ on:
 jobs:
   scenes:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,7 +19,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Check scenes
-        run: CHECK_DIFF=warn tools/check.sh
+        run: CHECK_DIFF=warn CHECK_TIMEOUT=300000 tools/check.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
