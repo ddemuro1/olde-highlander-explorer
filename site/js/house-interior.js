@@ -1059,9 +1059,9 @@ const HouseInterior=(()=>{
     state.active=wantInterior;
     const room=wantInterior?(level==='main'?(roomAt(x,y)||nearestRoom(x,y)):roomAtLevel(level,x,y)):null;
     state.room=room;
-    // the yard's grass blades would stand up through the garage slab: hold them back while the visitor is in there
+    // the yard's grass blades would stand up through the floors (garage slab, great room, ...): hold them back while the visitor is inside the footprint
     if(host.verge&&!host.verge.interiorWrapped){const update=host.verge.update;host.verge.update=(x,y,v)=>update(x,y,v&&!state.hideGrass);host.verge.interiorWrapped=true;}
-    state.hideGrass=wantInterior&&room?.kind==='garage';
+    state.hideGrass=inFoot;
     updateBadge(room,wantInterior&&inFoot,level,areaName(level,x,y,room));
     applyLighting(b);
     animateDoors(b,[x,y],z);
@@ -1069,7 +1069,7 @@ const HouseInterior=(()=>{
   }
   function deactivate(){
     if(state.built){setBelowGrade(state.built.host,state.built,false);setShell(state.built.host,false);state.built.group.visible=false;state.built.skinGroup.visible=false;}
-    state.active=false;state.shellHidden=false;state.level='main';updateBadge(null,false);
+    state.active=false;state.hideGrass=false;state.shellHidden=false;state.level='main';updateBadge(null,false);
   }
   function animateDoors(b,p,z){
     const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-(state.time||now)));state.time=now;
