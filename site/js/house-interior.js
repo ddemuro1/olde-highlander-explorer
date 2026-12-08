@@ -499,13 +499,13 @@ const HouseInterior=(()=>{
     const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/4;
     // sloped ceilings (A-2.00, A-2.50, D-1.60; construction set 11/19/2026)
     //  study: vaulted, 3:12 each side of a north-south ridgeline
-    //  great room: flat at 16'-1 1/2" from the sloped/flat line (y 20.9) south to the stair opening, then 4:12 up to
-    //  the north gable wall (about 20.2 ft there), with the end walls filled up to the slope
+    //  great room: flat at the 18 ft ceiling (18'-2 3/4" on D-1.60) south of the sloped/flat line (y 20.9), then 4:12
+    //  down toward the north wall (about 13.9 ft there, just over the 13'-6 1/4" window headers)
     const STUDY=[51.5,35,62,48.5],STUDY_RIDGE=(STUDY[0]+STUDY[2])/2;
-    const GR=[data.ceilZones[0][0],data.ceilZones[0][1],data.ceilZones[0][2],30.4],GR_FLAT=16.125,GR_LINE=20.9;
-    const grZ=y=>GR_FLAT+Math.max(0,GR_LINE-y)/3;
+    const GR_LINE=20.9,GR=[data.ceilZones[0][0],data.ceilZones[0][1],data.ceilZones[0][2],GR_LINE],GR_FLAT=data.ceilZones[0][4];
+    const grZ=y=>GR_FLAT-Math.max(0,GR_LINE-y)/3;
     const slopes=[
-      {box:GR,z:(x,y)=>grZ(y),ridgeY:GR_LINE},
+      {box:GR,z:(x,y)=>grZ(y)},
       {box:STUDY,z:(x,y)=>data.ceiling+Math.min(x-STUDY[0],STUDY[2]-x)/4,ridgeX:STUDY_RIDGE}
     ];
     const slopeAt=(x,y)=>{for(const S of slopes)if(rectHas(S.box,x,y))return S.z(x,y);return null;};
@@ -518,16 +518,6 @@ const HouseInterior=(()=>{
         const x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];
         solid.quad(P(x0,y0,S.z(x0,y0)),P(x1,y0,S.z(x1,y0)),P(x1,y1,S.z(x1,y1)),P(x0,y1,S.z(x0,y1)),col('ceiling'));
       }
-    }
-    // two-sided plaster quad (fills seen from either room)
-    function fill(a,b,c,d){const k=col('plaster');solid.quad(a,b,c,d,k);solid.quad(d,c,b,a,k);}
-    {
-      // gable wall to the north and the end walls rise from the 18 ft plate up to the sloped ceiling
-      const zp=data.extHigh??18.18,yz=GR_LINE-(zp-GR_FLAT)*3,zN=grZ(8.5);
-      fill(P(GR[0],8.5,zp),P(GR[2],8.5,zp),P(GR[2],8.5,zN),P(GR[0],8.5,zN));
-      for(const x of [GR[0],GR[2]])fill(P(x,8.5,zp),P(x,yz,zp),P(x,8.5,zN),P(x,8.5,zp));
-      // the flat part ends over the stair opening; the second-floor ceiling beyond it is higher
-      fill(P(GR[0],GR[3],GR_FLAT),P(GR[2],GR[3],GR_FLAT),P(GR[2],GR[3],zp),P(GR[0],GR[3],zp));
     }
     // a ceiling piece at height z, with any sloped region cut out and drawn as slopes
     function drawCeiling(r,z,k=0){
