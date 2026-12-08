@@ -9,10 +9,14 @@
                              orbit:<button id> uses a 3D viewpoint button (orbitNeighborhood, orbitOverview,
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
-                             inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
-                             kitchen, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
-                             suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementStair)
+                             inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great, greatStone, greatSide, greatWest, greatNorth, greatSouth,
+                             kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
+                             suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementSouth, sump, bathRoughIn,
+                             basementStair)
+                             or inside the clubhouse at one of ClubhouseInterior.spots (club-entry, club-lounge, club-arcade,
+                             club-tables, club-kitchen, club-island, club-fire, club-pool, club-golf, club-hall, club-rest)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
+     &pitch=-25              on foot: look down (+) or up (-), degrees
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
@@ -40,7 +44,7 @@
   const hour=Number.isFinite(parseFloat(q.get('hour')))?parseFloat(q.get('hour')):22;
   const weather=q.get('weather')||'clear';
   const view=q.get('view')||'walk:home';
-  const yaw=parseFloat(q.get('yaw'));
+  const yaw=parseFloat(q.get('yaw')),pitch=parseFloat(q.get('pitch'));
   const graphics=q.get('graphics');
   let frames=0,fps=0,lastCount=performance.now(),ready=false,setupDone=false;
 
@@ -69,6 +73,7 @@
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,
       interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
       usable:typeof HouseInteractives!=='undefined'?HouseInteractives.list().length:0,aimedAt:typeof HouseInteractives!=='undefined'?HouseInteractives.target():null,
+      clubhouse:typeof ClubhouseInterior!=='undefined'?ClubhouseInterior.state():null,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -89,10 +94,10 @@
       }
       if(kind==='inside'){
         gameView('explore');
-        if(!HouseInterior.goTo(target||'foyer'))errors.push('check: no interior spot '+target);
-        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+        const goInside=t=>HouseInterior.goTo(t)||(typeof ClubhouseInterior!=='undefined'&&ClubhouseInterior.goTo(t));
+        if(!goInside(target||'foyer'))errors.push('check: no interior spot '+target);
+        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
         setupDone=true;draw();
-        const pitch=parseFloat(q.get('pitch'));
         const aimAt=part=>{
           const d=HouseInteractives.list().find(i=>i.id.includes(part));
           if(!d){errors.push('check: nothing to use matching '+part);return null;}
@@ -110,7 +115,7 @@
           return d;
         };
         setTimeout(()=>{
-          HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+          goInside(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
           if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
           draw();
           setTimeout(()=>{
@@ -133,7 +138,7 @@
           const start=document.getElementById('walkStart');
           start.value=target;walkSpawn(target);
         }
-        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+        if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
       }
     }catch(error){errors.push('check setup: '+String(error?.stack||error).slice(0,400))}
     setupDone=true;
@@ -191,6 +196,7 @@
       row('Streetlamps lit',s.streetlamps??'–')+
       row('Porch / garage lights',s.fixturesLit??'–')+
       (s.interior?.active?row('Interior',s.interior.level+' · '+(s.interior.room||'–')+' · '+Math.round(s.interior.triangles/1000)+'k tris'):'')+
+      (s.clubhouse?.active?row('Clubhouse',(s.clubhouse.area||'–')+' · '+Math.round(s.clubhouse.triangles/1000)+'k tris'):'')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+
       (errors.length||shaderErrors.length?'<p>'+[...shaderErrors,...errors].slice(-2).map(e=>e.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')).join('<br>')+'</p>':'');
   }
