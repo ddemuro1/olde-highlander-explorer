@@ -8,7 +8,8 @@ function drawFirstPersonBody(){
   const bike=mode==='bike', pitch=camera.pitch, yaw=bike?viewYaw:0;
   const focal=cameraFocal(),sin=Math.sin(pitch),cos=Math.cos(pitch);
   const cy=Math.cos(yaw),sy=Math.sin(yaw);
-  const bodyShift=bike?0:(walkView.air?.height??walkView.ground)-walkView.ground;
+  // feet stand where the camera's ground is: the same floor-above-terrain offset syncWalkCamera uses (indoors, on stairs and in the basement the floor is far from the terrain)
+  const bodyShift=bike?0:(walkView.air?.height??walkView.ground)-walkTerrain(walkView.point);
   const kneeBend=bike?0:Math.max(0,standingEye-walkView.height);
   const viewPoint=([r,f,z])=>{
     const across=r*cy+f*sy,forward=f*cy-r*sy,up=z+bodyShift-camera.z-Math.sin(pitch);
