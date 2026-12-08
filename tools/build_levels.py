@@ -40,9 +40,9 @@ UPPER_WINDOWS = [
     [35.375, 49.125, 40.625, 49.125, HDR2 - 5, HDR2, 2, 'TW 28/50 DH, bedroom 4', 'traced'],
     [46.125, 44.125, 48.75, 44.125, 11.0, 16.0, 1, '28/50 FX over the foyer, 17\'-1" header from top of foundation', 'sheet'],
     # great room and stair, upper rows (positions match the exterior model in scene-assets.js)
-    [47.0, 8, 55.3, 8, 9.6, 13.6, 3, '28/40 FX / 38/40 FX / 28/40 FX, great room upper row', 'sheet'],
-    [62, 9.55, 62, 12.55, 10.4, 14.6, 1, '28/40 FX, great room upper', 'sheet'],
-    [62, 21.8, 62, 24.8, 10.4, 14.6, 1, '28/40 FX, great room upper', 'sheet'],
+    [47.0, 8, 55.3, 8, 9.52, 13.52, 3, '28/40 FX / 38/40 FX / 28/40 FX, great room upper row', 'sheet'],
+    [62, 9.55, 62, 12.55, 9.52, 13.52, 1, '28/40 FX, great room upper', 'sheet'],
+    [62, 21.8, 62, 24.8, 9.52, 13.52, 1, '28/40 FX, great room upper', 'sheet'],
     [62, 28.35, 62, 31.1, 10.4, 14.6, 1, '2840 FX TR centred on the stairwell (change order)', 'sheet'],
 ]
 
