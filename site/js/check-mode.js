@@ -9,7 +9,7 @@
                              orbit:<button id> uses a 3D viewpoint button (orbitNeighborhood, orbitOverview,
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
-                             inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
+                             inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great, greatNorth, greatSouth,
                              kitchen, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
                              suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementStair)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
