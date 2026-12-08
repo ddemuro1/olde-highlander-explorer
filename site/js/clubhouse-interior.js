@@ -22,7 +22,7 @@ const ClubhouseInterior=(()=>{
   const RIDGE=26.5,PEAK=20,SOFFIT=9.8;
   const vaultH=u=>u<=RIDGE?PEAK-(RIDGE-u)*.27:PEAK-(u-RIDGE)*.70;
   const P1=29.5,SIM_REAR=29.4,NOOK_U=34.5;              // TV wall, golf room's east wall, west edge of the pool nook
-  const DOORS_OUT=[{u:16,v:FRONT,w:3.2,side:-1},{u:39.2,v:REAR,w:3.0,side:1}];
+  const DOORS_OUT=[{u:16,v:FRONT,w:6,side:-1},{u:39.2,v:REAR,w:3.0,side:1}];
   const RADIUS=.55;
 
   const C={
@@ -65,6 +65,8 @@ const ClubhouseInterior=(()=>{
   // The strip just outside an exterior door, where the visitor steps in.
   const doorStrip=(u,v)=>DOORS_OUT.some(d=>Math.abs(u-d.u)<d.w/2-.15&&(d.side<0?v<FRONT&&v>FRONT-3.2:v>REAR&&v<REAR+3.2));
   const near=p=>{const [u,v]=toLocal(p);return u>-8&&u<52&&v>-8&&v<56;};
+  // close enough to see the rooms through the glass from outside
+  const nearView=p=>{const [u,v]=toLocal(p);return u>-40&&u<85&&v>-40&&v<90;};
   function canWalk(point){
     if(!enabled()||!near(point))return null;
     ensureSolids();
@@ -245,9 +247,9 @@ const ClubhouseInterior=(()=>{
       top:(u)=>u<P1-.25?vaultH(u):9.6,
       openings:[
         win(1-NORTH,5.8-NORTH,2.5,8.5,{m:2.4}),
-        win(6.6-NORTH,14.4-NORTH,.15,8.3,{kind:'glass',m:2.6,h:[7.1]}),
-        {s0:14.4-NORTH,s1:17.6-NORTH,z0:0,z1:8.3,kind:'door',transom:7.1},
-        win(17.6-NORTH,17.9-NORTH,.15,8.3,{kind:'glass',m:.4}),
+        win(6.6-NORTH,13-NORTH,.15,8.3,{kind:'glass',m:2.6,h:[7.1]}),
+        {s0:13-NORTH,s1:19-NORTH,z0:0,z1:8.3,kind:'door',transom:7.1},
+        win(19-NORTH,19.9-NORTH,.15,8.3,{kind:'glass',m:.4}),
         win(20.9-NORTH,26.2-NORTH,2.4,8.1,{m:2.6}),
         win(26.8-NORTH,29.0-NORTH,7.3,9.1,{m:1.1}),
         win(31.2-NORTH,34.4-NORTH,6.8,8.8,{m:1.6}),
@@ -759,7 +761,7 @@ const ClubhouseInterior=(()=>{
   function sync(host,T,terrain){
     if(!enabled()){if(state.built)deactivate();return;}
     const player=walkView.active?walkView.point:null;
-    if(!player||!near(player)){if(state.active)deactivate();return;}
+    if(!player||!nearView(player)){if(state.active||state.built?.group.visible)deactivate();return;}
     if(!state.built||state.built.host!==host||state.built.scene!==host.scene){
       state.built?.dispose();
       state.built=build(host,T);
@@ -769,7 +771,7 @@ const ClubhouseInterior=(()=>{
     const b=state.built;
     const [u,v]=toLocal(player);
     const wantInterior=inside([u,v],FOOT);
-    b.group.visible=wantInterior;
+    b.group.visible=true;
     // the yard's grass blades would stand up through the floor
     if(host.verge&&!host.verge.clubWrapped){const update=host.verge.update;host.verge.update=(x,y,vis)=>update(x,y,vis&&!state.hideGrass);host.verge.clubWrapped=true;}
     state.hideGrass=wantInterior;
@@ -813,7 +815,7 @@ const ClubhouseInterior=(()=>{
   const spots={
     'club-entry':[15.8,1.6,27,46],'club-lounge':[14.5,7.5,3.5,8],'club-arcade':[9,14.5,1.5,21],'club-tables':[17,8,19,34],
     'club-kitchen':[19.7,45,3,17],'club-island':[26.5,31,21,40],'club-fire':[27,30,27,46],'club-pool':[35,31.2,41,45],
-    'club-golf':[30.8,18.6,38,28.8],'club-hall':[30.5,15.8,43,15.8],'club-rest':[30.9,13.0,30.6,2.5],'club-door':[16,-1.5,16,10]
+    'club-golf':[30.8,18.6,38,28.8],'club-hall':[30.5,15.8,43,15.8],'club-rest':[30.9,13.0,30.6,2.5],'club-door':[16,-9,16,10]
   };
   function goTo(name){
     const s=spots[name];if(!s||typeof walkView==='undefined')return false;

@@ -213,7 +213,11 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
       return [from+i*width+.006,from+(i+1)*width-.007,bottom+.16,top-.15,glass,'glass'];
     })];
   panels([0,0],[44.4,0],[0,-.065],[
-    ...panes(.02,.13,2.5,8.5,2),...panes(.147,.40,0,8.3,4),
+    ...panes(.02,.13,2.5,8.5,2),...panes(.1486,.2928,0,8.3,2),
+    // entry: a pair of glass doors (6 ft) with a transom, kick plates and pull bars, and a sidelight each side
+    [.2928,.4279,0,8.3,dark],[.2988,.3564,1.1,7.0,glass,'glass'],[.3644,.4219,1.1,7.0,glass,'glass'],[.2988,.4219,7.2,8.15,glass,'glass'],
+    [.3534,.3574,2.6,4.8,'#d9d6cc'],[.3634,.3674,2.6,4.8,'#d9d6cc'],
+    ...panes(.4279,.448,0,8.3,1),
     ...panes(.47,.59,2.4,8.1,2),...panes(.60,.975,7.3,9.1,6)
   ],front);
   panels([0,0],[0,28.8],[-.065,0],panes(.58,.94,7.5,9.2,4),left);
