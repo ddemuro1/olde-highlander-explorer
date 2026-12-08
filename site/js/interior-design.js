@@ -364,7 +364,7 @@ const InteriorDesign=(()=>{
     // stone face, banded in three tones so it reads as ledgestone
     const tones=[C.stone,C.stone2,C.stone3];
     const top=yy=>16.125+Math.max(0,20.9-yy)/3-.02;    // stone to the sloped ceiling (D-1.60): 18'-2 3/4" at the north edge, 16'-1 1/2" at the south
-    for(let i=0,z=0;z<top(y0);i++){const h=.32+((i*7)%3)*.09;for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y+w);if(z<t)parts.push([fx-.18,y,z,.18,w-.02,Math.min(h,t-z)-.02,tones[(i+j)%3]]);y+=w;}z+=h;}
+    for(let i=0,z=0;z<top(y0)+.04;i++){const h=.32+((i*7)%3)*.09;for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y)+.04;if(z<t)parts.push([fx-.18,y,z,.18,w-.02,Math.min(h,t-z)-.02,tones[(i+j)%3]]);y+=w;}z+=h;}
     parts.push([fx-.3,y0+.9,1.4,.14,y1-y0-1.8,2.05,C.black]);                                 // firebox surround
     parts.push([fx-.32,y0+1.1,1.5,.03,y1-y0-2.2,1.85,'#2a2e33','glass']);
     parts.push([fx-.34,y0+1.3,1.6,.02,y1-y0-2.6,.35,'#f08a3c','lamp']);                       // flame line
