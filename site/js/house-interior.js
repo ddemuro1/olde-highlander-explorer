@@ -1031,7 +1031,7 @@ const HouseInterior=(()=>{
     el.querySelector('.ib-level').textContent=levelLabel[level];
     const notes=design?.roomNotes||{},record=room?.names?.[0];
     el.querySelector('.ib-note').textContent=(level==='upper'?notes[name+' ']:null)||notes[name]||notes[record]||'';
-    const sheet={main:'A-101',upper:'A-102',basement:'A-100'}[level];
+    const sheet={main:'A-101',upper:'A-102',basement:'A-050'}[level];
     el.querySelector('.ib-prov').innerHTML=srcBadge('traced','Walls: plan '+sheet)+' '+
       (design?srcBadge('traced','Finishes, cabinets: your selections')+' '+srcBadge('illus','Furniture: proposal'):srcBadge('illus','Furniture, finishes: illustrative'));
   }
