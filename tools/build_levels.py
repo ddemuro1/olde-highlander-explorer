@@ -120,7 +120,9 @@ BASEMENT_DETAIL = dict(
     # read from its vector geometry with the same registration as the floor plans. Columns are the 3 1/2" squares;
     # their centres agree with the sheet's dimension strings (9'-5", 8'-9", 13'-9" from the west face of the
     # foundation; 10'-5", 10'-5", 6'-4 3/4" along the second beam).
-    soffits=[[13.1, 20.58, 58.9, 22.58, -2.25], [13.1, 22.91, 58.9, 24.91, -2.25]],   # "reduced ceiling height in hatched area (VIF)"
+    soffits=[[13.1, 20.58, 58.9, 22.58, -2.25], [13.1, 22.91, 58.9, 24.91, -2.25],
+             # hatched cold-air return trunk and its risers to the 1st and 2nd floors (C.R.)
+             [28.76, 27.1, 43.86, 28.1, -2.25], [28.76, 28.1, 29.92, 30.54, -2.25], [42.7, 28.1, 43.86, 33.06, -2.25]],   # "reduced ceiling height in hatched area (VIF)"
     beams=[  # [x0, y0, x1, y1, label]: dropped LVLs, from the beam pockets (B.P.) to their last bearing
         [12.67, 14.08, 44.06, 14.38, 'dropped LVL'],
         [12.67, 26.62, 52.46, 26.92, "40'-1 1/2\" dropped LVL"],
@@ -137,17 +139,19 @@ BASEMENT_DETAIL = dict(
         [41.67, 36.85, 'steel', 'steel col. by others over 42"x42"x12" conc. pad'],
         [51.40, 36.81, 'steel', 'steel col. by others over 36"x36"x12" conc. pad, in the 2x6 bearing wall'],
     ],
+    # Equipment and rough-ins as A-050 draws them (circles and boxes measured on the sheet, 18 pt per foot)
     mechanicals=[
-        dict(label='2-stage furnace', box=[28.4, 21.8, 31.4, 24.4, 0, 4.6], color='#8f9396'),
-        dict(label='Hydronic / zoning system', box=[28.6, 24.4, 31.2, 25.4, 3.2, 4.8], color='#7b8287'),
-        dict(label='80 gal water heater', cyl=[25.9, 33.6, 1.05, 5.0], color='#d7d9d6'),   # clear of the mechanical wall
-        dict(label='Water softener', cyl=[22.2, 33.9, 0.7, 4.2], color='#3f4e66'),
-        dict(label='Softener brine tank', cyl=[20.2, 33.9, 0.75, 3.0], color='#e8e6df'),
-        dict(label='ERV', box=[29.1, 33.6, 31.3, 34.6, 4.4, 6.0], color='#c9cbc8'),
-        dict(label='Sump crock', cyl=[14.2, 33.4, 0.9, 0.08], color='#2a2d31'),
+        dict(label='2-stage furnace, 2-zone HVAC', box=[28.77, 23.8, 30.29, 26.2, 0, 4.6], color='#8f9396'),
+        dict(label='Floor drain', cyl=[26.84, 24.16, 0.25, 0.02], color='#2a2d31'),
+        dict(label='80 gal water heater', cyl=[26.44, 33.73, 0.95, 5.0], color='#d7d9d6'),   # clear of the mechanical wall
+        dict(label='Water softener brine tank', cyl=[23.5, 33.4, 0.75, 3.0], color='#e8e6df'),
+        dict(label='Water softener resin tank', cyl=[22.45, 33.37, 0.4, 4.2], color='#3f4e66'),
+        dict(label='ERV', box=[29.83, 33.87, 31.83, 35.2, 4.4, 6.0], color='#c9cbc8'),
+        dict(label='Sump crock', cyl=[61.2, 46.8, 0.95, 0.08], color='#2a2d31'),
     ],
-    roughIn=dict(label='Future bath rough-in', box=[32.668, 36.0, 40.0, 48.332],
-                 fixtures=[[36.0, 39.0, 'toilet'], [33.2, 45.2, 'shower drain'], [38.2, 37.4, 'vanity']]),
+    # dashed bath on A-050: vanity on the east partition (sink 37.63, 38.9), toilet tank against it, 5'x3' shower
+    roughIn=dict(label='Future bath rough-in', box=[32.668, 36.98, 38.77, 48.332],
+                 fixtures=[[38.15, 38.9, 'vanity'], [37.1, 42.77, 'toilet'], [35.65, 46.15, 'shower drain']]),
     windows=[  # A-050/A-100 draw the east one; the west one is a redline stamp on A-100 ("2 Egress windows")
         [12, 4.6, 12, 8.6, -6.4, -2.4, '4040 sliding egress window in a well with clear cover (redline, A-100)'],
         [62, 11.428, 62, 15.428, -6.4, -2.4, '4040 sliding egress window in a well with clear cover']],

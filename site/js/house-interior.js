@@ -913,7 +913,8 @@ const HouseInterior=(()=>{
           // flue and supply plenum up to the trunks
           if(/furnace/i.test(m.label)){box(decor,x0+.3,y0+.3,BASE_Z+z1,x1-.3,y1-.3,BASE_CEIL,'duct');cyl(decor,x0+.4,y1-.4,BASE_Z+z1,BASE_CEIL,.18,'pvc',8);}
         }
-        else{const [x,y,r,h]=m.cyl;cyl(decor,x,y,BASE_Z,BASE_Z+h,r,m.color,14);if(h>1)cyl(decor,x,y,BASE_Z+h,BASE_CEIL,.08,'#b87333',6);}
+        else{const [x,y,r,h]=m.cyl;cyl(decor,x,y,BASE_Z,BASE_Z+h,r,m.color,14);if(h>1)cyl(decor,x,y,BASE_Z+h,BASE_CEIL,.08,'#b87333',6);
+          if(/sump/i.test(m.label))cyl(decor,x-r*.4,y-r*.4,BASE_Z+h,BASE_CEIL,.08,'pvc',8);}  // pump discharge
       }
       // future bath rough-in: chalk outline on the slab, drain and supply stubs
       {
@@ -921,7 +922,7 @@ const HouseInterior=(()=>{
         for(const r of [[x0,y0,x1,y0+t],[x0,y1-t,x1,y1],[x0,y0,x0+t,y1],[x1-t,y0,x1,y1]])flat(decor,...r,z,'chalk');
         for(const [x,y,kind] of BS.roughIn.fixtures){
           if(kind==='toilet'){cyl(decor,x,y,BASE_Z,BASE_Z+.35,.22,'pvc',10);cyl(decor,x,y,BASE_Z+.35,BASE_Z+.37,.3,'#2a2d31',10);}
-          else if(kind==='vanity'){cyl(decor,x,y,BASE_Z,BASE_Z+1.6,.1,'pvc',8);cyl(decor,x+.6,y,BASE_Z,BASE_Z+1.6,.06,'#b87333',6);cyl(decor,x-.6,y,BASE_Z,BASE_Z+1.6,.06,'#b87333',6);}
+          else if(kind==='vanity'){cyl(decor,x,y,BASE_Z,BASE_Z+1.6,.1,'pvc',8);cyl(decor,x,y+.6,BASE_Z,BASE_Z+1.6,.06,'#b87333',6);cyl(decor,x,y-.6,BASE_Z,BASE_Z+1.6,.06,'#b87333',6);}
           else{box(decor,x-.6,y-.6,BASE_Z,x+.6,y+.6,BASE_Z+.02,'gravel');cyl(decor,x,y,BASE_Z,BASE_Z+.06,.12,'#2a2d31',10);}
         }
       }
@@ -1183,7 +1184,7 @@ const HouseInterior=(()=>{
     powder:[37.1,35.9,0,41,31.8],flex:[42.6,38.6,0,34,46],study:[53,40,0,62,45],stairs:[48,28.4,0,58,28.4],garage:[24,52,-.5,8,38],
     loft:[41,33.6,SECOND,56,25],landing:[46,32.6,SECOND,56,18],suite:[39.5,12,SECOND,36,0.5],suiteBath:[31.4,22.6,SECOND,39.7,17],
     hallBath:[25.3,24.6,SECOND,29.8,21.5],bedroom2:[22.5,25,SECOND,12,19],bedroom3:[15,29.5,SECOND,22,34],bedroom4:[38,39,SECOND,38,49],
-    upperLaundry:[28,33,SECOND,31,35.5],basement:[40,22,BASE_Z,56,22],mechanical:[34,27,BASE_Z,27,23],basementSouth:[37,45.5,BASE_Z,48,36.5],basementStair:[47.5,28.6,BASE_Z,57,28.6]
+    upperLaundry:[28,33,SECOND,31,35.5],basement:[40,22,BASE_Z,56,22],mechanical:[34,27,BASE_Z,27,23],basementSouth:[37,45.5,BASE_Z,48,36.5],sump:[55,41.5,BASE_Z,61.2,46.8],bathRoughIn:[42,37.6,BASE_Z,35.5,44.5],basementStair:[47.5,28.6,BASE_Z,57,28.6]
   };
   function goTo(name){
     const s=spots[name];if(!s||typeof walkView==='undefined')return false;

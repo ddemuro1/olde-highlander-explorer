@@ -11,10 +11,10 @@
                              car: on foot at the roadside, facing a car that is driving toward you
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
                              kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
-                             suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementSouth,
+                             suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementSouth, sump, bathRoughIn,
                              basementStair)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
-     &pitch=-25              on foot: look up (+) or down (-), degrees
+     &pitch=-25              on foot: look down (+) or up (-), degrees
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
