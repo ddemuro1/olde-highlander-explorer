@@ -248,7 +248,8 @@ const InteriorDesign=(()=>{
   {
     const W0=30.25,Y0=14.0,Y1=26.5,k=(Y1-Y0)/161;             // west wall run: 161" on the drawing over 12.5 ft traced
     const at=inch=>Y0+inch*k;
-    const seg=[[0,3.5,'filler'],[3.5,21.5,'3DB18'],[21.5,57.5,'3DB36'],[57.5,87.5,'range'],[87.5,123.5,'3DB36'],[123.5,161,'corner 3DB36']];
+    // redlines 12/7: 36 in 3-drawer, then the 18 in moved next to the range, now a vertical baking sheet and cutting board cabinet with a wire divider
+    const seg=[[0,3.5,'filler'],[3.5,39.5,'3DB36'],[39.5,57.5,'tray'],[57.5,87.5,'range'],[87.5,123.5,'3DB36'],[123.5,161,'corner 3DB36']];
     const parts=[];
     for(const [a,b,kind] of seg){
       const y0=at(a),y1=at(b),L=y1-y0;
@@ -257,9 +258,14 @@ const InteriorDesign=(()=>{
           ...[.25,.5,.75].map(f=>[L*f-.12,2.12,2.6,.12,.05,.12,C.nickel,'cyl']),[0,0,3.08,L,.35,.5,C.stainless],[.1,.05,3.58,L-.2,.2,.12,C.black],...[[.25,.3],[.75,.3],[.25,.72],[.75,.72]].map(([fu,fv])=>[L*fu-.3,.3+fv*1.2,3.08,.6,.6,.04,C.black,'cyl'])]));
         continue;
       }
+      if(kind==='tray'){
+        // one full-height door, no drawer head; the pull sits on the range side
+        parts.push(...place(W0,(y0+y1)/2,'E',L,[...baseRun(L,C.briar,C.izaro,{doors:false}),[.04,2.0,.4,L-.08,.04,2.43,C.briar],[.14,2.04,1.6,.05,.05,1.1,C.nickel]]));
+        continue;
+      }
       parts.push(...place(W0,(y0+y1)/2,'E',L,baseRun(L,C.briar,C.izaro,{doors:kind!=='filler'})));
     }
-    add(M,'kitchen','Perimeter base cabinets, Briar maple, Calacatta Izaro quartz; 30" range','drawing',parts,{block:true});
+    add(M,'kitchen','Perimeter base cabinets, Briar maple, Calacatta Izaro quartz; 30" range, 18" vertical baking sheet cabinet with wire divider','drawing',parts,{block:true});
     // uppers: 51" stacked with traditional crown (CRWN3) to the 9 ft ceiling; hood over the range; microwave tower at the corner
     const up=[];
     for(const [a,b,kind] of seg){
