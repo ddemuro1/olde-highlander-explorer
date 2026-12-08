@@ -52,3 +52,9 @@ estimated items in `site/js/sources.js` when it settles them.
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
   Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
   `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).
+- The clubhouse interior is `site/js/clubhouse-interior.js` (`ClubhouseInterior`): estimated from seven interior photos, no floor
+  plan, so the restrooms, hall, utility closet and all depths are inferred. It is laid out in the exterior's own (u,v) feet (the
+  frame `drawAmenityStructures` in `site/js/amenities.js` uses), on the same footprint. The exterior's walls, roofs and glass are
+  flagged `clubShell` there and hidden by `ClubhouseInterior.sync` while the visitor is inside; the entry portico, terrace canopy
+  and fixtures stay. Window positions in `amenities.js` follow the interior's. Spots for check mode are `ClubhouseInterior.spots`
+  (`view=inside:club-entry`, `club-fire`, `club-kitchen`, `club-pool`, `club-golf`, ...).

@@ -136,8 +136,12 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   const {world,box,circle,fireCenter,fireplace,signs}=model;
   const dark='#42433f',siding='#a7aba8',stone='#b4b2a9',roof='#847c70',glass='#68858b';
   const level=terrain(...world(22,20));
+  // The walls, roofs and glass of the building are flagged clubShell: the 3D view hides them while the visitor is
+  // inside (clubhouse-interior.js draws the rooms). The entry portico, the terrace canopy and site fixtures stay.
+  let shell=true;
   const emit=(points,color,material,parent)=>{
     const shape=face(points,color,parent?'detail':undefined);
+    shape.clubShell=shell;
     if(material)shape.material=material;
     if(parent)shape.depth=parent.depth-.003;
     return shape;
@@ -177,6 +181,7 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   gable(28,47.4,15.8,43.7,10.8,17.6,true);
   gable(1,24,-1.6,12.5,13.2,24);
   plane([1,-1.5],[24,-1.5],10.2,13.2,dark,'siding');
+  shell=false;
   gable(2,21,-11,.3,9.1,17);
   plane([2,-10.95],[21,-10.95],8.95,9.55,dark);
   for(const u of [3,18.9])block(box(u,-10.6,2.15,2.2),-.65,9.15,stone,'stone');
@@ -191,6 +196,7 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   for(const u of [13,21,32,43])block(box(u,59,.9,1),-.5,9.55,'#c3c3b9');
   block(box(fireplace[0]-2.6,fireplace[1]-.25,5.2,1.25),-.35,7.1,stone,'stone');
   plane([25.2,48.02],[28.8,48.02],.75,3.6,'#242a29');
+  shell=true;
   gable(16,39,38,47.8,14.9,23.5);
   plane([16,47.72],[39,47.72],10.6,14.95,dark,'siding');
 
@@ -207,16 +213,23 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
       return [from+i*width+.006,from+(i+1)*width-.007,bottom+.16,top-.15,glass,'glass'];
     })];
   panels([0,0],[44.4,0],[0,-.065],[
-    ...panes(.02,.13,2.5,8.5,2),...panes(.147,.40,0,8.3,4),
+    ...panes(.02,.13,2.5,8.5,2),...panes(.1486,.2928,0,8.3,2),
+    // entry: a pair of glass doors (6 ft) with a transom, kick plates and pull bars, and a sidelight each side
+    [.2928,.4279,0,8.3,dark],[.2988,.3564,1.1,7.0,glass,'glass'],[.3644,.4219,1.1,7.0,glass,'glass'],[.2988,.4219,7.2,8.15,glass,'glass'],
+    [.3534,.3574,2.6,4.8,'#d9d6cc'],[.3634,.3674,2.6,4.8,'#d9d6cc'],
+    ...panes(.4279,.448,0,8.3,1),
     ...panes(.47,.59,2.4,8.1,2),...panes(.60,.975,7.3,9.1,6)
   ],front);
   panels([0,0],[0,28.8],[-.065,0],panes(.58,.94,7.5,9.2,4),left);
+  // Windows follow the interior (clubhouse-interior.js): high restroom windows and a pool-room window on the south
+  // wall, glass either side of the fireplace and the patio door with sidelights on the rear wall, kitchen windows.
   panels([44.4,0],[43,46.5],[.06,0],[
-    ...panes(.15,.24,0,7.3),...panes(.41,.49,0,7.5),...panes(.68,.76,0,7.5)
+    ...panes(.108,.172,6.6,8.6,1),...panes(.69,.76,2.4,7.4,2)
   ],right);
   panels([16.4,46.5],[43,46.5],[0,.065],[
-    ...panes(.05,.25,0,8.3,2),...panes(.50,.70,0,8.3,2),...panes(.78,.93,0,8.3)
+    ...panes(.049,.263,0,8.3,3),...panes(.526,.669,0,8.3,2),...panes(.752,.948,0,9.2,4)
   ],rear);
+  panels([16.4,28.8],[16.4,46.5],[-.065,0],[...panes(.226,.395,3.7,8.3,2),...panes(.655,.814,3.5,9.0,2)],{depth:front.depth});
   for(const [a,b,z1,z2] of [[18,21.5,15.6,17.9],[22.2,25.5,18.2,18.2],
     [29.3,32.6,18.2,18.2],[33.3,36.8,17.9,15.6]]){
     fixed([[a,47.85,12],[b,47.85,12],[b,47.85,z2],[a,47.85,z1]],glass,'glass');
@@ -226,9 +239,11 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   if(detail){
     for(const [u,v,h] of [[28,12,22.7],[29.4,11.8,22.3],[29.9,13,22.1],[8,22,17.6]])
       block(box(u,v,.32,.32),h-3,h,'#615e53');
+    shell=false;
     plane([10.8,-11.06],[12.2,-11.06],12.5,14.2,'#72746c');
     for(let h=12.58;h<14.14;h+=.16)plane([10.83,-11.09],[12.17,-11.09],h,h+.055,dark);
   }
+  shell=false;
   // Fixtures sit on the terrain. The building and canopy share one datum.
   const tint='#444a45';
   const beam=(a,b,z0,z1,r,color)=>{

@@ -432,6 +432,7 @@
           const mix=spatialMix([car.x,car.y],state,330);
           if(mix.strength*.55>level){level=mix.strength*.55;pan=mix.pan;}
         }
+        level*=1-.97*shelter(state);
         updateLoop('car','places','lowpass',345+level*1660,level,pan,.91+level*.62);
         return;
       }
@@ -455,8 +456,11 @@
           level=p.strength*.33*Math.min(1,offset/48,(Math.abs(traffic.end-traffic.start)-offset)/70);
         }
       }else traffic=null;
+      level*=1-.97*shelter(state);
       updateLoop('car','places','lowpass',360+level*1800,level,pan,.88+level*.8);
     }
+    // Inside the house the outdoors drops to a faint, muffled bed: no cars, birds or crickets.
+    const shelter=state=>limit(state.sheltered??0,0,1);
     function tick(){
       if(!active||ctx?.state!=='running'||!volume.master)return;
       const state=readScene();
@@ -467,11 +471,11 @@
       const open=limit(state.open??.5,0,1);
       // Time of day and weather (world-env.js): stronger wind and rain in storms, birds by day, crickets at night.
       const amb=state.ambience||{};
-      const stormy=limit(amb.wind??0,0,1);
-      updateLoop('wind','nature','lowpass',(360+560*gust)*(1+.5*stormy)*(1-.35*(amb.hush||0)),(.026+.062*gust)*(.55+.45*open)*(1+2.2*stormy)*(1-.4*(amb.hush||0)),.12*Math.sin(now*.17),.34+.1*gust+.12*stormy);
+      const stormy=limit(amb.wind??0,0,1),inn=shelter(state);
+      updateLoop('wind','nature','lowpass',(360+560*gust)*(1+.5*stormy)*(1-.35*(amb.hush||0)),(.026+.062*gust)*(.55+.45*open)*(1+2.2*stormy)*(1-.4*(amb.hush||0))*(1-.85*inn),.12*Math.sin(now*.17),.34+.1*gust+.12*stormy);
       if(amb.rain>.03){
-        updateLoop('rain-hiss','nature','highpass',2300,.075*amb.rain,0,1);
-        updateLoop('rain-body','nature','bandpass',620,.09*amb.rain,.05*Math.sin(now*.3),.9);
+        updateLoop('rain-hiss','nature','highpass',2300,.075*amb.rain*(1-.7*inn),0,1);
+        updateLoop('rain-body','nature','bandpass',620,.09*amb.rain*(1-.4*inn),.05*Math.sin(now*.3),.9);
       }else for(const name of ['rain-hiss','rain-body'])if(loops.has(name))ramp(loops.get(name).gain.gain,0,.4);
       ramp(graph.wet.gain,.1+.5*limit(state.space??0,0,1),.6);
       const present=new Set(),seenCues=new Set();
@@ -479,7 +483,7 @@
       for(const venue of state.venues){
         const bus=venue.bus||'places';
         const {pan,strength}=spatialMix(venue.point,state,venue.range);
-        const gain=strength*(venue.gain??1);
+        const gain=strength*(venue.gain??1)*(1-.95*inn);
         if(venue.bed){
           const {type,frequency,level,rate=1,track}=venue.bed;
           const swell=track?1:.82+.18*Math.sin(now*.9+venue.point[0]);
@@ -490,7 +494,7 @@
         const cueStrength=venue.cueRange?spatialMix(venue.point,state,venue.cueRange).strength:strength;
         for(const [i,{kind,interval,level}] of (venue.cues||[]).entries()){
           const key=venue.name+'/'+i;
-          seenCues.add(key);scatter(key,kind,bus,pan,cueStrength*(venue.gain??1),interval,level,now);
+          seenCues.add(key);scatter(key,kind,bus,pan,cueStrength*(venue.gain??1)*(1-.97*inn),interval,level,now);
         }
         if(volume[bus]&&venue.label&&gain>loudest){nearby=venue.label;loudest=gain;}
       }
@@ -504,10 +508,10 @@
       }
       // Strong gusts stir the nearest trees.
       seenCues.add('amb-birds');seenCues.add('amb-crickets');
-      scatter('amb-birds','bird','nature',(random()-.5)*1.4,amb.birds??0,6.5,.21,now);
-      scatter('amb-crickets','cricket','nature',(random()-.5)*1.4,amb.crickets??0,2.3,.15,now);
+      scatter('amb-birds','bird','nature',(random()-.5)*1.4,(amb.birds??0)*(1-.98*inn),6.5,.21,now);
+      scatter('amb-crickets','cricket','nature',(random()-.5)*1.4,(amb.crickets??0)*(1-.98*inn),2.3,.15,now);
       seenCues.add('gust-leaves');
-      scatter('gust-leaves','leaves','nature',(random()-.5)*.8,gust>.55?limit(state.trees??0,0,1):0,3.4,.15,now);
+      scatter('gust-leaves','leaves','nature',(random()-.5)*.8,gust>.55?limit(state.trees??0,0,1)*(1-inn):0,3.4,.15,now);
       for(const name of nextCue.keys())if(!seenCues.has(name))nextCue.delete(name);
       setArea(nearby);
       if(volume.places>0)trafficAudio(state,now);
