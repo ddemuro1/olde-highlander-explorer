@@ -841,8 +841,12 @@ const HouseInterior=(()=>{
         // supply and return trunks
         box(decor,r[0],r[1]+.15,z,r[2],r[3]-.15,BASE_CEIL,'duct');
       }
-      for(const [x0,y0,x1,y1] of BS.beams)box(decor,x0,y0,BASE_CEIL-.9,x1,y1,BASE_CEIL,'steel');
-      for(const [x,y] of BS.posts){cyl(decor,x,y,BASE_Z,BASE_CEIL-.9,.15,'steel',8);box(decor,x-.3,y-.3,BASE_Z,x+.3,y+.3,BASE_Z+.05,'steel');}
+      // dropped LVL beams and their columns (A-050): 3 1/2" steel columns on a base plate, one wood column at the stair
+      for(const [x0,y0,x1,y1] of BS.beams)box(decor,x0,y0,BASE_CEIL-.9,x1,y1,BASE_CEIL,'pine');
+      for(const [x,y,kind] of BS.posts){
+        if(kind==='wood'){box(decor,x-.23,y-.23,BASE_Z,x+.23,y+.23,BASE_CEIL-.9,'pine');continue;}
+        cyl(decor,x,y,BASE_Z,BASE_CEIL-.9,.146,'steel',8);box(decor,x-.3,y-.3,BASE_Z,x+.3,y+.3,BASE_Z+.05,'steel');
+      }
       for(const m of BS.mechanicals){
         if(m.box){const [x0,y0,x1,y1,z0,z1]=m.box;box(decor,x0,y0,BASE_Z+z0,x1,y1,BASE_Z+z1,{all:m.color,t:shade(m.color,1.08)});
           // flue and supply plenum up to the trunks
@@ -1114,7 +1118,7 @@ const HouseInterior=(()=>{
     powder:[37.1,35.9,0,41,31.8],flex:[42.6,38.6,0,34,46],study:[53,40,0,62,45],stairs:[48,28.4,0,58,28.4],garage:[24,52,-.5,8,38],
     loft:[41,33.6,SECOND,56,25],landing:[46,32.6,SECOND,56,18],suite:[39.5,12,SECOND,36,0.5],suiteBath:[31.4,22.6,SECOND,39.7,17],
     hallBath:[25.3,24.6,SECOND,29.8,21.5],bedroom2:[22.5,25,SECOND,12,19],bedroom3:[15,29.5,SECOND,22,34],bedroom4:[38,39,SECOND,38,49],
-    upperLaundry:[28,33,SECOND,31,35.5],basement:[40,22,BASE_Z,56,22],mechanical:[34,27,BASE_Z,27,23],basementStair:[47.5,28.6,BASE_Z,57,28.6]
+    upperLaundry:[28,33,SECOND,31,35.5],basement:[40,22,BASE_Z,56,22],mechanical:[34,27,BASE_Z,27,23],basementSouth:[37,45.5,BASE_Z,48,36.5],basementStair:[47.5,28.6,BASE_Z,57,28.6]
   };
   function goTo(name){
     const s=spots[name];if(!s||typeof walkView==='undefined')return false;

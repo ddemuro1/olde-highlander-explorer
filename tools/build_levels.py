@@ -104,9 +104,27 @@ BASEMENT_OUTLINE = [[12, 0], [44, 0], [44, 8], [62, 8], [62, 34.5428], [63.3333,
                     [12, 35.3333]]
 BASEMENT_DETAIL = dict(
     wallT=0.83,  # 10 in poured walls (option 10045)
-    soffits=[[12.83, 19.8, 61.2, 21.7, -2.25], [12.83, 22.7, 61.2, 24.5, -2.25]],   # "reduced ceiling height in hatched area"
-    beams=[[12.83, 12.85, 43.2, 13.25], [12.83, 26.3, 49.9, 26.7]],
-    posts=[[20.5, 13.05], [28.5, 13.05], [36.5, 13.05], [20.5, 26.5], [30.5, 26.5], [40.5, 26.5]],
+    # Beams, columns and the hatched soffits are from A-050 FOUNDATION PLAN (sheet 3; A-100 does not draw them),
+    # read from its vector geometry with the same registration as the floor plans. Columns are the 3 1/2" squares;
+    # their centres agree with the sheet's dimension strings (9'-5", 8'-9", 13'-9" from the west face of the
+    # foundation; 10'-5", 10'-5", 6'-4 3/4" along the second beam).
+    soffits=[[13.1, 20.58, 58.9, 22.58, -2.25], [13.1, 22.91, 58.9, 24.91, -2.25]],   # "reduced ceiling height in hatched area (VIF)"
+    beams=[  # [x0, y0, x1, y1, label]: dropped LVLs, from the beam pockets (B.P.) to their last bearing
+        [12.67, 14.08, 44.06, 14.38, 'dropped LVL'],
+        [12.67, 26.62, 52.46, 26.92, "40'-1 1/2\" dropped LVL"],
+        [32.67, 36.69, 51.25, 36.98, 'dropped LVL, B.P. at the 2x6 bearing wall'],
+    ],
+    posts=[  # [x, y, kind, label]
+        [21.42, 14.23, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
+        [30.17, 14.23, 'steel', 'steel col. by others over 54"x54"x12" conc. pad w/ (4) #5 bars each way'],
+        [43.92, 14.23, 'steel', 'steel col. by others over 30"x30"x12" conc. pad'],
+        [23.08, 26.77, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
+        [33.50, 26.77, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
+        [43.92, 26.77, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
+        [50.31, 26.77, 'wood', 'wood col. by others over 24"x24"x12" conc. pad (at the stair)'],
+        [41.67, 36.85, 'steel', 'steel col. by others over 42"x42"x12" conc. pad'],
+        [51.40, 36.81, 'steel', 'steel col. by others over 36"x36"x12" conc. pad, in the 2x6 bearing wall'],
+    ],
     mechanicals=[
         dict(label='2-stage furnace', box=[28.4, 21.8, 31.4, 24.4, 0, 4.6], color='#8f9396'),
         dict(label='Hydronic / zoning system', box=[28.6, 24.4, 31.2, 25.4, 3.2, 4.8], color='#7b8287'),
