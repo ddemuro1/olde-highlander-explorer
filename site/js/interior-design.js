@@ -40,7 +40,8 @@ const InteriorDesign=(()=>{
     stainless:'#b4b7b8', stainlessDark:'#8e9294', black:'#232324', nickel:'#c3c4c0',
     sinkGrey:'#6f7274',      // Neoroc 60/40, CM4 matte grey
     porcelain:'#f6f5f1',
-    stone:'#9b928a', stone2:'#7f776f', stone3:'#b7aea4',   // Arizona Drystack (Cultured Stone, color sheet 11.5.26): light grey-taupe stacked ledge, to the ceiling
+    stone:'#bea98a', stone2:'#a8946f', stone3:'#cdb998',   // Arizona Drystack (color sheet 11.5.26; Tim O'Brien gallery photo): warm sand-tan stacked ledge above the mantel
+    stoneLo:'#dcd0ba', stoneLo2:'#c9bba3', stoneLo3:'#e9e0cf',   // the same stone reads lighter and creamier below the mantel
     cocoa:'#4a3427',         // Marsh Cocoa mantel; MS-Cocoa stair cap and breadloaf handrail
     iron:'#1f1f20',          // wrought iron balusters, satin black
     laminate:'#f2f1ec',      // Tailored Closet laminate, white
@@ -408,11 +409,11 @@ const InteriorDesign=(()=>{
   {
     const fx=60.375,y0=14.25,y1=20.875,parts=[],D=.85,F=fx-D;      // F = x of the stone face; the bump-in projects D ft from the wall at fx
     // stone, banded in three tones so it reads as stacked ledgestone: the face, then returns up both sides of the bump-in
-    const tones=[C.stone,C.stone2,C.stone3];
+    const tones=[C.stone,C.stone2,C.stone3],lo=[C.stoneLo,C.stoneLo2,C.stoneLo3],tn=(z,k)=>(z<4.6?lo:tones)[k%3];
     const top=yy=>18-Math.max(0,20.9-yy)/3-.02;    // stone to the sloped ceiling (D-1.60): 16'-1 1/2" at the north edge, 18'-2 3/4" at the south
-    for(let i=0,z=0;z<top(y1)+.04;i++){const h=.32+((i*7)%3)*.09;
-      for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y+w)+.04;if(z<t)parts.push([F,y,z,.18,w-.02,Math.min(h,t-z)-.02,tones[(i+j)%3]]);y+=w;}
-      for(const [ys,tt] of [[y0-.18,top(y0)],[y1,top(y1)]])for(let j=0,x=F;x<fx-.01;j++){const w=Math.min(fx-x,.7+((i*3+j*5)%3)*.25);if(z<tt+.04)parts.push([x,ys,z,w-.02,.18,Math.min(h,tt+.04-z)-.02,tones[(i+j+1)%3]]);x+=w;}
+    for(let i=0,z=0;z<top(y1)+.04;i++){const h=.2+((i*7)%3)*.07;
+      for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y+w)+.04;if(z<t)parts.push([F,y,z,.18,w-.02,Math.min(h,t-z)-.02,tn(z,i+j)]);y+=w;}
+      for(const [ys,tt] of [[y0-.18,top(y0)],[y1,top(y1)]])for(let j=0,x=F;x<fx-.01;j++){const w=Math.min(fx-x,.7+((i*3+j*5)%3)*.25);if(z<tt+.04)parts.push([x,ys,z,w-.02,.18,Math.min(h,tt+.04-z)-.02,tn(z,i+j+1)]);x+=w;}
       z+=h;}
     // D-1.60: Dimplex IgniteXL 60 unit 61 7/16" x 16 1/2", finish opening 60 5/16" x 15 13/16", raised so the TOP of the unit sits 31 15/16" above the floor (R.O. top; mantel about 16" higher); mantel top 4'-6" (54") approx.
     const yc=(y0+y1)/2,uw=61.4375/12,uh=16.5/12,zb=31.9375/12-uh;
