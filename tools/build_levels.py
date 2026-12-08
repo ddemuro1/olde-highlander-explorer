@@ -84,8 +84,8 @@ UPPER_RAILS = [
     [44.0, 34.875, 50.875, 35.125, 3.0, 'rail'],   # foyer open to below
 ]
 
-# Vaulted ceiling, second primary bedroom (option 10030: about half the roof pitch, 4/12 at most). Ridge north-south.
-UPPER_VAULT = dict(box=[30.375, 0.5, 43.5, 13.625], axis='x', ridge=36.94, pitch=4 / 12, prov='estimated')
+# Vaulted ceiling, second primary bedroom: 3:12 slope each side of a north-south ridge (A-2.50, construction set 11/19/2026).
+UPPER_VAULT = dict(box=[30.375, 0.5, 43.5, 13.625], axis='x', ridge=36.94, pitch=3 / 12, prov='sheet')
 
 # The stairs: first floor to second (estimated in interior-birchwood.js, kept) and first floor to basement.
 BASEMENT_STAIR = dict(

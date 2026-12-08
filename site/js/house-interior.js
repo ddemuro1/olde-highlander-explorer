@@ -484,23 +484,20 @@ const HouseInterior=(()=>{
     // --- first floor: floors and ceilings per room (traced outlines; finishes from the selections)
     const ceilAt=(x,y)=>{for(const z of data.ceilZones)if(x>=z[0]&&x<=z[2]&&y>=z[1]&&y<=z[3])return z[4];return data.ceiling;};
     const cath=data.cathedral.box,hall=[26.1,9.7,29.8,13.4];
-    const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/3;
-    // sloped ceilings beyond the cathedral box (4:12, estimated): the great room's north end follows the roof down
-    // to the rear wall (it starts just north of the fireplace stone), and the study is vaulted to a ridge running
-    // north-south under the low roof
-    const GR=data.ceilZones[0],GR_Y=14.2,STUDY=[51.5,35,62,48.5],STUDY_RIDGE=(STUDY[0]+STUDY[2])/2;
+    const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/4;
+    // the study is vaulted (A-2.00): 3:12 each side of a ridge running east-west
+    const STUDY=[51.5,35,62,48.5],STUDY_RIDGE=(STUDY[1]+STUDY[3])/2;
     const slopes=[
-      {box:[GR[0],GR[1],GR[2],GR_Y],z:(x,y)=>GR[4]-(GR_Y-y)/3},
-      {box:STUDY,z:(x,y)=>data.ceiling+Math.min(x-STUDY[0],STUDY[2]-x)/3,ridgeX:STUDY_RIDGE}
+      {box:STUDY,z:(x,y)=>data.ceiling+Math.min(y-STUDY[1],STUDY[3]-y)/4,ridgeY:STUDY_RIDGE}
     ];
     const slopeAt=(x,y)=>{for(const S of slopes)if(rectHas(S.box,x,y))return S.z(x,y);return null;};
     const ceil1=(x,y)=>slopeAt(x,y)??(rectHas(cath,x,y)&&!rectHas(hall,x,y)?cathZ(y):ceilAt(x,y));
     function ceilingPiece(r,z){flat(solid,r[0],r[1],r[2],r[3],z,'ceiling',false);}
     function slopedPiece(r,S){
-      const xs=S.ridgeX!=null&&r[0]<S.ridgeX&&r[2]>S.ridgeX?[r[0],S.ridgeX,r[2]]:[r[0],r[2]];
-      for(let i=0;i<xs.length-1;i++){
-        const a=xs[i],b=xs[i+1];
-        solid.quad(P(a,r[1],S.z(a,r[1])),P(b,r[1],S.z(b,r[1])),P(b,r[3],S.z(b,r[3])),P(a,r[3],S.z(a,r[3])),col('ceiling'));
+      const ys=S.ridgeY!=null&&r[1]<S.ridgeY&&r[3]>S.ridgeY?[r[1],S.ridgeY,r[3]]:[r[1],r[3]];
+      for(let i=0;i<ys.length-1;i++){
+        const a=ys[i],b=ys[i+1];
+        solid.quad(P(r[0],a,S.z(r[0],a)),P(r[2],a,S.z(r[2],a)),P(r[2],b,S.z(r[2],b)),P(r[0],b,S.z(r[0],b)),col('ceiling'));
       }
     }
     // a ceiling piece at height z, with any sloped region cut out and drawn as slopes
@@ -557,7 +554,7 @@ const HouseInterior=(()=>{
     for(const w of wallPieces1){
       const rake=rakeFor(w);
       if(rake){rakeWall(w,rake);continue;}
-      const h=cathWall(w)&&w[5]<=data.ceiling+.01?data.ceiling+(cath[3]-cath[1])/6:w[5];
+      const h=cathWall(w)&&w[5]<=data.ceiling+.01?data.ceiling+(cath[3]-cath[1])/8:w[5];
       box(solid,w[0],w[1],w[4],w[2],w[3],h,wallColors);
       // base trim on both faces of the long side
       if(w[4]>=-.01&&h>2){

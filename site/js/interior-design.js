@@ -88,7 +88,7 @@ const InteriorDesign=(()=>{
     'Open living area (kitchen, dinette, great room, foyer)':'Lucent Oak LVP · Briar maple cabinets · Calacatta Izaro quartz · Spirit 3x12 backsplash · Arizona Drystack fireplace',
     'Kitchen':'Briar maple cabinets, 51" stacked uppers · Calacatta Izaro quartz · Spirit 3x12 backsplash · Neoroc 60/40 sink',
     'Dinette':'Lucent Oak LVP · three-light orb pendant · sliding door to the patio',
-    'Great room':'Two-storey, ceiling sloping down at the north end · Arizona Drystack stone to the ceiling · Marsh Cocoa mantel · six-light chandelier',
+    'Great room':'Two-storey · Arizona Drystack stone to the ceiling · Marsh Cocoa mantel · six-light chandelier',
     'Foyer and stair':'Two-storey foyer · Cocoa cap and breadloaf rail, satin black balusters · carpeted treads',
     'Flex room':'Cameo carpet · cased opening (DWO) to the foyer',
     'Primary bedroom':'Cameo carpet · vaulted ceiling · Alabaster walls',
