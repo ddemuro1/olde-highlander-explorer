@@ -285,7 +285,7 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   }
   for(const angle of [0,1.13,2.25,3.45,4.6,5.42])
     seat(fx+5.55*Math.cos(angle),fy+5.55*Math.sin(angle),angle+Math.PI);
-  for(const v of [49,56]){
+  for(const v of [52,58.2]){
     const [x,y]=world(39,v);
     table(x,y);
     if(detail)for(const angle of [0,1.57,3.14,4.71])

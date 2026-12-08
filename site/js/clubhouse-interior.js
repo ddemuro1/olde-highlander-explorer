@@ -542,11 +542,11 @@ const ClubhouseInterior=(()=>{
       cyl(B.decor,16.9,28.9,.55,0,1.9,'#b4b6b8',10);
     }
     // ---- bar-height tables are above; the fireside lounge
-    rug(27.6,39.5,10,8.0);
-    coffee(27.4,39.6,Math.PI/2,4.3,2.7);
-    armchair(22.9,37.2,0,C.arm);armchair(22.9,41.9,0,C.arm);
-    sofa(32.4,39.6,Math.PI,7.2,C.sofa,true);
-    armchair(25.2,43.8,-Math.PI/2,'#f0ede6');armchair(30.0,43.8,-Math.PI/2,'#f0ede6');
+    // facing the fireplace (v = REAR), well back from the hearth and clear of the island and its stools (u <= 26.3)
+    rug(30.2,38.0,8.0,9.4);
+    sofa(30.2,32.6,Math.PI/2,6.4,C.sofa,true);
+    coffee(30.2,36.6,0,4.3,2.7);
+    armchair(28.0,39.8,0,C.arm);armchair(32.6,39.8,Math.PI,C.arm);
 
     // ---- TV on the TV wall
     abox(B.decor,P1-.28,4.4,P1-.12,8.7,3.8,6.4,C.screen);
@@ -777,6 +777,8 @@ const ClubhouseInterior=(()=>{
     state.hideGrass=wantInterior;
     setShell(host,wantInterior);
     state.active=wantInterior;
+    // for the audio: indoors the outdoors is muffled, a little less while an outside door stands open
+    state.sheltered=wantInterior?1-.45*Math.max(0,...b.doors.filter(d=>d.kind==='slide').map(d=>d.open)):0;
     applyLighting(b);
     animateDoors(b,[u,v],T);
     updateBadge(wantInterior,wantInterior?areaAt(u,v):'');
@@ -784,7 +786,7 @@ const ClubhouseInterior=(()=>{
   }
   function deactivate(){
     if(state.built){state.built.group.visible=false;setShell(state.built.host,false);}
-    state.active=false;updateBadge(false,'');
+    state.active=false;state.sheltered=0;updateBadge(false,'');
   }
   function animateDoors(b,p,T){
     const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-(state.time||now)));state.time=now;
@@ -828,7 +830,7 @@ const ClubhouseInterior=(()=>{
   }
 
   return {enabled,near,canWalk,floorAt,sync,needsFrame,spots,goTo,areaAt,toLocal,toWorld,footprint:FOOT,vaultH,
-    solidCount:()=>{ensureSolids();return solids.length;},
+    solidCount:()=>{ensureSolids();return solids.length;},solids:()=>{ensureSolids();return solids.map(s=>({...s}));},sheltered:()=>state.sheltered||0,
     state:()=>({built:!!state.built,active:state.active,shellHidden:state.shellHidden,area:state.area,lighting:state.lastLighting??null,
       triangles:state.built?.triangles??0,shellMeshes:state.shells.length})};
 })();
