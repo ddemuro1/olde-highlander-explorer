@@ -1213,9 +1213,9 @@ const HouseInterior=(()=>{
     const room=wantInterior?(level==='main'?(roomAt(x,y)||nearestRoom(x,y)):roomAtLevel(level,x,y)):null;
     state.room=room;
     state.sheltered=inFoot?(room?.kind==='garage'?.55:1):0;
-    // the yard's grass blades would stand up through the garage slab: hold them back while the visitor is in there
+    // the yard's grass blades would stand up through the floors (garage slab, great room, ...) or the below-grade stairwell: hold them back while the visitor is inside the footprint
     if(host.verge&&!host.verge.interiorWrapped){const update=host.verge.update;host.verge.update=(x,y,v)=>update(x,y,v&&!state.hideGrass);host.verge.interiorWrapped=true;}
-    state.hideGrass=wantInterior&&(room?.kind==='garage'||level==='basement'||z<-.8||atBasementStair);
+    state.hideGrass=inFoot||(wantInterior&&(level==='basement'||z<-.8||atBasementStair));
     updateBadge(room,wantInterior&&inFoot,level,areaName(level,x,y,room));
     applyLighting(b);
     animateDoors(b,[x,y],z);
@@ -1224,7 +1224,7 @@ const HouseInterior=(()=>{
   }
   function deactivate(){
     if(state.built){setBelowGrade(state.built.host,state.built,false);setShell(state.built.host,false);state.built.group.visible=false;state.built.skinGroup.visible=false;}
-    state.active=false;state.sheltered=0;state.shellHidden=false;state.level='main';updateBadge(null,false);
+    state.active=false;state.sheltered=0;state.hideGrass=false;state.shellHidden=false;state.level='main';updateBadge(null,false);
     if(typeof HouseInteractives!=='undefined')HouseInteractives.update(null);
   }
   function animateDoors(b,p,z){
