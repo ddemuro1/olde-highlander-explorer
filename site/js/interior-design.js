@@ -418,9 +418,9 @@ const InteriorDesign=(()=>{
     parts.push([fx-.34,yc-uw/2+.4,zb+.1,.02,uw-.8,.3,'#f08a3c','lamp']);                      // flame line
     parts.push([fx-.95,y0-.2,4.04,.95,y1-y0+.4,.46,C.cocoa]);                                 // box mantel, top at 4.5
     add(M,'great room','Fireplace: Dimplex Ignite XL, Arizona Drystack to ceiling, Marsh Cocoa mantel','selection',parts,{block:true});
-    put(M,'great room','Television 65"','design',fx-.18,yc,'W',(()=>{
+    put(M,'great room','Television 75"','design',fx-.18,yc,'W',(()=>{
       // art-mode scene: dusk lake with layered ridges, lit like a Frame-style TV
-      const W=65*.8716/12,H=W*.57,z=4.85,x0=.1,sw=W-.2,z0=z+.1,sh=H-.2,v=.125,parts=tv(W,z).parts.slice();
+      const W=75*.8716/12,H=W*.57,z=4.85,x0=.1,sw=W-.2,z0=z+.1,sh=H-.2,v=.125,parts=tv(W,z).parts.slice();
       const sky=['#f3c9a0','#efb78f','#e6a184','#cf8a82','#a87b88'];
       sky.forEach((c,i)=>parts.push([x0,v,z0+sh*(.38+.62*(1-(i+1)/5)),sw,.006,sh*.62/5+.002,c,'lamp']));
       parts.push([x0+sw*.62,v+.002,z0+sh*.66,.34,.006,.34,'#fff1d2','lamp']);               // low sun
@@ -429,7 +429,7 @@ const InteriorDesign=(()=>{
       parts.push([x0,v+.02,z0,sw,.006,sh*.2,'#e9b58d','lamp']);                           // lake
       parts.push([x0+sw*.6,v+.022,z0+sh*.02,.3,.006,sh*.16,'#fff1d2','lamp']);             // sun glint
       return{W,block:false,parts};
-    })());   // 65" 16:9, wall-mounted above the mantel
+    })());   // 75" 16:9, wall-mounted above the mantel
   }
   put(M,'great room','Sofa, oatmeal performance linen','design',49.6,17.55,'E',sofa(8.2,D_.oatmeal));
   put(M,'great room','Throw pillows','design',49.6,17.55,'E',throwPillows(8.2,[D_.rust,D_.sage,D_.navy]));
