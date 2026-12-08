@@ -17,6 +17,9 @@
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
                              and cars stand in the same places every run (for screenshot comparisons)
+     &pitch=-20              on foot: look up/down, degrees (positive looks down)
+     &look=lamp              inside: aim at the first usable thing whose id contains this (lamp, lights:main|Kitchen, ...)
+     &use=lamp,fridge        inside: use things (comma list of id parts) after aiming, as a visitor pressing F would
      &badge=0                hide the badge (for clean screenshots)
    The time and weather are not saved, so the visitor's own Display settings are untouched.
    window.OHCheck: { ready, errors, stats() } for automated checks. */
@@ -63,6 +66,7 @@
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,
       interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
+      usable:typeof HouseInteractives!=='undefined'?HouseInteractives.list().length:0,aimedAt:typeof HouseInteractives!=='undefined'?HouseInteractives.target():null,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -86,7 +90,31 @@
         if(!HouseInterior.goTo(target||'foyer'))errors.push('check: no interior spot '+target);
         if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
         setupDone=true;draw();
-        setTimeout(()=>{HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;draw()},1500);
+        const pitch=parseFloat(q.get('pitch'));
+        const aimAt=part=>{
+          const d=HouseInteractives.list().find(i=>i.id.includes(part));
+          if(!d){errors.push('check: nothing to use matching '+part);return null;}
+          let [px,py]=HouseInterior.worldToPlan(walkView.point),dx=d.x-px,dy=d.y-py;
+          const far=Math.hypot(dx,dy);
+          if(far>3.8){   // step up to the thing, as a visitor would
+            px=d.x-dx/far*3.4;py=d.y-dy/far*3.4;dx=d.x-px;dy=d.y-py;
+            walkView.point=HouseInterior.planToWorld(px,py);walkView.ground=walkFloor(walkView.point);
+          }
+          walkView.yaw=Math.atan2(dx,dy);
+          walkView.pitch=-Math.atan2(d.z-(HouseInterior.state().z+walkView.height),Math.hypot(dx,dy));
+          return d;
+        };
+        setTimeout(()=>{
+          HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
+          if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
+          draw();
+          setTimeout(()=>{
+            const look=q.get('look');if(look)aimAt(look);
+            for(const part of (q.get('use')||'').split(',').filter(Boolean)){if(aimAt(part)){draw();HouseInteractives.useById(HouseInteractives.list().find(i=>i.id.includes(part)).id);}}
+            if(look&&!q.get('use'))aimAt(look);
+            draw();
+          },800);
+        },1500);
         setTimeout(()=>{ready=true;draw()},6000);
         return;
       }

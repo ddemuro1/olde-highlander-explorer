@@ -396,6 +396,10 @@ function walkingKey(event){
   if(key==='escape'&&document.pointerLockElement!==C&&!focusView){
     event.preventDefault();exitWalk();draw();return;
   }
+  if(key==='f'&&walkView.mode==='walk'&&typeof HouseInteractives!=='undefined'){
+    // F uses whatever the view is aimed at inside the house (lamp, light, tap, door...)
+    if(HouseInteractives.target()){event.preventDefault();if(!event.repeat){HouseInteractives.use();draw()}return;}
+  }
   if(key==='f'&&walkView.mode==='bike'){
     event.preventDefault();
     if(!event.repeat)toggleBikeLook();
@@ -407,6 +411,8 @@ function walkingKey(event){
   requestWalkFrame();
 }
 function walkPointerDown(event){
+  // with the mouse captured, a click uses whatever is aimed at (the prompt shows what)
+  if(event.button===0&&document.pointerLockElement===C&&typeof HouseInteractives!=='undefined'&&HouseInteractives.target()){HouseInteractives.use();draw();return;}
   if(walkView.look||event.button!==0||document.pointerLockElement===C)return;
   C.focus({preventScroll:true});
   C.setPointerCapture(event.pointerId);

@@ -395,6 +395,10 @@ const HouseInterior=(()=>{
     };
     // the interior fill (emissive) is scaled by each surface's own colour, so it reads as light bounced around the rooms
     materials.solid.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;','vec3 totalEmissiveRadiance = emissive * vColor;');};
+    // Lamps and ceiling lights the visitor can switch have a mesh and material of their own (b.switches); the rest share materials.lamp.
+    const newLampMaterial=()=>Object.assign(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),{defines:{ENV_EXEMPT:''}});
+    const switches=[],HI=typeof HouseInteractives!=='undefined'?HouseInteractives:null;
+    HI?.clear();
     const group=new T.Group(),skinGroup=new T.Group();
     group.name='houseInterior';skinGroup.name='houseInteriorSkin';
     // axis-aligned box in plan space; side colours may differ (w,e,n,s,b,t)
@@ -879,13 +883,27 @@ const HouseInterior=(()=>{
     if(design){
       for(const item of design.items()){
         const lz=LEVEL_Z[item.level]??0;
+        // a table, floor or desk lamp is its own switch
+        const lampSwitch=HI&&/^(Table|Floor|Desk) lamps?$/.test(item.label);
+        let own=null,at=null;
         for(const [x,y,z,w,d,h,c,s] of item.parts){
           if(simple&&w*d*h<.06&&s!=='lamp')continue;
           if(s==='cyl')cylBox(decor,x,y,lz+z,w,d,h,c,null,simple?6:10);
           else if(s==='glass')box(glass,x,y,lz+z,x+w,y+d,lz+z+h,'#ffffff');
-          else if(s==='lamp')box(lamps,x,y,lz+z,x+w,y+d,lz+z+h,c);
+          else if(s==='lamp'){
+            if(lampSwitch){own??=new Batch();at??=[x+w/2,y+d/2,lz+z+h/2];box(own,x,y,lz+z,x+w,y+d,lz+z+h,c);}
+            else box(lamps,x,y,lz+z,x+w,y+d,lz+z+h,c);
+          }
           else if(s==='flat')flat(decor,x,y,x+w,y+d,lz+z+h,c);
           else box(decor,x,y,lz+z,x+w,y+d,lz+z+h,c);
+        }
+        if(own){
+          const id='lamp:'+item.level+':'+at[0].toFixed(1)+','+at[1].toFixed(1),sw={id,batch:own,material:newLampMaterial(),level:null};
+          switches.push(sw);
+          const name=item.label.replace(/s$/,'').toLowerCase();
+          HI.register({id,label:item.label,x:at[0],y:at[1],z:at[2],reach:6.5,cone:30,
+            text:()=>(switchOn(id)?'Turn off ':'Turn on ')+name,
+            use(){HI.set(id,!switchOn(id));HI.sfx.click();}});
         }
       }
       // light fixtures (lighting brochure; recessed cans and basement lamp holders estimated)
@@ -895,8 +913,23 @@ const HouseInterior=(()=>{
         return ceil1(x,y);
       };
       const black='iron',glow='#fff1cf';
+      // every fixture in a room is on one switch: look at a light and press F
+      const roomLights=new Map();
       for(const L of design.lights){
         const lz=LEVEL_Z[L.level]??0,cz=L.wall?lz+L.z:ceilingAt(L.level,L.x,L.y),x=L.x,y=L.y;
+        const rm=roomAtLevel(L.level,x,y),rname=areaName(L.level,x,y,rm)||'House',gkey=L.level+'|'+rname;
+        let grp=roomLights.get(gkey);
+        if(!grp){
+          grp={id:'lights:'+gkey,batch:new Batch(),material:newLampMaterial(),level:null,n:0};
+          roomLights.set(gkey,grp);switches.push(grp);
+        }
+        const lamps=grp.batch;
+        if(HI){
+          const name=rname.replace(/\s*\(.*\)/,'').toLowerCase(),gid=grp.id;
+          HI.register({id:gid+':'+(grp.n++),label:'Lights, '+rname,x,y,z:cz-(L.kind==='can'?.1:L.kind==='vanity3'||L.kind==='vanity2'?0:.7),reach:9,cone:30,
+            text:()=>(switchOn(gid)?'Turn off ':'Turn on ')+name+' lights',
+            use(){HI.set(gid,!switchOn(gid));HI.sfx.click();}});
+        }
         switch(L.kind){
           case 'can':cyl(decor,x,y,cz-.03,cz-.005,.34,'trim',12);cyl(lamps,x,y,cz-.05,cz-.03,.25,glow,12);break;
           case 'bulb':cyl(decor,x,y,cz-.3,cz,.12,'#e8e4da',8);cyl(lamps,x,y,cz-.55,cz-.3,.1,glow,8);break;
@@ -942,14 +975,15 @@ const HouseInterior=(()=>{
     // assemble
     const solidMesh=solid.mesh(T,materials.solid),decorMesh=decor.mesh(T,materials.solid),lampMesh=lamps.mesh(T,materials.lamp);
     for(const m of [solidMesh,decorMesh,lampMesh])if(m){m.frustumCulled=false;group.add(m);}
+    for(const sw of switches){const m=sw.batch.mesh(T,sw.material);if(m){m.frustumCulled=false;group.add(m);}sw.batch=null;}
     const skinMesh=skin.mesh(T,materials.solid),glassMesh=glass.mesh(T,materials.glass);
     for(const m of [skinMesh,glassMesh])if(m){m.frustumCulled=false;skinGroup.add(m);}
     glassMesh&&(glassMesh.renderOrder=2);
     group.visible=skinGroup.visible=false;
     host.scene.add(group,skinGroup);
-    const triangles=[solid,decor,lamps,skin,glass].reduce((n,b)=>n+b.pos.length/9,0);
-    return {host,scene:host.scene,group,skinGroup,materials,doorRuntime,datum,triangles,lampMaterial:materials.lamp,solidMaterial:materials.solid,glassMaterial:materials.glass,
-      dispose(){host.scene.remove(group,skinGroup);for(const g of [group,skinGroup])g.traverse(m=>{if(m.isMesh)m.geometry.dispose();});for(const m of Object.values(materials))m.dispose();}};
+    const triangles=[solid,decor,lamps,skin,glass].reduce((n,b)=>n+b.pos.length/9,0)+switches.reduce((n,sw)=>n+(group.children.find(m=>m.material===sw.material)?.geometry.attributes.position.count/3||0),0);
+    return {host,scene:host.scene,group,skinGroup,materials,switches,doorRuntime,datum,triangles,lampMaterial:materials.lamp,solidMaterial:materials.solid,glassMaterial:materials.glass,
+      dispose(){host.scene.remove(group,skinGroup);for(const g of [group,skinGroup])g.traverse(m=>{if(m.isMesh)m.geometry.dispose();});for(const m of Object.values(materials))m.dispose();for(const sw of switches)sw.material.dispose();HI?.clear();}};
   }
 
   // ------------------------------------------------------------------ lighting hooks
@@ -967,11 +1001,25 @@ const HouseInterior=(()=>{
     const lamps=hour<6.5||hour>=18.5?1:(hour<7.5?(7.5-hour):hour>17.5?(hour-17.5):0)*(hour<7.5||hour>17.5?1:0);
     return {lamps:Math.max(0,Math.min(1,lamps)),daylight:day};
   }
+  // A lamp's on/off: what the visitor set, or the time of day until they touch it.
+  const autoOn=l=>(l||state.lastLighting||{lamps:0}).lamps>.5||state.level==='basement';
+  const switchOn=id=>{const v=typeof HouseInteractives!=='undefined'?HouseInteractives.get(id):undefined;return v===undefined?autoOn():!!v;};
   function applyLighting(b){
     const l=lighting();
     // lamps glow warm; walls take a warm fill at night (and in the windowless basement) so rooms stay readable
     const lampLevel=.35+.65*l.lamps,below=state.level==='basement'?1:0;
-    b.lampMaterial.color.setScalar(Math.max(lampLevel,below*.9));
+    const autoLevel=Math.max(lampLevel,below*.9);
+    b.lampMaterial.color.setScalar(autoLevel);
+    // switchable lamps and room lights: follow the hour until the visitor flips them, then stay as set (fading over a moment)
+    const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-(state.litTime||now)));state.litTime=now;
+    let fading=false;
+    for(const sw of b.switches){
+      const v=typeof HouseInteractives!=='undefined'?HouseInteractives.get(sw.id):undefined,goal=v===undefined?autoLevel:(v?1:.3);
+      sw.level=sw.level===null?goal:Math.sign(goal-sw.level)*Math.min(Math.abs(goal-sw.level),4*dt)+sw.level;
+      if(sw.level!==goal)fading=true;
+      sw.material.color.setScalar(sw.level);
+    }
+    state.fading=fading;
     const warm=Math.max(l.lamps,below*.8),fill=.2*Math.min(1,l.daylight*1.5);
     b.solidMaterial.emissive.setRGB(fill+.42*warm,fill+.36*warm,fill+.27*warm);
     b.glassMaterial.opacity=.26+.2*(1-l.daylight);
@@ -1065,11 +1113,13 @@ const HouseInterior=(()=>{
     updateBadge(room,wantInterior&&inFoot,level,areaName(level,x,y,room));
     applyLighting(b);
     animateDoors(b,[x,y],z);
+    if(typeof HouseInteractives!=='undefined')HouseInteractives.update({active:wantInterior&&inFoot&&!walkView.air,x,y,z:z+walkView.height,floor:z,yaw:walkView.yaw,pitch:walkView.pitch});
     return wantInterior;
   }
   function deactivate(){
     if(state.built){setBelowGrade(state.built.host,state.built,false);setShell(state.built.host,false);state.built.group.visible=false;state.built.skinGroup.visible=false;}
     state.active=false;state.shellHidden=false;state.level='main';updateBadge(null,false);
+    if(typeof HouseInteractives!=='undefined')HouseInteractives.update(null);
   }
   function animateDoors(b,p,z){
     const now=performance.now()/1000,dt=Math.min(.1,Math.max(0,now-(state.time||now)));state.time=now;
@@ -1105,7 +1155,7 @@ const HouseInterior=(()=>{
     }
     state.animating=moving;
   }
-  const needsFrame=()=>state.animating===true;
+  const needsFrame=()=>state.animating===true||state.fading===true||(typeof HouseInteractives!=='undefined'&&HouseInteractives.moving());
 
   // ------------------------------------------------------------------ named spots (check mode, tests): [x, y, z, look x, look y]
   const spots={
