@@ -12,6 +12,8 @@
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
                              kitchen, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
                              suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementStair)
+                             or inside the clubhouse at one of ClubhouseInterior.spots (club-entry, club-lounge, club-arcade,
+                             club-tables, club-kitchen, club-island, club-fire, club-pool, club-golf, club-hall, club-rest)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &graphics=high          balanced | high | light | classic
      &freeze                 hold people and cars still a few seconds in (view=car always does)
@@ -63,6 +65,7 @@
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,
       interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
+      clubhouse:typeof ClubhouseInterior!=='undefined'?ClubhouseInterior.state():null,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -83,10 +86,11 @@
       }
       if(kind==='inside'){
         gameView('explore');
-        if(!HouseInterior.goTo(target||'foyer'))errors.push('check: no interior spot '+target);
+        const goInside=t=>HouseInterior.goTo(t)||(typeof ClubhouseInterior!=='undefined'&&ClubhouseInterior.goTo(t));
+        if(!goInside(target||'foyer'))errors.push('check: no interior spot '+target);
         if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;
         setupDone=true;draw();
-        setTimeout(()=>{HouseInterior.goTo(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;draw()},1500);
+        setTimeout(()=>{goInside(target||'foyer');if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;draw()},1500);
         setTimeout(()=>{ready=true;draw()},6000);
         return;
       }
@@ -158,6 +162,7 @@
       row('Streetlamps lit',s.streetlamps??'–')+
       row('Porch / garage lights',s.fixturesLit??'–')+
       (s.interior?.active?row('Interior',s.interior.level+' · '+(s.interior.room||'–')+' · '+Math.round(s.interior.triangles/1000)+'k tris'):'')+
+      (s.clubhouse?.active?row('Clubhouse',(s.clubhouse.area||'–')+' · '+Math.round(s.clubhouse.triangles/1000)+'k tris'):'')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+
       (errors.length||shaderErrors.length?'<p>'+[...shaderErrors,...errors].slice(-2).map(e=>e.replace(/[<&]/g,c=>c==='<'?'&lt;':'&amp;')).join('<br>')+'</p>':'');
   }
