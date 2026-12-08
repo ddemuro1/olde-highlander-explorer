@@ -505,8 +505,8 @@ const HouseInterior=(()=>{
     const GR=[data.ceilZones[0][0],data.ceilZones[0][1],data.ceilZones[0][2],30.4],GR_FLAT=16.125,GR_LINE=20.9;
     const grZ=y=>GR_FLAT+Math.max(0,GR_LINE-y)/3;
     const slopes=[
-      {box:GR,z:(x,y)=>grZ(y),ridgeY:GR_LINE,tint:'#d6d2ca'},
-      {box:STUDY,z:(x,y)=>data.ceiling+Math.min(x-STUDY[0],STUDY[2]-x)/4,ridgeX:STUDY_RIDGE,tint:'#dcd8d0'}
+      {box:GR,z:(x,y)=>grZ(y),ridgeY:GR_LINE},
+      {box:STUDY,z:(x,y)=>data.ceiling+Math.min(x-STUDY[0],STUDY[2]-x)/4,ridgeX:STUDY_RIDGE}
     ];
     const slopeAt=(x,y)=>{for(const S of slopes)if(rectHas(S.box,x,y))return S.z(x,y);return null;};
     const ceil1=(x,y)=>slopeAt(x,y)??(rectHas(cath,x,y)&&!rectHas(hall,x,y)?cathZ(y):ceilAt(x,y));
@@ -516,7 +516,7 @@ const HouseInterior=(()=>{
       const ys=S.ridgeY!=null&&r[1]<S.ridgeY&&r[3]>S.ridgeY?[r[1],S.ridgeY,r[3]]:[r[1],r[3]];
       for(let i=0;i<xs.length-1;i++)for(let j=0;j<ys.length-1;j++){
         const x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];
-        solid.quad(P(x0,y0,S.z(x0,y0)),P(x1,y0,S.z(x1,y0)),P(x1,y1,S.z(x1,y1)),P(x0,y1,S.z(x0,y1)),col(S.tint||'ceiling'));
+        solid.quad(P(x0,y0,S.z(x0,y0)),P(x1,y0,S.z(x1,y0)),P(x1,y1,S.z(x1,y1)),P(x0,y1,S.z(x0,y1)),col('ceiling'));
       }
     }
     // two-sided plaster quad (fills seen from either room)
