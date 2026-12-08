@@ -710,7 +710,8 @@ const NeighborhoodMotion=(()=>{
        focus ({x,y}: where the viewer is, so nearby homes are a little livelier). Omitted, it is the
        busy-hour scene with no cap. */
     function sample(time,layers,{player=null,held=none,paused=none,density={}}={}){
-      const walkerScale=density.walkerScale??1;
+      const walkerScale=(density.walkerScale??1)*.75;
+      clockNow=time;
       const shown=item=>Boolean(layers[item.layer||'streets'])&&!(item.walker&&item.rank>walkerScale);
       const env0={held,paused,carScale:density.carScale,cap:density.cap,trips:density.trips,focus:density.focus};
       if(last===null||time<last-.01||time-last>3){
@@ -742,6 +743,7 @@ const NeighborhoodMotion=(()=>{
           const at=g.s+along*g.dir;
           const state=g.track.sample(g.loop?wrap(at,g.track.length):at,clamp(side+offset,-limit,limit),g.dir);
           actors.push({...state,yaw:state.yaw+turning,kind:g.kind,color:g.color,variant:g.variant,...person,
+            dog:i===0&&g.kind==='walk'&&g.people.length===1&&hh(g.id+'dog')<.2,
             id:g.id+'-'+i,group:g.id,speed:g.v,moving:g.v>.25,step:g.walked*(g.kind==='bike'?1.35:2.7)+i*1.8});
         });
       }
@@ -759,6 +761,10 @@ const NeighborhoodMotion=(()=>{
   // world-env3d.js listens here for the lamps of each lit car as it is drawn (positions in plan feet, z up).
   let lampSink=null;
   function setLampSink(fn){lampSink=fn}
+  // Small stable hash (0 to 1) of a name, for per-person looks and blink timing; `clockNow` is the activity clock.
+  const hh=text=>{let h=2166136261;for(const c of String(text))h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967296;};
+  let clockNow=0;
+  const dogCoats=[['#c9a25f','#a8823f','#e3c88e'],['#7a5638','#5a3d27','#a58364'],['#38322f','#25211f','#6b625b'],['#e4ddd0','#c4b9a6','#f4efe6'],['#9a6a3c','#7b5128','#d6b07a']];
   function drawActor(actor,put,terrain,reduced){
     const {x,y,yaw,kind,color,step,scale=1,variant,far=false}=actor;
     const s=Math.sin(yaw),c=Math.cos(yaw),z0=terrain(x,y)+(actor.bumpLift||0);
@@ -853,8 +859,54 @@ const NeighborhoodMotion=(()=>{
     if(parked)return;
     box(0,shift*.4,.94,.61,cycling?2.92:2.83,cycling?4.31:4.72,shirt);
     box(0,shift,.56,.53,cycling?4.30:4.67,cycling?4.91:5.49,[skin,'#ab8168']);
-    box(0,shift,.61,.57,cycling?4.75:5.36,cycling?5.08:5.61,
-      cycling?['#9a995f','#807c52']:[actor.hair||'#473a35',actor.hair||'#3b3432']);
+    const hair=actor.hair||'#473a35',hairTint=[hair,actor.hair||'#3b3432'],style=cycling?-1:Math.floor(hh(actor.id+'hs')*8);
+    if(cycling)box(0,shift,.61,.57,4.75,5.08,['#9a995f','#807c52']);
+    else if(style===2)box(0,shift,.58,.55,5.43,5.55,hairTint);
+    else if(style===6){
+      const hat=actor.pants||'#384550';
+      box(0,shift,.64,.6,5.33,5.64,[hat,hat]);box(0,shift+.42,.6,.36,5.33,5.4,[hat,hat]);
+    }else if(style===7)box(0,shift,.84,.78,5.15,5.85,hairTint);
+    else box(0,shift,.61,.57,5.36,5.61,hairTint);
+    // A friendly Mii-like face on the front of the head: big dark eyes with a glint, rosy cheeks, a smile.
+    {
+      const h0=cycling?4.30:4.67,h1=cycling?4.91:5.49,H=h1-h0,fy=shift+.272;
+      const quad=(r,z,w,h,tint,o=0)=>face([[r-w/2,fy+o,z],[r+w/2,fy+o,z],[r+w/2,fy+o,z+h],[r-w/2,fy+o,z+h]],tint);
+      const ink='#2a2220',glint='#f4eee6',blush=actor.blush||'#e79a8c';
+      if(style===0||style===1||style===3||style===4||style===5)box(0,shift+.2,.60,.2,h1-.17*H-.06,h1-.02,hairTint);
+      if(style===3){segment([0,shift-.3,5.3],[0,shift-.78,4.55],.12,hair);box(0,shift-.3,.16,.1,5.2,5.4,['#d65b7a','#d65b7a']);}
+      if(style===4){box(0,shift-.22,.62,.16,4.35,5.4,hairTint);for(const sd of [-1,1])box(sd*.3,shift-.02,.1,.5,4.7,5.4,hairTint);}
+      if(style===5){box(0,shift-.26,.62,.1,4.85,5.4,hairTint);for(const sd of [-1,1])box(sd*.3,shift,.1,.54,4.85,5.4,hairTint);}
+      const blink=(clockNow+hh(actor.id+'b')*9)%3.8<.15,specs=hh(actor.id+'g')<.3,rim=hh(actor.id+'r')<.5?'#3b3f4a':'#a8493c';
+      const eyeZ=h0+H*.50,eyeH=.13*H+.03,o=specs?.014:.002;
+      if(specs){
+        for(const side of [-1,1]){quad(side*.145,eyeZ-.02,.16,eyeH+.07,rim,.004);quad(side*.145,eyeZ-.005,.125,eyeH+.04,'#c4dde6',.008);}
+        quad(0,eyeZ+.06,.08,.03,rim,.008);
+      }
+      for(const side of [-1,1]){
+        if(blink)quad(side*.145,eyeZ+eyeH*.35,.095,.025,ink,o);
+        else{quad(side*.145,eyeZ,.095,eyeH,ink,o);quad(side*.145+.018,eyeZ+eyeH*.5+.015,.04,.04,glint,o+.002);}
+        quad(side*.215,h0+H*.27,.095,.10*H,blush);
+        quad(side*.105,h0+H*.235,.035,.05,ink);
+      }
+      quad(0,h0+H*.19,.14,.035,ink);
+    }
+    if(actor.dog&&!cycling){
+      const [coat,dark,snout]=dogCoats[Math.floor(hh(actor.id+'dc')*dogCoats.length)],ink='#2a2220';
+      const R=-1.6,F=.9,sw=reduced||actor.moving===false?0:Math.sin(step*1.7),tint=[coat,dark];
+      box(R,F,.62,1.5,1.05,1.75,tint);
+      for(const sx of [-1,1])for(const sy of [-1,1]){
+        const l=(sx*sy>0?1:-1)*sw;
+        segment([R+sx*.2,F+sy*.5,1.1],[R+sx*.2,F+sy*.5+l*.38,.05],.09,dark);
+      }
+      box(R,F+1.0,.5,.55,1.55,2.15,tint);box(R,F+1.38,.28,.32,1.56,1.84,[snout,snout]);
+      box(R,F+1.55,.13,.05,1.74,1.84,[ink,ink]);
+      for(const sd of [-1,1]){
+        box(R+sd*.13,F+1.28,.07,.04,1.9,1.99,[ink,ink]);
+        box(R+sd*.3,F+.95,.1,.3,1.68,2.18,[dark,dark]);
+      }
+      segment([R,F-.75,1.7],[R+Math.sin(step*3.3+1)*.22,F-1.12,2.25],.07,coat);
+      segment([-.61,swing*.46,3.3],[R,F+.5,1.75],.03,'#a03a2f');
+    }
     for(const side of [-1,1]){
       const gait=swing*side;
       if(cycling){
@@ -888,7 +940,7 @@ const NeighborhoodMotion=(()=>{
   function webGL(T){
     const geometry=new T.BufferGeometry();
     const buffers=['position','color'].map(name=>{
-      const attribute=new T.BufferAttribute(new Float32Array(240000),3).setUsage(T.DynamicDrawUsage);
+      const attribute=new T.BufferAttribute(new Float32Array(360000),3).setUsage(T.DynamicDrawUsage);
       geometry.setAttribute(name,attribute);return attribute;
     });
     // Lamp lenses (lit headlights and taillights) keep their full color at night: the night dimming in
