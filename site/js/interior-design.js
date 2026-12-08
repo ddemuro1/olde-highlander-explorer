@@ -40,7 +40,7 @@ const InteriorDesign=(()=>{
     stainless:'#b4b7b8', stainlessDark:'#8e9294', black:'#232324', nickel:'#c3c4c0',
     sinkGrey:'#6f7274',      // Neoroc 60/40, CM4 matte grey
     porcelain:'#f6f5f1',
-    stone:'#9e8d76', stone2:'#8a7a66', stone3:'#b2a38c',   // Arizona Drystack fireplace face, to the ceiling
+    stone:'#9b928a', stone2:'#7f776f', stone3:'#b7aea4',   // Arizona Drystack (Cultured Stone, color sheet 11.5.26): light grey-taupe stacked ledge, to the ceiling
     cocoa:'#4a3427',         // Marsh Cocoa mantel; MS-Cocoa stair cap and breadloaf handrail
     iron:'#1f1f20',          // wrought iron balusters, satin black
     laminate:'#f2f1ec',      // Tailored Closet laminate, white
@@ -406,19 +406,22 @@ const InteriorDesign=(()=>{
   put(M,'dinette','Fiddle-leaf fig','design',31.7,1.0,'S',plant(1.15,D_.white));
   // ---- Great room: Dimplex Ignite XL, Arizona Drystack to the ceiling with returns, Marsh Cocoa box mantel
   {
-    const fx=60.375,y0=14.25,y1=20.875,parts=[];
-    // stone face, banded in three tones so it reads as ledgestone
+    const fx=60.375,y0=14.25,y1=20.875,parts=[],D=.85,F=fx-D;      // F = x of the stone face; the bump-in projects D ft from the wall at fx
+    // stone, banded in three tones so it reads as stacked ledgestone: the face, then returns up both sides of the bump-in
     const tones=[C.stone,C.stone2,C.stone3];
     const top=yy=>18-Math.max(0,20.9-yy)/3-.02;    // stone to the sloped ceiling (D-1.60): 16'-1 1/2" at the north edge, 18'-2 3/4" at the south
-    for(let i=0,z=0;z<top(y1)+.04;i++){const h=.32+((i*7)%3)*.09;for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y+w)+.04;if(z<t)parts.push([fx-.18,y,z,.18,w-.02,Math.min(h,t-z)-.02,tones[(i+j)%3]]);y+=w;}z+=h;}
+    for(let i=0,z=0;z<top(y1)+.04;i++){const h=.32+((i*7)%3)*.09;
+      for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y+w)+.04;if(z<t)parts.push([F,y,z,.18,w-.02,Math.min(h,t-z)-.02,tones[(i+j)%3]]);y+=w;}
+      for(const [ys,tt] of [[y0-.18,top(y0)],[y1,top(y1)]])for(let j=0,x=F;x<fx-.01;j++){const w=Math.min(fx-x,.7+((i*3+j*5)%3)*.25);if(z<tt+.04)parts.push([x,ys,z,w-.02,.18,Math.min(h,tt+.04-z)-.02,tones[(i+j+1)%3]]);x+=w;}
+      z+=h;}
     // D-1.60: Dimplex IgniteXL 60 unit 61 7/16" x 16 1/2", finish opening 60 5/16" x 15 13/16", raised so the TOP of the unit sits 31 15/16" above the floor (R.O. top; mantel about 16" higher); mantel top 4'-6" (54") approx.
     const yc=(y0+y1)/2,uw=61.4375/12,uh=16.5/12,zb=31.9375/12-uh;
-    parts.push([fx-.3,yc-uw/2,zb-.08,.14,uw,uh+.16,C.black]);                                 // firebox surround
-    parts.push([fx-.32,yc-uw/2+.2,zb,.03,uw-.4,uh-.08,'#2a2e33','glass']);
-    parts.push([fx-.34,yc-uw/2+.4,zb+.1,.02,uw-.8,.3,'#f08a3c','lamp']);                      // flame line
-    parts.push([fx-.95,y0-.2,4.04,.95,y1-y0+.4,.46,C.cocoa]);                                 // box mantel, top at 4.5
+    parts.push([F-.12,yc-uw/2,zb-.08,.14,uw,uh+.16,C.black]);                                 // firebox surround
+    parts.push([F-.14,yc-uw/2+.2,zb,.03,uw-.4,uh-.08,'#2a2e33','glass']);
+    parts.push([F-.16,yc-uw/2+.4,zb+.1,.02,uw-.8,.3,'#f08a3c','lamp']);                      // flame line
+    parts.push([F-.45,y0-.5,4.04,fx-F+.45,y1-y0+1.0,.46,C.cocoa]);                          // box mantel, top at 4.5, returned both sides
     add(M,'great room','Fireplace: Dimplex Ignite XL, Arizona Drystack to ceiling, Marsh Cocoa mantel','selection',parts,{block:true});
-    put(M,'great room','Television 75"','design',fx-.18,yc,'W',(()=>{
+    put(M,'great room','Television 75"','design',F,yc,'W',(()=>{
       // art-mode scene: dusk lake with layered ridges, lit like a Frame-style TV
       const W=75*.8716/12,H=W*.57,z=4.85,x0=.1,sw=W-.2,z0=z+.1,sh=H-.2,v=.125,parts=tv(W,z).parts.slice();
       const sky=['#f3c9a0','#efb78f','#e6a184','#cf8a82','#a87b88'];
