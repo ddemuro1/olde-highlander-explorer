@@ -286,10 +286,13 @@ const InteriorDesign=(()=>{
     sp.push(...place(36.0+.06,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                       // REP24 end panel
     sp.push(...place(37.6,S,'N',3.0,[[0,0,0,3.0,2.35,6.0,C.stainless],[.04,2.35,2.6,1.44,.03,3.35,C.stainless],[1.52,2.35,2.6,1.44,.03,3.35,C.stainless],
       [.04,2.35,.3,2.92,.03,2.2,C.stainless],[1.38,2.38,3.2,.06,.08,1.6,C.stainlessDark],[1.56,2.38,3.2,.06,.08,1.6,C.stainlessDark],[.6,2.38,2.25,1.8,.08,.06,C.stainlessDark]]));
-    sp.push(...place(39.18,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));
     sp.push(...place(36.0+1.62,S,'N',3.24,upperRun(3.24,C.briar,{Dp:2.0,z0:6.3})));            // RW3733B over the refrigerator
     // base run east of the refrigerator (cabinet set RL 12/7, redline: the 3-drawer at the wall end becomes a 24 in beverage fridge)
-    sp.push(...place(40.35,S,'N',2.25,baseRun(2.25,C.briar,C.izaro)));
+    // A-101 / cabinet set RL: 37 in refrigerator opening, 1.5 in panel, then 46 in to the wall = 22 in door/drawer cabinet + 24 in beverage fridge.
+    // The traced wall leaves 3.8 in over; it goes in as a scribe filler at the wall end.
+    sp.push(...place(39.268,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                           // panel between the refrigerator and the cabinet
+    sp.push(...place(40.245,S,'N',1.833,baseRun(1.833,C.briar,C.izaro)));                         // one door and drawer cabinet, 39.33-41.16
+    sp.push(...place(43.318,S,'N',.314,baseRun(.314,C.briar,C.izaro,{doors:false})));             // scribe filler against the wall
     {
       const W=2.0,bev=[[0,.15,0,W,1.75,.35,C.black],[0,0,.35,.05,2.0,2.5,C.stainless],[W-.05,0,.35,.05,2.0,2.5,C.stainless],[0,0,2.8,W,2.0,.08,C.stainless],
         [.05,0,.35,W-.1,.05,2.5,'#1c2326'],[.05,0,.35,W-.1,2.0,.05,'#1c2326'],                                  // back and floor of the cabinet
@@ -302,7 +305,7 @@ const InteriorDesign=(()=>{
         bev.push([.05,.1,z,W-.1,1.85,.03,'#aeb6b8']);                                                        // wire shelf
         for(let j=0;j<2;j++)for(let i=0;i<7;i++)bev.push([.12+i*.25,.7+j*.5,z+.03,.21,.21,.4,cans[(i+j*2+r*3)%cans.length],'cyl']);
       });
-      sp.push(...place(42.475,S,'N',W,bev));
+      sp.push(...place(42.161,S,'N',W,bev));
     }
     sp.push(...place(41.35,S,'N',4.25,upperRun(4.25,C.briar)));
     sp.push(...place(41.35,S,'N',4.25,[[0,0,3.0,4.25,.04,1.5,C.backsplash]]));
