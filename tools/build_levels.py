@@ -40,9 +40,9 @@ UPPER_WINDOWS = [
     [35.375, 49.125, 40.625, 49.125, HDR2 - 5, HDR2, 2, 'TW 28/50 DH, bedroom 4', 'traced'],
     [46.125, 44.125, 48.75, 44.125, 11.0, 16.0, 1, '28/50 FX over the foyer, 17\'-1" header from top of foundation', 'sheet'],
     # great room and stair, upper rows (positions match the exterior model in scene-assets.js)
-    [47.0, 8, 55.3, 8, 9.6, 13.6, 3, '28/40 FX / 38/40 FX / 28/40 FX, great room upper row', 'sheet'],
-    [62, 9.55, 62, 12.55, 10.4, 14.6, 1, '28/40 FX, great room upper', 'sheet'],
-    [62, 21.8, 62, 24.8, 10.4, 14.6, 1, '28/40 FX, great room upper', 'sheet'],
+    [47.0, 8, 55.3, 8, 9.52, 13.52, 3, '28/40 FX / 38/40 FX / 28/40 FX, great room upper row', 'sheet'],
+    [62, 9.55, 62, 12.55, 9.52, 13.52, 1, '28/40 FX, great room upper', 'sheet'],
+    [62, 21.8, 62, 24.8, 9.52, 13.52, 1, '28/40 FX, great room upper', 'sheet'],
     [62, 28.35, 62, 31.1, 10.4, 14.6, 1, '2840 FX TR centred on the stairwell (change order)', 'sheet'],
 ]
 
@@ -86,8 +86,8 @@ UPPER_RAILS = [
     [44.0, 34.875, 50.875, 35.125, 3.0, 'rail'],   # foyer open to below
 ]
 
-# Vaulted ceiling, second primary bedroom (option 10030: about half the roof pitch, 4/12 at most). Ridge north-south.
-UPPER_VAULT = dict(box=[30.375, 0.5, 43.5, 13.625], axis='x', ridge=36.94, pitch=4 / 12, prov='estimated')
+# Vaulted ceiling, second primary bedroom: 3:12 slope each side of a north-south ridge (A-2.50, construction set 11/19/2026).
+UPPER_VAULT = dict(box=[30.375, 0.5, 43.5, 13.625], axis='x', ridge=36.94, pitch=3 / 12, prov='sheet')
 
 # The stairs: first floor to second (estimated in interior-birchwood.js, kept) and first floor to basement.
 BASEMENT_STAIR = dict(

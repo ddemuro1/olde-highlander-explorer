@@ -496,9 +496,40 @@ const HouseInterior=(()=>{
     // --- first floor: floors and ceilings per room (traced outlines; finishes from the selections)
     const ceilAt=(x,y)=>{for(const z of data.ceilZones)if(x>=z[0]&&x<=z[2]&&y>=z[1]&&y<=z[3])return z[4];return data.ceiling;};
     const cath=data.cathedral.box,hall=[26.1,9.7,29.8,13.4];
-    const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/3;
-    const ceil1=(x,y)=>rectHas(cath,x,y)&&!rectHas(hall,x,y)?cathZ(y):ceilAt(x,y);
+    const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/4;
+    // sloped ceilings (A-2.00, A-2.50, D-1.60; construction set 11/19/2026)
+    //  study: vaulted, 3:12 each side of a north-south ridgeline
+    //  great room: flat at the 18 ft ceiling (18'-2 3/4" on D-1.60) south of the sloped/flat line (y 20.9), then 4:12
+    //  down toward the north wall (about 13.9 ft there, just over the 13'-6 1/4" window headers)
+    const STUDY=[51.5,35,62,48.5],STUDY_RIDGE=(STUDY[0]+STUDY[2])/2;
+    const GR_LINE=20.9,GR=[data.ceilZones[0][0],data.ceilZones[0][1],data.ceilZones[0][2],GR_LINE],GR_FLAT=data.ceilZones[0][4];
+    const grZ=y=>GR_FLAT-Math.max(0,GR_LINE-y)/3;
+    const slopes=[
+      {box:GR,z:(x,y)=>grZ(y)},
+      {box:STUDY,z:(x,y)=>data.ceiling+Math.min(x-STUDY[0],STUDY[2]-x)/4,ridgeX:STUDY_RIDGE}
+    ];
+    const slopeAt=(x,y)=>{for(const S of slopes)if(rectHas(S.box,x,y))return S.z(x,y);return null;};
+    const ceil1=(x,y)=>slopeAt(x,y)??(rectHas(cath,x,y)&&!rectHas(hall,x,y)?cathZ(y):ceilAt(x,y));
     function ceilingPiece(r,z){flat(solid,r[0],r[1],r[2],r[3],z,'ceiling',false);}
+    function slopedPiece(r,S){
+      const xs=S.ridgeX!=null&&r[0]<S.ridgeX&&r[2]>S.ridgeX?[r[0],S.ridgeX,r[2]]:[r[0],r[2]];
+      const ys=S.ridgeY!=null&&r[1]<S.ridgeY&&r[3]>S.ridgeY?[r[1],S.ridgeY,r[3]]:[r[1],r[3]];
+      for(let i=0;i<xs.length-1;i++)for(let j=0;j<ys.length-1;j++){
+        const x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];
+        solid.quad(P(x0,y0,S.z(x0,y0)),P(x1,y0,S.z(x1,y0)),P(x1,y1,S.z(x1,y1)),P(x0,y1,S.z(x0,y1)),col('ceiling'));
+      }
+    }
+    // a ceiling piece at height z, with any sloped region cut out and drawn as slopes
+    function drawCeiling(r,z,k=0){
+      for(;k<slopes.length;k++){
+        const c=clip(r,slopes[k].box);
+        if(!c.in)continue;
+        slopedPiece(c.in,slopes[k]);
+        for(const o of c.out)drawCeiling(o,z,k+1);
+        return;
+      }
+      ceilingPiece(r,z);
+    }
     for(const room of data.rooms){
       const fz=roomZ(room);
       for(const r0 of room.rects){
@@ -510,7 +541,7 @@ const HouseInterior=(()=>{
           for(const p of pieces){const c=clip(p,z);if(c.in)tall.push([c.in,z[4]]);next.push(...c.out);}
           pieces=next;
         }
-        for(const [t,z] of tall)ceilingPiece(t,z);
+        for(const [t,z] of tall)drawCeiling(t,z);
         for(const p of pieces){
           const c1=clip(p,cath);
           if(c1.in){
@@ -524,7 +555,7 @@ const HouseInterior=(()=>{
               }
             }
           }
-          for(const q of c1.out)ceilingPiece(q,ceilAt((q[0]+q[2])/2,(q[1]+q[3])/2));
+          for(const q of c1.out)drawCeiling(q,ceilAt((q[0]+q[2])/2,(q[1]+q[3])/2));
         }
       }
     }
@@ -542,7 +573,7 @@ const HouseInterior=(()=>{
     for(const w of wallPieces1){
       const rake=rakeFor(w);
       if(rake){rakeWall(w,rake);continue;}
-      const h=cathWall(w)&&w[5]<=data.ceiling+.01?data.ceiling+(cath[3]-cath[1])/6:w[5];
+      const h=cathWall(w)&&w[5]<=data.ceiling+.01?data.ceiling+(cath[3]-cath[1])/8:w[5];
       box(solid,w[0],w[1],w[4],w[2],w[3],h,wallColors);
       // base trim on both faces of the long side
       if(w[4]>=-.01&&h>2){
@@ -1179,9 +1210,9 @@ const HouseInterior=(()=>{
 
   // ------------------------------------------------------------------ named spots (check mode, tests): [x, y, z, look x, look y]
   const spots={
-    foyer:[47.5,41.2,0,47.5,20],great:[46.5,24.5,0,61,16.5],kitchen:[41.8,23,0,30.5,17],fridge:[42.2,18.2,0,42.2,26.5],island:[34,24.5,0,40,15],dinette:[40.5,12.5,0,33,3],
+    foyer:[47.5,41.2,0,47.5,20],great:[46.5,24.5,0,61,16.5],greatStone:[50,24,0,61,17,-.5],greatSide:[46,23,0,62,13,-.25],greatWest:[60,22,0,44,12,-.25],greatNorth:[53,25,0,53,8.5,-.45],greatSouth:[52,10,0,52,26,-.45],kitchen:[41.8,23,0,30.5,17],fridge:[42.2,18.2,0,42.2,26.5],island:[34,24.5,0,40,15],dinette:[40.5,12.5,0,33,3],
     primary:[28.5,9,0,13,7],primaryBath:[17,18.5,0,12.6,16.5],closet:[23,22,0,29,18],laundry:[24.5,33.5,0,22,28],rearFoyer:[33,30.5,0,30,28],
-    powder:[37.1,35.9,0,41,31.8],flex:[42.6,38.6,0,34,46],study:[53,40,0,62,45],stairs:[48,28.4,0,58,28.4],garage:[24,52,-.5,8,38],
+    powder:[37.1,35.9,0,41,31.8],flex:[42.6,38.6,0,34,46],study:[53,40,0,62,45,-.3],stairs:[48,28.4,0,58,28.4],garage:[24,52,-.5,8,38],
     loft:[41,33.6,SECOND,56,25],landing:[46,32.6,SECOND,56,18],suite:[39.5,12,SECOND,36,0.5],suiteBath:[31.4,22.6,SECOND,39.7,17],
     hallBath:[25.3,24.6,SECOND,29.8,21.5],bedroom2:[22.5,25,SECOND,12,19],bedroom3:[15,29.5,SECOND,22,34],bedroom4:[38,39,SECOND,38,49],
     upperLaundry:[28,33,SECOND,31,35.5],basement:[40,22,BASE_Z,56,22],mechanical:[34,27,BASE_Z,27,23],basementSouth:[37,45.5,BASE_Z,48,36.5],sump:[55,41.5,BASE_Z,61.2,46.8],bathRoughIn:[42,37.6,BASE_Z,35.5,44.5],basementStair:[47.5,28.6,BASE_Z,57,28.6]
@@ -1192,7 +1223,7 @@ const HouseInterior=(()=>{
     state.z=z;
     const point=planToWorld(x,y);
     walkView.point=point;walkView.air=null;
-    walkView.yaw=Math.atan2(lx-x,ly-y);walkView.pitch=name==='loft'||name==='landing'?.12:.04;
+    walkView.yaw=Math.atan2(lx-x,ly-y);walkView.pitch=s[5]??(name==='loft'||name==='landing'?.12:.04);
     walkView.ground=walkFloor(point);
     return true;
   }

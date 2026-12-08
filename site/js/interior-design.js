@@ -88,7 +88,7 @@ const InteriorDesign=(()=>{
     'Open living area (kitchen, dinette, great room, foyer)':'Lucent Oak LVP · Briar maple cabinets · Calacatta Izaro quartz · Spirit 3x12 backsplash · Arizona Drystack fireplace',
     'Kitchen':'Briar maple cabinets, 51" stacked uppers · Calacatta Izaro quartz · Spirit 3x12 backsplash · Neoroc 60/40 sink',
     'Dinette':'Lucent Oak LVP · three-light orb pendant · sliding door to the patio',
-    'Great room':'Two-storey · Arizona Drystack stone to the ceiling · Marsh Cocoa mantel · six-light chandelier',
+    'Great room':'Two-storey, ceiling sloping down at the north end · Arizona Drystack stone to the ceiling · Marsh Cocoa mantel · six-light chandelier',
     'Foyer and stair':'Two-storey foyer · Cocoa cap and breadloaf rail, satin black balusters · carpeted treads',
     'Flex room':'Cameo carpet · cased openings to the rear foyer and the foyer · kids\' play room (proposal)',
     'Primary bedroom':'Cameo carpet · vaulted ceiling · Alabaster walls',
@@ -96,7 +96,7 @@ const InteriorDesign=(()=>{
     'W.I.C. - primary':'Tailored Closet white laminate',
     'Laundry':'Briar cabinets · Calacatta Izaro top · Mustee drop-in sink · Lucent Oak LVP',
     'Powder':'Nautical vanity · Frost White quartz · Lucent Oak LVP',
-    'Study':'Single-lite glass doors · Cameo carpet',
+    'Study':'Vaulted ceiling · Single-lite glass doors · Cameo carpet',
     'Rear foyer':'Briar drop zone · Calacatta Izaro top · Lucent Oak LVP',
     'Second primary bedroom':'Vaulted ceiling · Cameo carpet',
     'Second primary bath':'North Pier vanity · Carrara Pisa quartz · tiled shower, bi-pass door · Bianco Marble LVT',
@@ -363,7 +363,8 @@ const InteriorDesign=(()=>{
     const fx=60.375,y0=14.25,y1=20.875,parts=[];
     // stone face, banded in three tones so it reads as ledgestone
     const tones=[C.stone,C.stone2,C.stone3];
-    for(let i=0,z=0;z<17.9;i++){const h=.32+((i*7)%3)*.09;for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35);parts.push([fx-.18,y,z,.18,w-.02,h-.02,tones[(i+j)%3]]);y+=w;}z+=h;}
+    const top=yy=>18-Math.max(0,20.9-yy)/3-.02;    // stone to the sloped ceiling (D-1.60): 16'-1 1/2" at the north edge, 18'-2 3/4" at the south
+    for(let i=0,z=0;z<top(y1)+.04;i++){const h=.32+((i*7)%3)*.09;for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y+w)+.04;if(z<t)parts.push([fx-.18,y,z,.18,w-.02,Math.min(h,t-z)-.02,tones[(i+j)%3]]);y+=w;}z+=h;}
     parts.push([fx-.3,y0+.9,1.4,.14,y1-y0-1.8,2.05,C.black]);                                 // firebox surround
     parts.push([fx-.32,y0+1.1,1.5,.03,y1-y0-2.2,1.85,'#2a2e33','glass']);
     parts.push([fx-.34,y0+1.3,1.6,.02,y1-y0-2.6,.35,'#f08a3c','lamp']);                       // flame line

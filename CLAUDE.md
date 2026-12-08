@@ -32,6 +32,15 @@ baseline differences show as warnings, and the screenshots are attached to the r
 
 The same badge works for a person: open the artifact URL with `?check&hour=21&view=car`.
 
+## Primary source
+
+`sources/OH251_CD.pdf` (gitignored: builder-copyrighted and personal, so it stays out of the public repo; copy it back
+into `sources/` in a fresh checkout) is the Tim O'Brien Homes **construction set** for Lot 251 Birchwood, 11/19/2026,
+19 sheets: G-0.00 cover, G-0.10 schedules, A-1.00 foundation, A-2.00 first floor, A-2.50 second floor, A-3.00 roof,
+A-4.00/4.50 elevations, E-1.00 to E-2.50 electrical, D-* details. It supersedes the 8/12/2026 builder set the interior was
+traced from. Check ceilings, vaults, roof shapes and dimensions against it before guessing, and update the
+estimated items in `site/js/sources.js` when it settles them.
+
 ## Notes
 - Night lighting lives in `site/js/world-env3d.js` (windows schedule, headlights, spotlights, spills);
   time and weather in `site/js/world-env.js`.

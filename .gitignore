@@ -1,4 +1,5 @@
 shots/
 node_modules/
 package-lock.json
+sources/*.pdf
 downloads/
