@@ -108,6 +108,13 @@ const InteriorDesign=(()=>{
 
   // ---------------------------------------------------------------- placement helpers
   const items=[];
+  // Things that move or run when used (see house-fixtures.js). parts are plan-space [x,y,z,w,d,h,color,shape] like an item's, z from the level floor.
+  //   kind 'swing'  hinge [x,y,z] and axis 'v' (vertical) | 'x' | 'y' (plan axes), angle in radians (open); the sign decides which way it swings
+  //   kind 'slide'  delta [dx,dy,dz] feet when open
+  //   kind 'toggle' nothing moves: a glow that fades up (hood light, burners)
+  //   kind 'water'  a running tap: spout [x,y,z], floor z
+  //   at [x,y,z] where the visitor aims; on/off are the prompt wording; follow {ids,from} copies another mover's opening
+  const movers=[];
   // An item: parts [x,y,z,w,d,h,color,shape] in plan feet; shape: undefined (box) | 'cyl' | 'glass' | 'lamp' | 'flat'
   function add(level,room,label,prov,parts,opts={}){items.push({level,room,label,prov,parts,...opts});}
   // Furniture is written in local coordinates: u across the front (0..W), v from the back (0) to the front, z up.
@@ -277,13 +284,43 @@ const InteriorDesign=(()=>{
     // backsplash: Mesmerist 3x12 Spirit, 50/50 horizontal, under the uppers and to the ceiling at the hood
     const bs=[[W0,Y0,3.0,.04,Y1-Y0-2.1,1.5,C.backsplash],[W0,at(57.5),4.5,.04,at(87.5)-at(57.5),4.5,C.backsplash]];
     add(M,'kitchen','Backsplash, Mesmerist 3x12 Spirit (50/50, to the ceiling at the hood)','selection',bs);
+    // hood light and cooktop burners (movers)
+    {
+      const yc=(at(57.5)+at(87.5))/2,L=at(87.5)-at(57.5);
+      movers.push({id:'range-hood',kind:'toggle',noun:'range hood',level:M,at:[31.2,yc,5.4],reach:7,cone:34,on:'Turn on range hood',off:'Turn off range hood',sfxOn:'click',sfxOff:'click',parts:[],loop:{kind:'fan',gain:.5},
+        glow:[[W0+.25,yc-L/2+.3,5.5,1.5,L-.6,.05,'#fff1cf','lamp']]});
+      const burners=[];
+      for(const fu of [.28,.72])for(const fv of [.24,.62])burners.push([W0+fv*2.1-.25,yc-L/2+fu*L-.25,3.08,.5,.5,.03,'#ff6a2a','lampcyl']);
+      movers.push({id:'cooktop',kind:'toggle',noun:'cooktop',level:M,at:[31.3,yc,3.4],reach:5,cone:34,on:'Turn on cooktop',off:'Turn off cooktop',sfxOn:'click',sfxOff:'click',parts:[],loop:{kind:'sizzle',gain:.35},hazard:true,hideOff:true,glow:burners});
+    }
     // under-cabinet LED strip
     add(M,'kitchen','LED under-cabinet lighting','selection',[[W0+.9,Y0+.3,4.45,.12,at(57.5)-Y0-.4,.03,C.lampGlow,'lamp'],[W0+.9,at(87.5)+.1,4.45,.12,at(123.5)-at(87.5)-.2,.03,C.lampGlow,'lamp']]);
     // south run: corner, 51" cased opening to the rear foyer, refrigerator with panels, bases to the pantry wall
     const S=26.5,sp=[];
     sp.push(...place(36.0+.06,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                       // REP24 end panel
-    sp.push(...place(37.6,S,'N',3.0,[[0,0,0,3.0,2.35,6.0,C.stainless],[.04,2.35,3.6,1.44,.03,2.35,C.stainless],[1.52,2.35,3.6,1.44,.03,2.35,C.stainless],
-      [.04,2.35,.3,2.92,.03,3.2,C.stainless],[1.38,2.38,3.9,.06,.08,1.6,C.stainlessDark],[1.56,2.38,3.9,.06,.08,1.6,C.stainlessDark],[.6,2.38,3.0,1.8,.08,.06,C.stainlessDark]]));
+    // refrigerator: a hollow cabinet (shelves, crispers, food) with two French doors and a freezer drawer that open (movers)
+    {
+      const WH='#eef1f1',GL='#cfe3e6',dark=C.stainlessDark,fb=37.6,FW=3.0;
+      const food=[[.3,.6,4.1,.4,.4,.8,'#f4f4f0'],[.36,.66,4.9,.28,.28,.08,'#3a6ea5'],[.85,.6,4.1,.35,.35,.75,'#f0a830'],[1.35,.7,4.1,.3,.3,.45,'#b5472f','cyl'],[1.75,.7,4.1,.3,.3,.45,'#6e8f3f','cyl'],
+        [2.15,.5,4.1,.6,.9,.35,'#d9e2e8'],[.4,.5,4.75,.9,.5,.3,'#e8dcc0'],[1.5,.8,4.75,.4,.25,.2,'#f1e08a'],[2.0,.5,4.75,.7,.7,.5,'#c8452b'],
+        [.5,.6,5.35,.8,.7,.5,'#6aa84f'],[1.6,.8,5.35,.3,.3,.9,'#2d5a3a','cyl'],[2.1,.6,5.35,.5,.5,.3,'#8a2b5c']];
+      sp.push(...place(fb,S,'N',FW,[[0,0,0,.1,2.35,6.0,WH],[2.9,0,0,.1,2.35,6.0,WH],[0,0,0,3,.1,6.0,WH],[0,0,5.92,3,2.35,.08,dark],[0,0,0,3,2.35,.3,dark],[0,0,3.5,3,2.25,.1,WH],
+        ...[4.05,4.7,5.3].map(z=>[.1,.25,z,2.8,1.95,.05,GL]),[.15,.3,3.7,1.3,1.9,.3,'#d4e6e0'],[1.55,.3,3.7,1.3,1.9,.3,'#d4e6e0'],...food]));
+      const lightParts=place(fb,S,'N',FW,[[.7,.4,5.84,1.6,.5,.07,'#fff6dc','lamp']]);
+      const door=(id,u0,hingeX,angle,atX)=>{
+        const w=1.48,H=2.35;
+        return {id,kind:'swing',noun:'fridge door',level:M,hinge:[hingeX,S-H,0],axis:'v',angle,at:[atX,S-H-.05,4.7],reach:5.5,cone:32,on:'Open fridge door',off:'Close fridge door',sfxOn:'whoosh',sfxOff:'thunk',
+          parts:place(fb,S,'N',FW,[[u0,H,3.6,w,.03,2.35,C.stainless],[u0,H-.1,3.6,w,.1,2.35,WH],
+            [u0<1?1.38:1.56,H+.03,3.9,.06,.08,1.6,dark],
+            [u0+.06,H-.25,4.1,w-.12,.25,.08,'#d4e6e0'],[u0+.06,H-.25,4.75,w-.12,.25,.08,'#d4e6e0'],[u0+.06,H-.25,5.4,w-.12,.25,.08,'#d4e6e0'],
+            [u0+.2,H-.2,4.18,.3,.2,.7,'#e2b64c','cyl'],[u0+.7,H-.2,4.18,.28,.2,.55,'#a8412c','cyl'],[u0+.3,H-.2,4.83,.35,.2,.5,'#e8e2cf','cyl']])};
+      };
+      movers.push(door('fridge-door-e',.04,39.06,-1.75,38.4),door('fridge-door-w',1.5,36.14,1.75,36.8));
+      movers.push({id:'freezer',kind:'slide',noun:'freezer drawer',level:M,delta:[0,-1.7,0],at:[37.6,S-2.4,2.0],reach:5.5,cone:32,on:'Open freezer drawer',off:'Close freezer drawer',sfxOn:'whoosh',sfxOff:'thunk',
+        parts:place(fb,S,'N',FW,[[.04,2.35,.3,2.92,.03,3.2,C.stainless],[.6,2.38,3.0,1.8,.08,.06,dark],[.12,.2,.45,2.76,2.1,.06,WH],[.12,.2,.5,.06,2.1,.9,WH],[2.82,.2,.5,.06,2.1,.9,WH],[.12,.2,.5,2.76,.06,.9,WH],[.12,2.25,.5,2.76,.1,.9,WH],
+          [.3,.6,.55,.7,.5,.2,'#4f9a4c'],[1.2,.6,.55,.5,.5,.45,'#f1d7e0'],[1.9,.5,.55,.8,.9,.1,'#d9a44a'],[.4,1.3,.55,.6,.7,.3,'#e8c15a'],[1.3,1.4,.55,.9,.5,.25,'#9bbfe0']])});
+      movers.push({id:'fridge-light',kind:'toggle',noUse:true,level:M,hideOff:true,follow:{ids:['fridge-door-e','fridge-door-w'],from:.05},parts:[],glow:lightParts});
+    }
     sp.push(...place(39.18,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));
     sp.push(...place(36.0+1.62,S,'N',3.24,upperRun(3.24,C.briar,{Dp:2.0,z0:6.3})));            // RW3733B over the refrigerator
     sp.push(...place(41.35,S,'N',4.25,baseRun(4.25,C.briar,C.izaro)));
@@ -293,7 +330,7 @@ const InteriorDesign=(()=>{
     // island: DWEP3DISH, RSB36B (Neoroc 60/40, Kohler Bellera faucet), B18TB double trash; 34.25" half wall; 2 ft seating overhang
     const isl=[];
     isl.push(...place(37.875,17.31,'W',6.62,[[0,0,0,6.62,2,.35,C.black],[0,0,.35,6.62,2,2.53,C.briar],
-      [.05,2,.4,1.9,.04,2.4,C.stainless],[.15,2.05,2.5,1.6,.05,.07,C.stainlessDark],             // dishwasher (north end)
+      [.05,2,.4,1.9,.015,2.4,'#c9cfd1'],                                                         // dishwasher tub (north end; the door is a mover)
       [2.0,2,.4,2.9,.04,1.8,C.briar],[2.05,2,2.35,2.8,.04,.45,C.briar],                            // sink base
       [5.0,2,.4,1.55,.04,2.4,C.briar],[5.2,2.04,2.5,1.15,.04,.04,C.nickel]]));                    // trash pull-out
     isl.push([35.75,13.85,2.88,5.0,7.0,.12,C.izaro]);                                            // quartz top over cabinets, half wall and overhang
@@ -301,9 +338,19 @@ const InteriorDesign=(()=>{
     isl.push([36.15,16.0,2.84,1.7,2.65,.05,C.sinkGrey]);                                         // 60/40 bowls (60 side to the right/south)
     isl.push([37.55,17.2,3.0,.14,.14,1.15,C.stainless,'cyl'],[37.0,17.22,4.1,.62,.1,.08,C.stainless]);
     isl.push([37.6,16.2,3.0,.1,.1,.35,C.nickel,'cyl']);                                          // disposal air switch
+    movers.push({id:'kitchen-sink',kind:'water',noun:'kitchen faucet',level:M,spout:[37.05,17.27,4.05],floor:2.95,at:[37.3,17.27,3.9],reach:5.5,cone:34,on:'Turn on kitchen faucet',off:'Turn off kitchen faucet',parts:[],loop:{kind:'water',gain:.6}});
     isl.push([38.75,13.95,0,2.0,6.9,.02,C.izaroVein,'flat']);                                    // shadow line under the overhang
     isl.push([40.55,14.0,0,.12,.12,2.88,C.briar],[40.55,20.5,0,.12,.12,2.88,C.briar]);           // overhang corbel posts
     isl.push([38.75,14.0,0,.06,6.6,2.88,C.briar]);                                               // wood back panel (24WP9634.5)
+    {
+      const dw=parts=>place(37.875,17.31,'W',6.62,parts),WH='#dfe3e4';
+      movers.push({id:'dishwasher',kind:'swing',noun:'dishwasher',level:M,hinge:[35.835,15.0,.4],axis:'y',angle:1.45,at:[35.8,15.0,2.0],reach:6.5,cone:34,on:'Open dishwasher',off:'Close dishwasher (starts a cycle)',sfxOn:'click',sfxOff:'thunk',run:16,runLoop:'wash',
+        parts:dw([[.05,2.0,.4,1.9,.04,2.4,C.stainless],[.05,1.92,.4,1.9,.08,2.4,WH],[.15,2.05,2.5,1.6,.05,.07,C.stainlessDark],[.1,1.96,.45,1.8,.04,.3,'#b7bdbf']])});
+      const rack=[[.2,.4,.55,1.6,1.5,.04,'#aab0b2'],[.2,.4,.55,.04,1.5,.5,'#aab0b2'],[1.76,.4,.55,.04,1.5,.5,'#aab0b2']];
+      for(let i=0;i<6;i++)rack.push([.35+i*.24,.55,.65,.04,1.2,1.0,'#f2f2ee','cyl']);
+      rack.push([.3,1.0,.6,.5,.5,.35,'#7da0b4','cyl'],[1.2,1.0,.6,.45,.45,.3,'#e9d9c0','cyl']);
+      movers.push({id:'dishwasher-rack',kind:'slide',noUse:true,level:M,delta:[-1.3,0,0],follow:{ids:['dishwasher'],from:.4},parts:dw(rack)});
+    }
     add(M,'kitchen','Island: dishwasher, 60/40 sink, double trash; Calacatta Izaro top, 2 ft overhang','drawing',isl,{block:true});
     for(const y of [14.4,16.35,18.3])put(M,'kitchen','Counter stool','design',41.75,y+.65,'W',stool(D_.cognac));
     put(M,'kitchen','Bowl of lemons','design',38.0,19.3,'S',{W:1.2,parts:[[0,0,3.0,1.2,1.2,.3,D_.white,'cyl'],[.2,.2,3.2,.8,.8,.2,'#e6c84c','cyl']]});
@@ -528,6 +575,6 @@ const InteriorDesign=(()=>{
     ...[[20,7],[34,7],[20,18],[34,18],[48,17],[20,30],[38,30],[45,40],[56,40]].map(([x,y])=>({level:'basement',x,y,kind:'bulb',label:'Keyless lamp holder (unfinished basement)',prov:'estimated'})),
   ];
 
-  return {C,D,floorFinish,floorLook,roomNotes,items:()=>items,lights,
+  return {C,D,floorFinish,floorLook,roomNotes,items:()=>items,movers,lights,
     provenance:{selection:'Final selections 11/5/26',drawing:'Cabinet, closet and lighting drawings',design:'Furnishing plan (proposal)',estimated:'Estimated'}};
 })();

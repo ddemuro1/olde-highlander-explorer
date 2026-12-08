@@ -972,6 +972,11 @@ const HouseInterior=(()=>{
       }
     }
 
+    // things that move or run when used: fridge, dishwasher, hood, burners, taps
+    let fixtureMaterials=[];
+    if(HI&&design?.movers&&typeof HouseFixtures!=='undefined')
+      fixtureMaterials=HouseFixtures.build({T,P,Batch,box,cylBox,levelZ:LEVEL_Z,HI,group,defs:design.movers,solid:materials.solid,newLampMaterial}).materials;
+
     // assemble
     const solidMesh=solid.mesh(T,materials.solid),decorMesh=decor.mesh(T,materials.solid),lampMesh=lamps.mesh(T,materials.lamp);
     for(const m of [solidMesh,decorMesh,lampMesh])if(m){m.frustumCulled=false;group.add(m);}
@@ -983,7 +988,7 @@ const HouseInterior=(()=>{
     host.scene.add(group,skinGroup);
     const triangles=[solid,decor,lamps,skin,glass].reduce((n,b)=>n+b.pos.length/9,0)+switches.reduce((n,sw)=>n+(group.children.find(m=>m.material===sw.material)?.geometry.attributes.position.count/3||0),0);
     return {host,scene:host.scene,group,skinGroup,materials,switches,doorRuntime,datum,triangles,lampMaterial:materials.lamp,solidMaterial:materials.solid,glassMaterial:materials.glass,
-      dispose(){host.scene.remove(group,skinGroup);for(const g of [group,skinGroup])g.traverse(m=>{if(m.isMesh)m.geometry.dispose();});for(const m of Object.values(materials))m.dispose();for(const sw of switches)sw.material.dispose();HI?.clear();}};
+      dispose(){host.scene.remove(group,skinGroup);for(const g of [group,skinGroup])g.traverse(m=>{if(m.isMesh)m.geometry.dispose();});for(const m of Object.values(materials))m.dispose();for(const sw of switches)sw.material.dispose();for(const m of fixtureMaterials)m.dispose();HI?.clear();}};
   }
 
   // ------------------------------------------------------------------ lighting hooks

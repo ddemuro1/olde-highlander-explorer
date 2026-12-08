@@ -60,9 +60,43 @@ const HouseInteractives=(()=>{
     whoosh:()=>noise(.5,{gain:.05,freq:900,q:.5})
   };
 
+  // ---- steady sounds (running water, fan, simmer, dishwasher): looped noise through a filter, volume set from outside
+  const LOOPS={water:['bandpass',2600,.35],fan:['lowpass',650,.7],sizzle:['highpass',5200,.5],wash:['bandpass',850,.5]};
+  const loops=new Map();
+  function loopSet(kind,gain){
+    const a=ctx();if(!a||!LOOPS[kind])return;
+    let l=loops.get(kind);
+    if(!l){
+      if(gain<=.001)return;
+      const [type,freq,q]=LOOPS[kind],n=a.sampleRate*2,buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);
+      for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+      const src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+      src.buffer=buf;src.loop=true;f.type=type;f.frequency.value=freq;f.Q.value=q;g.gain.value=0;
+      src.connect(f).connect(g).connect(a.destination);src.start();
+      l={g};loops.set(kind,l);
+    }
+    if(a.state==='suspended')a.resume?.();
+    l.g.gain.setTargetAtTime(Math.max(0,gain),a.currentTime,.1);
+  }
+  const silence=()=>{for(const k of loops.keys())loopSet(k,0);};
+  // 0..1 by how near the visitor is to a point (and on the same level), for steady sounds
+  function proximity(x,y,z){
+    const v=state.view;if(!v)return 0;
+    if(Math.abs(z-v.floor)>7)return 0;
+    const r=Math.hypot(x-v.x,y-v.y,z-v.z);
+    return Math.pow(Math.max(0,Math.min(1,1-(r-2)/20)),1.5);
+  }
+  // while something steady is on, its volume follows the visitor even when no frame is drawing
+  const ambients=new Map();let ambientTimer=0;
+  function ambient(id,fn){
+    if(fn)ambients.set(id,fn);else ambients.delete(id);
+    if(ambients.size&&!ambientTimer)ambientTimer=setInterval(()=>{for(const f of ambients.values())f();},250);
+    else if(!ambients.size&&ambientTimer){clearInterval(ambientTimer);ambientTimer=0;}
+  }
+
   // ---- registry
   function register(def){defs.set(def.id,def);return def;}
-  function clear(){defs.clear();state.target=null;state.promptKey='';hidePrompt();}
+  function clear(){for(const d of defs.values())d.dispose?.();defs.clear();ambients.clear();if(ambientTimer){clearInterval(ambientTimer);ambientTimer=0;}silence();state.target=null;state.view=null;state.promptKey='';hidePrompt();}
 
   // ---- prompt chip, above the room badge. It is a button so a tap works on touch screens.
   function promptEl(){
@@ -115,7 +149,12 @@ const HouseInteractives=(()=>{
     let moving=false;
     for(const d of defs.values())if(d.tick&&d.tick(dt))moving=true;
     state.moving=moving;
-    if(!v||!v.active){state.target=null;hidePrompt();return moving;}
+    const had=state.view;state.view=v&&v.active?v:null;
+    if(!v||!v.active){
+      state.target=null;hidePrompt();
+      if(had){silence();for(const d of defs.values())d.leave?.();}   // left the house: taps and burners switch off
+      return moving;
+    }
     const t=aim(v);
     state.target=t;
     if(t)showPrompt(t.text());else hidePrompt();
@@ -131,7 +170,7 @@ const HouseInteractives=(()=>{
     return true;
   }
 
-  return {register,clear,update,use,get,set,reset,approach,smooth,sfx,tone,noise,
+  return {register,clear,update,use,get,set,reset,approach,smooth,sfx,tone,noise,loopSet,proximity,ambient,
     target:()=>state.target?state.target.id:null,
     moving:()=>state.moving,
     list:()=>[...defs.values()].map(d=>({id:d.id,label:d.label||d.id,x:d.x,y:d.y,z:d.z,text:d.text?.()||''})),

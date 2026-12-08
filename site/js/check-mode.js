@@ -19,6 +19,8 @@
                              and cars stand in the same places every run (for screenshot comparisons)
      &pitch=-20              on foot: look up/down, degrees (positive looks down)
      &look=lamp              inside: aim at the first usable thing whose id contains this (lamp, lights:main|Kitchen, ...)
+     &from=38,21             with look=: stand at this plan position (feet) first
+     &dist=6                 with look=: how many feet from the thing to stand (default 3.4)
      &use=lamp,fridge        inside: use things (comma list of id parts) after aiming, as a visitor pressing F would
      &badge=0                hide the badge (for clean screenshots)
    The time and weather are not saved, so the visitor's own Display settings are untouched.
@@ -94,10 +96,13 @@
         const aimAt=part=>{
           const d=HouseInteractives.list().find(i=>i.id.includes(part));
           if(!d){errors.push('check: nothing to use matching '+part);return null;}
+          const from=(q.get('from')||'').split(',').map(parseFloat);
+          if(from.length===2&&from.every(Number.isFinite)){walkView.point=HouseInterior.planToWorld(from[0],from[1]);walkView.ground=walkFloor(walkView.point);}
           let [px,py]=HouseInterior.worldToPlan(walkView.point),dx=d.x-px,dy=d.y-py;
           const far=Math.hypot(dx,dy);
-          if(far>3.8){   // step up to the thing, as a visitor would
-            px=d.x-dx/far*3.4;py=d.y-dy/far*3.4;dx=d.x-px;dy=d.y-py;
+          const stand=parseFloat(q.get('dist'))||3.4;
+          if(Math.abs(far-stand)>.4){   // step up to (or back from) the thing
+            px=d.x-dx/far*stand;py=d.y-dy/far*stand;dx=d.x-px;dy=d.y-py;
             walkView.point=HouseInterior.planToWorld(px,py);walkView.ground=walkFloor(walkView.point);
           }
           walkView.yaw=Math.atan2(dx,dy);
