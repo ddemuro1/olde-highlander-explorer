@@ -418,7 +418,6 @@ const InteriorDesign=(()=>{
     parts.push([fx-.34,yc-uw/2+.4,zb+.1,.02,uw-.8,.3,'#f08a3c','lamp']);                      // flame line
     parts.push([fx-.95,y0-.2,4.04,.95,y1-y0+.4,.46,C.cocoa]);                                 // box mantel, top at 4.5
     add(M,'great room','Fireplace: Dimplex Ignite XL, Arizona Drystack to ceiling, Marsh Cocoa mantel','selection',parts,{block:true});
-    add(M,'great room','Mantel styling','design',[[fx-.7,y0+.6,4.5,.5,.5,1.1,D_.cream,'cyl'],[fx-.7,y1-1.0,4.5,.4,.4,.8,D_.ebony,'cyl']]);
     put(M,'great room','Television 65"','design',fx-.18,yc,'W',tv(65*.8716/12,4.85));   // 65" 16:9, wall-mounted above the mantel
   }
   put(M,'great room','Sofa, oatmeal performance linen','design',49.6,17.55,'E',sofa(8.2,D_.oatmeal));
