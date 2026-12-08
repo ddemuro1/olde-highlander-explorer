@@ -40,8 +40,7 @@ const InteriorDesign=(()=>{
     stainless:'#b4b7b8', stainlessDark:'#8e9294', black:'#232324', nickel:'#c3c4c0',
     sinkGrey:'#6f7274',      // Neoroc 60/40, CM4 matte grey
     porcelain:'#f6f5f1',
-    stone:'#bea98a', stone2:'#a8946f', stone3:'#cdb998',   // Arizona Drystack (color sheet 11.5.26; Tim O'Brien gallery photo): warm sand-tan stacked ledge above the mantel
-    stoneLo:'#dcd0ba', stoneLo2:'#c9bba3', stoneLo3:'#e9e0cf',   // the same stone reads lighter and creamier below the mantel
+    stone:'#cdb996', stone2:'#b6a17f', stone3:'#dccbae',   // Arizona Drystack (color sheet 11.5.26; Tim O'Brien gallery photo): warm sand-tan stacked ledge, one blend top to bottom
     cocoa:'#4a3427',         // Marsh Cocoa mantel; MS-Cocoa stair cap and breadloaf handrail
     iron:'#1f1f20',          // wrought iron balusters, satin black
     laminate:'#f2f1ec',      // Tailored Closet laminate, white
@@ -409,7 +408,7 @@ const InteriorDesign=(()=>{
   {
     const fx=60.375,y0=14.25,y1=20.875,parts=[],D=.85,F=fx-D;      // F = x of the stone face; the bump-in projects D ft from the wall at fx
     // stone, banded in three tones so it reads as stacked ledgestone: the face, then returns up both sides of the bump-in
-    const tones=[C.stone,C.stone2,C.stone3],lo=[C.stoneLo,C.stoneLo2,C.stoneLo3],tn=(z,k)=>(z<4.6?lo:tones)[k%3];
+    const tones=[C.stone,C.stone2,C.stone3],tn=(z,k)=>tones[k%3];
     const top=yy=>18-Math.max(0,20.9-yy)/3-.02;    // stone to the sloped ceiling (D-1.60): 16'-1 1/2" at the north edge, 18'-2 3/4" at the south
     for(let i=0,z=0;z<top(y1)+.04;i++){const h=.2+((i*7)%3)*.07;
       for(let j=0,y=y0;y<y1-.01;j++){const w=Math.min(y1-y,1.1+((i*5+j*3)%4)*.35),t=top(y+w)+.04;if(z<t)parts.push([F,y,z,.18,w-.02,Math.min(h,t-z)-.02,tn(z,i+j)]);y+=w;}
