@@ -236,7 +236,9 @@ const HouseInterior=(()=>{
     if(BST){
       for(const r of [BST.run1,BST.run2])if(rectHas(R(r),x,y))out.push(flightZ.run(r,x));
       if(rectHas(R(BST.landing),x,y))out.push(BST.landing.z);
-      if(inside([x,y],BS.outline))out.push(BASE_Z);
+      // the foundation's outer face runs a little past the first-floor walls (under the front stoop), so the basement
+      // floor counts only under the house itself; otherwise the front door's threshold reads as a 10 ft drop
+      if(inside([x,y],BS.outline)&&inside([x,y],outline))out.push(BASE_Z);
     }
     if(!(HOLE&&rectHas(HOLE,x,y))){
       const room=roomAt(x,y);
