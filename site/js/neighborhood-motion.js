@@ -710,7 +710,7 @@ const NeighborhoodMotion=(()=>{
        focus ({x,y}: where the viewer is, so nearby homes are a little livelier). Omitted, it is the
        busy-hour scene with no cap. */
     function sample(time,layers,{player=null,held=none,paused=none,density={}}={}){
-      const walkerScale=density.walkerScale??1;
+      const walkerScale=(density.walkerScale??1)*.75;
       const shown=item=>Boolean(layers[item.layer||'streets'])&&!(item.walker&&item.rank>walkerScale);
       const env0={held,paused,carScale:density.carScale,cap:density.cap,trips:density.trips,focus:density.focus};
       if(last===null||time<last-.01||time-last>3){
@@ -855,6 +855,20 @@ const NeighborhoodMotion=(()=>{
     box(0,shift,.56,.53,cycling?4.30:4.67,cycling?4.91:5.49,[skin,'#ab8168']);
     box(0,shift,.61,.57,cycling?4.75:5.36,cycling?5.08:5.61,
       cycling?['#9a995f','#807c52']:[actor.hair||'#473a35',actor.hair||'#3b3432']);
+    // A friendly Mii-like face on the front of the head: big dark eyes with a glint, rosy cheeks, a smile.
+    {
+      const h0=cycling?4.30:4.67,h1=cycling?4.91:5.49,H=h1-h0,fy=shift+.272;
+      const quad=(r,z,w,h,tint)=>face([[r-w/2,fy,z],[r+w/2,fy,z],[r+w/2,fy,z+h],[r-w/2,fy,z+h]],tint);
+      const ink='#2a2220',glint='#f4eee6',blush=actor.blush||'#e79a8c';
+      if(!cycling)box(0,shift+.2,.60,.2,h1-.17*H-.06,h1-.02,[actor.hair||'#473a35',actor.hair||'#3b3432']);
+      for(const side of [-1,1]){
+        quad(side*.145,h0+H*.50,.095,.13*H+.03,ink);
+        quad(side*.145+.018,h0+H*.50+.13*H*.5+.015,.04,.04,glint);
+        quad(side*.215,h0+H*.27,.095,.10*H,blush);
+        quad(side*.105,h0+H*.235,.035,.05,ink);
+      }
+      quad(0,h0+H*.19,.14,.035,ink);
+    }
     for(const side of [-1,1]){
       const gait=swing*side;
       if(cycling){
@@ -888,7 +902,7 @@ const NeighborhoodMotion=(()=>{
   function webGL(T){
     const geometry=new T.BufferGeometry();
     const buffers=['position','color'].map(name=>{
-      const attribute=new T.BufferAttribute(new Float32Array(240000),3).setUsage(T.DynamicDrawUsage);
+      const attribute=new T.BufferAttribute(new Float32Array(360000),3).setUsage(T.DynamicDrawUsage);
       geometry.setAttribute(name,attribute);return attribute;
     });
     // Lamp lenses (lit headlights and taillights) keep their full color at night: the night dimming in
