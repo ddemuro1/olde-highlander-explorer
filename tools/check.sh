@@ -30,5 +30,7 @@ else
   run inside-great    "hour=13&view=inside:great&graphics=high&t=150"
   run inside-loft     "hour=21&view=inside:loft&graphics=high&t=150"
   run inside-basement "hour=13&view=inside:basement&graphics=high&t=150"
+  run inside-club-entry "hour=13&view=inside:club-entry&graphics=high&t=150"
+  run inside-club-fire  "hour=20&view=inside:club-fire&graphics=high&t=150"
 fi
 exit $status
