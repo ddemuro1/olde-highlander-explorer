@@ -66,6 +66,24 @@ const Neighbors=(()=>{
     }).join('; ');
   }
 
+  // ---- time of year and town (data/local-calendar.js) ----
+  const townLabel='What’s going on in town?';
+  function townWords(){
+    if(typeof localHappenings!=='function')return '';
+    const h=localHappenings();
+    return 'TIME OF YEAR AND TOWN (Oconomowoc, the nearby city): today is '+h.date+'. '+h.season+
+      ' Around this time every year: '+h.usual.join('; ')+'. Coming in '+h.nextMonth+': '+h.usualNext.join('; ')+'.'+
+      (h.dated.length?' Local news and events: '+h.dated.map(e=>'['+e.when+'] '+e.text).join('; ')+'.':'')+'\n';
+  }
+  // The written answer: the nearest dated item, else one of this month's usual events.
+  function townNews(){
+    if(typeof localHappenings!=='function')return 'Oh, the usual. Shoveling, mostly.';
+    const h=localHappenings(),soon=h.dated.find(e=>e.when!=='just happened')||h.dated[0];
+    if(soon)return (soon.when==='just happened'?'Did you catch it? ':soon.when==='happening now'?'Don’t miss it! ':'Have you heard? ')+
+      soon.text+'.';
+    return 'This time of year? '+h.usual[0]+'. '+h.season.split(':')[0]+', you know how it is.';
+  }
+
   // ---- conversation ----
   function open(actor){
     const persona=personaOf(actor);
@@ -88,7 +106,8 @@ const Neighbors=(()=>{
   function starterChips(){
     const p=talk.persona,chips=p.topics.filter(([label])=>!talk.used.has(label)).map(([label])=>({label}));
     if(p.invite&&!talk.used.has('invite'))chips.splice(Math.min(2,chips.length),0,{label:p.invite.label,invite:true});
-    return chips.slice(0,3);
+    if(!talk.used.has(townLabel))chips.splice(Math.min(3,chips.length),0,{label:townLabel,town:true});
+    return chips.slice(0,4);
   }
   async function choose(chip){
     if(!talk||talk.busy||talk.ended)return;
@@ -105,6 +124,7 @@ const Neighbors=(()=>{
     const p=talk.persona;
     let line;
     if(chip.invite)line=p.invite.line;
+    else if(chip.town)line=townNews();
     else line=(p.topics.find(([label])=>label===chip.label)||[])[1]||
       pick(['Ha! You lost me there. Ask me something else?','Hmm, couldn’t tell you. But it’s a nice day for a walk, isn’t it?']);
     talk.turns.push({role:'assistant',content:line});
@@ -121,6 +141,7 @@ const Neighbors=(()=>{
       'near Oconomowoc, Wisconsin. The player is a visitor exploring on foot and has stopped to chat.\n\n'+
       'CHARACTER: '+p.name+' ('+p.role+'). '+p.bio+'\nSPEAKING STYLE: '+p.voice+'\n'+
       'RIGHT NOW: '+weatherWords()+'. You are '+p.doing+', near '+talk.place+'.\n'+
+      townWords()+
       'NEARBY: '+surroundings(walkView.point)+'.\n'+
       'HISTORY: '+(meeting.first?'This is your first time meeting the player.':'You have met the player '+(meeting.times-1)+' time(s) before.'+
         (note?' Last time, the player said: "'+note+'"':''))+'\n'+
@@ -129,9 +150,11 @@ const Neighbors=(()=>{
       'homesites with Menu → Find a lot & tour.\n\n'+
       'RULES: Stay in character: warm, funny, family-friendly. Keep each reply to 1-3 short sentences, under 55 words. '+
       'You are fictional: never present yourself as a real resident and never give real names, addresses, prices or facts about '+
-      'real people or real homes; for those, say you only know neighborhood chatter and suggest the Find a lot menu. '+
+      'real people or real homes (public events in the notes below are fine to mention); for those, say you only know neighborhood chatter and suggest the Find a lot menu. '+
       'Do not ask for personal information. Do not mention being an AI unless sincerely asked. If the player is rude, stay kind '+
-      'and wrap up. When the conversation reaches a natural goodbye, end your line with [[bye]]. '+invite+'\n\n'+
+      'and wrap up. Bring up the season or a local happening only when it fits, the way neighbors chat, and be casual about '+
+      'details; never invent events, dates or news beyond the TIME OF YEAR AND TOWN notes. Stay away from politics. '+
+      'When the conversation reaches a natural goodbye, end your line with [[bye]]. '+invite+'\n\n'+
       'FORMAT: your spoken line only, then a line containing just ---, then 2 or 3 short things the player might say next '+
       '(at most 6 words each), one per line, no numbering.';
   }
