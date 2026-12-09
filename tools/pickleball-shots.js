@@ -189,6 +189,48 @@ let serveSideErrors=0;
   check('best of 3: two games win the match',state.phase==='done'&&state.games.join('-')==='2-1',state.games.join('-'));
 }
 check('the server always starts from the correct side (right on even scores)',serveSideErrors===0,`${serveSideErrors} wrong`);
+// 7b. Doubles: 0-0-2 start, second server, side outs, the serving team swapping courts, the receiver diagonal.
+{
+  const engine=Pickleball.match('match',rng(9),{scoring:'sideout11',format:'doubles'}),{state}=engine;
+  const call=()=>state.score[state.server]+'-'+state.score[1-state.server]+'-'+state.serverNumber;
+  let placement=0;
+  const decideD=winner=>{
+    decide(engine,winner);
+    state.after=1;engine.hitDown();
+    // Server in its own court; the receiver diagonally across at the baseline, the receiver's partner at the kitchen.
+    const server=state.players[state.serverPlayer],receivers=state.players.filter(o=>o.team!==state.server);
+    const receiver=receivers.find(o=>Math.sign(o.x)===-Math.sign(server.x)),other=receivers.find(o=>o!==receiver);
+    if(!receiver||Math.abs(receiver.y)<20||Math.abs(other.y)>9||Math.abs(server.y)<20)placement++;
+    state.phase='point';state.after=1;
+  };
+  state.phase='point';state.after=1;
+  check('doubles: four players, and a game starts at 0-0-2 with you serving',state.players.length===4&&call()==='0-0-2'&&state.serverPlayer===0,call());
+  decideD(0);
+  check('doubles: the serving team scores and swaps courts',call()==='1-0-2'&&state.serverPlayer===0&&state.right[0]===2,call());
+  decideD(1);
+  check('doubles: at 0-0-2 a lost rally is a side out to the opponents\' right-court player',
+    state.server===1&&call()==='0-1-1'&&state.serverPlayer===state.right[1],call()+' server '+state.serverPlayer);
+  const first=state.serverPlayer;
+  decideD(0);
+  check('doubles: losing with the first server passes the serve to the partner',state.server===1&&call()==='0-1-2'&&state.serverPlayer===(first===1?3:1),call());
+  decideD(0);
+  check('doubles: losing with the second server is a side out (your partner, now on the right, serves)',
+    state.server===0&&call()==='1-0-1'&&state.serverPlayer===2,call()+' server '+state.serverPlayer);
+  for(let i=0;i<6;i++)decideD(i%3?0:1);
+  check('doubles: the server and receiver stand in the right places every point',placement===0,`${placement} wrong`);
+}
+{
+  // Down the middle the player with the forehand there takes it; otherwise whoever covers that half.
+  const engine=Pickleball.match('match',rng(9),{format:'doubles'}),{state}=engine;
+  const owner=x=>{
+    Object.assign(state.players[0],{x:4.5,y:-16,vx:0,vy:0});Object.assign(state.players[2],{x:-4.5,y:-16,vx:0,vy:0});
+    state.phase='rally';
+    engine.physics.launch(1,{x:0,y:16,z:2.5},[x,15],{label:'Drive',speed:30,depth:15,flight:.9,spin:0},.6,3,1.1);
+    return state.ball.owner;
+  };
+  check('doubles: a ball down the middle goes to the forehand there (the left player)',owner(0)===2,'owner '+owner(0));
+  check('doubles: a ball to either half goes to the player covering it',owner(-7)===2&&owner(7)===0,`left ${owner(-7)}, right ${owner(7)}`);
+}
 // 8. Momentum: perfect shots fill it, a lost rally knocks it back.
 {
   const engine=Pickleball.match('match',rng(9),{scoring:'rally21'}),{state}=engine;

@@ -62,9 +62,14 @@ estimated items in `site/js/sources.js` when it settles them.
   `random`), renderer and dialog. `node tools/pickleball-sim.js` plays it headless against a scripted player
   (`--assist full|partial|off`, `--skill pro|club|rookie` for the scripted player, `--cpu rookie|club|pro|elite|all`
   and `--style allcourt|banger|dinker` for the opponent, `--scoring`/`--length` for the match format, `--mode practice`
-  to test serves) and reports rally
+  to test serves, `--format doubles` for doubles) and reports rally
   lengths, timing grades, serve grades, how points end and how well the early read (the meter shown from the
   opponent's hit) predicted contact; use it to check gameplay tuning before publishing.
+  Doubles (`format:'doubles'`, the dialog's Doubles mode): players 0 and 2 are the person and the AI partner, 1 and 3 the
+  opponents (`team` = index%2). `ball.hitter` is the team, `ball.by` the player, `ball.owner` who should take it (`firstToBall()`:
+  whoever gets there first, the forehand down the middle; the opponents re-check in flight). Every AI player runs `aiTurn()`.
+  Serving: `serverPlayer`, `serverNumber` (games start at 0-0-2) and `right[team]` (who is in the right court; the serving team
+  swaps when it scores). Doubles balance is still player-friendly (a matching level wins about half in singles, more in doubles).
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
   should win about half its points (rookie/rookie and club/club are near 48%).
   The Pace setting (`picklePaces`) only scales the renderer's clock, so the engine and these tools are unaffected.

@@ -1,5 +1,5 @@
 /* Olde Highlander Explorer: pickleball.js. Loaded in order by index.html; classic script sharing global scope. */
-/* Singles pickleball. World coordinates and motion are in feet. */
+/* Singles and doubles pickleball. World coordinates and motion are in feet. */
 const Pickleball=(()=>{
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const gravity=32.2,radius=.12,reach=3.85,swingTime=.44,diveTime=.92;
@@ -59,16 +59,32 @@ const Pickleball=(()=>{
     dinker:{label:'Dinker',dink:1.5,drive:.7,lob:1.25,slice:.3,net:.95,speedup:.3}
   };
   function match(mode='match',random=Math.random,options={}){
-    const player=(x,y)=>({x,y,vx:0,vy:0,swing:0,form:'forehand',style:'drive',step:0,dive:null,strokePose:null,volleyUntil:0,stamina:1});
-    const state={mode,phase:'ready',score:[0,0],server:0,players:[player(4,-23),player(-4,23)],
+    // Players by index: 0 is the person playing, 1 the opponent; in doubles 2 is the partner and 3 the second
+    // opponent. team is index%2 (0 near, 1 far).
+    const player=(x,y,index)=>({x,y,vx:0,vy:0,swing:0,form:'forehand',style:'drive',step:0,dive:null,strokePose:null,volleyUntil:0,stamina:1,
+      index,team:index%2,plan:{net:false}});
+    const doubles=options.format==='doubles'&&mode!=='practice';
+    const state={mode,format:doubles?'doubles':'singles',phase:'ready',score:[0,0],server:0,
+      // Doubles: which player serves (serverPlayer), first or second server, and who stands in each team's
+      // right-hand court (the serving team swaps when it scores). A game starts at 0-0-2: one server only.
+      serverPlayer:0,serverNumber:doubles?2:1,right:[0,1],
+      players:doubles?[player(4,-23,0),player(-4,23,1),player(-4,-23,2),player(4,23,3)]:[player(4,-23,0),player(-4,23,1)],
       ball:null,shot:'drive',power:0,charge:0,returns:0,streak:0,after:0,feedback:'',feedbackTime:0,
       message:'Serve to begin.',clock:0,events:[],setup:'',target:null,meter:null,preparePose:null,result:null,
       assist:assists[options.assist]!==undefined?options.assist:'full',serveMeter:null,serveGrade:'',lastFootwork:1,
       level:levels[options.level]?options.level:'club',style:styles[options.style]?options.style:'allcourt',
       scoring:scorings[options.scoring]?options.scoring:'sideout11',length:lengths[options.length]?options.length:'one',
       games:[0,0],gameServer:0,momentum:0,zone:false,cpuRun:0};
-    // The opponent's plan for the current point: whether it is heading to the kitchen line.
-    let plan={net:false};
+    const mateOf=index=>state.players.find(o=>o.team===index%2&&o.index!==index)?.index??index;
+    // Who on a team should take a ball arriving at x: each player covers their half; down the middle (within
+    // about a foot of the gap between them) the player with the forehand there takes it.
+    function ownerOf(team,x){
+      const mates=state.players.filter(o=>o.team===team);
+      if(mates.length===1)return mates[0].index;
+      const [a,c]=mates,mid=(a.x+c.x)/2,right=team===0?1:-1;
+      if(Math.abs(x-mid)<1.2)return (a.x-c.x)*right<0?a.index:c.index;
+      return (x-mid)*(a.x-c.x)>0?a.index:c.index;
+    }
     let intent=null,stance=null,shotClock=0,pointer=null,diveUntil=0;
     let aimX=0,aimDepth=0;
     // Analog input from a gamepad or touch stick, added to the keys. Values are -1 to 1, y toward the net.
@@ -99,16 +115,30 @@ const Pickleball=(()=>{
     // The server stands in their right-hand court on an even score and their left on an odd one. The near
     // player faces +y, so their right is +x; the far player faces -y, so theirs is -x. The receiver is
     // diagonally across, which puts both players on the same world side.
+    // Doubles: each team's players stand in their right and left courts; the server serves from their own
+    // court to the receiver diagonally across. The server's partner waits at the baseline, the receiver's at
+    // the kitchen line.
     function servePositions(){
-      const x=(state.score[state.server]%2?-1:1)*4.5;
-      return [[x,-22.5],[-x,22.5]];
+      if(state.players.length===2){
+        const x=(state.score[state.server]%2?-1:1)*4.5;
+        return [[x,-22.5],[-x,22.5]];
+      }
+      const T=state.server,sp=state.serverPlayer,serveCourt=sp===state.right[T]?1:-1,spots=[];
+      for(const pl of state.players){
+        const t=pl.team,court=pl.index===state.right[t]?1:-1,receiverPartner=t!==T&&court!==serveCourt;
+        spots[pl.index]=[(t===0?court:-court)*(t===T&&pl.index!==sp?5:4.5),(t===0?-1:1)*(receiverPartner?7.7:22.5)];
+      }
+      return spots;
     }
     function placePlayers(){
-      const [[x0,y0],[x1,y1]]=servePositions();
+      const spots=servePositions();
       const reset={vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0,walking:false,react:null};
-      Object.assign(state.players[0],{x:x0,y:y0,...reset});
-      Object.assign(state.players[1],{x:x1,y:y1,...reset});
-      pointer=null;diveUntil=0;aimX=0;aimDepth=0;state.serveMeter=null;state.serveSwing=null;state.target=null;plan={net:false};
+      for(const pl of state.players){
+        Object.assign(pl,{x:spots[pl.index][0],y:spots[pl.index][1],...reset});
+        // The opponent's plan for the point: whether it is heading to the kitchen line.
+        pl.plan={net:Math.abs(pl.y)<11};
+      }
+      pointer=null;diveUntil=0;aimX=0;aimDepth=0;state.serveMeter=null;state.serveSwing=null;state.target=null;
       // A breather between points gives back some stamina.
       for(const pl of state.players)pl.stamina=Math.min(1,pl.stamina+.22);
     }
@@ -142,9 +172,8 @@ const Pickleball=(()=>{
       state.lastRally=state.ball?state.ball.stroke+1:0;
       state.phase='point';state.streak=0;state.after=0;
       clearShot();
-      // Reactions (drawing only): the winner pumps a fist, the loser drops the head.
-      state.players[winner].react={kind:'win',at:state.clock};
-      state.players[1-winner].react={kind:'lose',at:state.clock};
+      // Reactions (drawing only): the winners pump a fist, the losers drop the head.
+      for(const pl of state.players)pl.react={kind:pl.team===winner?'win':'lose',at:state.clock};
 
       const playerWon=winner===0,format=scorings[state.scoring];
       // Momentum: winning rallies builds it, losing one costs a lot. The opponent's run counts rallies won.
@@ -153,50 +182,69 @@ const Pickleball=(()=>{
       else{state.cpuRun++;shiftMomentum(-.45);}
       const scored=state.mode==='match'&&(format.rally||winner===state.server);
       state.result={playerWon,scored};
-      let gameOver=false;
+      let gameOver=false,second=false;
+      const doubles=state.players.length>2;
       if(state.mode==='match'){
-        const sideOut=winner!==state.server;
+        let sideOut=winner!==state.server;
         if(scored){
           state.score[winner]++;
           if(state.score[winner]>=format.to&&state.score[winner]-state.score[1-winner]>=2)gameOver=true;
         }
-        if(sideOut)state.server=winner;
+        if(doubles&&!format.rally&&sideOut&&state.serverNumber===1){
+          // Doubles: the first server's partner serves before the serve passes to the other team.
+          sideOut=false;second=true;state.serverNumber=2;state.serverPlayer=mateOf(state.serverPlayer);
+        }
+        // The serving team swaps courts each time it scores.
+        if(doubles&&scored&&winner===state.server)state.right[winner]=mateOf(state.right[winner]);
+        if(sideOut){state.server=winner;state.serverNumber=1;}
         if(gameOver){
           state.games[winner]++;
           if(state.games[winner]>=lengths[state.length].games)state.phase='done';
           else{
             // Next game: scores reset and the other player opens the serving.
             state.lastGame=[...state.score];state.score=[0,0];
-            state.gameServer=1-state.gameServer;state.server=state.gameServer;
+            state.gameServer=1-state.gameServer;state.server=state.gameServer;state.serverNumber=doubles?2:1;
           }
         }
+        // A new serving team starts from its right court (rally scoring: the court that matches its score).
+        if(!doubles)state.serverPlayer=state.server;
+        else if(sideOut||gameOver){
+          const right=state.right[state.server];
+          state.serverPlayer=format.rally&&state.score[state.server]%2?mateOf(right):right;
+        }
+        state.secondServer=second;
         state.feedback=state.phase==='done'?(playerWon?'Match won':'Opponent wins the match'):
           gameOver?(playerWon?'Game won':'Game to the opponent'):
-          scored?(playerWon?'Point won · +1':'Opponent scores · +1')+(format.rally&&sideOut?' · serve':''):'Side out';
+          scored?(playerWon?'Point won · +1':'Opponent scores · +1')+(format.rally&&sideOut?' · serve':''):second?'Second server':'Side out';
       }else{
         state.server=0;
         state.feedback=playerWon?'Rally won':'Rally lost';
       }
       if(enteredZone)state.feedback+=' · In the zone';
-      if(state.phase==='done')state.players[winner].react.final=true;
+      if(state.phase==='done')for(const pl of state.players)if(pl.team===winner)pl.react.final=true;
       const next=state.phase==='done'?'':state.mode==='practice'?' Serve again when ready.':
-        (gameOver?' Game '+(state.games[0]+state.games[1]+1)+'.':'')+(state.server===0?' Your serve.':' Opponent serves next.');
+        (gameOver?' Game '+(state.games[0]+state.games[1]+1)+'.':'')+(state.serverPlayer===0?' Your serve.':state.serverPlayer===2?' Your partner serves.':
+          doubles?' Opponents serve.':' Opponent serves next.');
       state.message=state.feedback+'. '+reason+'.'+next+(state.cpuRun===3&&state.mode==='match'&&!gameOver?' The opponent is on a run.':'');
       signal(playerWon?'clap':'point');
     }
     function flightTime(from,x,y,shot,power){
       return clamp(Math.hypot(x-from.x,y-from.y)/(shot.speed*(.82+.29*power)),shot.flight,2.12);
     }
-    function launch(hitter,from,target,shot,power,stroke,airTime){
+    // hitter is the team that hits; by is the player (the same index in singles).
+    function launch(hitter,from,target,shot,power,stroke,airTime,by=hitter){
       const side=hitter===0?1:-1,x=target[0],y=target[1]*side;
       const t=airTime??(stroke===0?1.3:flightTime(from,x,y,shot,power));
       const g=lift(shot.spin,Math.hypot(x-from.x,y-from.y)/t);
       state.ball={x:from.x,y:from.y,z:from.z,vx:(x-from.x)/t,vy:(y-from.y)/t,
-        vz:(radius-from.z+.5*g*t*t)/t,hitter,stroke,bounces:0,land:[x,y],rot:0,
+        vz:(radius-from.z+.5*g*t*t)/t,hitter,by,stroke,bounces:0,land:[x,y],rot:0,
         spin:shot.spin,kind:shot.label.toLowerCase(),serveSide:Math.sign(from.x),trail:[]};
-      const player=state.players[hitter];
-      // The other player split-steps as the ball is struck: a small hop that lands balanced and ready.
-      state.players[1-hitter].splitAt=state.clock;
+      const player=state.players[by];
+      // Who should take it: the receiver diagonally across for a serve; in doubles whoever can reach it first
+      // (the forehand down the middle when it is close), otherwise whoever covers where it lands.
+      state.ball.owner=stroke===0||state.players.length===2?ownerOf(1-hitter,stroke===0?-from.x:x):firstToBall(1-hitter,state.ball);
+      // The other side split-steps as the ball is struck: a small hop that lands balanced and ready.
+      for(const o of state.players)if(o.team!==hitter)o.splitAt=state.clock;
       if(stroke>1&&!from.bounces)player.volleyUntil=state.clock+swingTime;
       player.swing=swingTime;
       player.form=stroke===0?'serve':(from.x-player.x)*side<0?'backhand':'forehand';
@@ -228,8 +276,8 @@ const Pickleball=(()=>{
     }
     function serve(fill=serveTap*.5){
       if(state.phase!=='ready')return;
-      const hitter=state.server,p=state.players[hitter],side=hitter===0?1:-1;
-      const type=serveTypes[hitter===0?state.shot:'drive']??serveTypes.drive,grade=serveGrade(fill);
+      const hitter=state.server,p=state.players[state.serverPlayer],side=hitter===0?1:-1,mine=state.serverPlayer===0;
+      const type=serveTypes[mine?state.shot:'drive']??serveTypes.drive,grade=serveGrade(fill);
       state.serveSwing=null;
       const from={x:p.x,y:p.y+side*.38,z:2.15};
       let [x,y]=serveTarget(p,fill);
@@ -244,14 +292,14 @@ const Pickleball=(()=>{
       const natural=clamp(Math.hypot(x-from.x,y*side-from.y)/speed,type.flight*(perfect?.94:1),2.2);
       let flight=Math.max(natural,safeFlight(from,x,y,type.margin,type.spin));
       state.feedback='';state.result=null;state.message='Let the serve and return bounce.';
-      launch(hitter,from,[x,y],{label:'serve',speed,depth:y,flight:type.flight,spin:type.spin},power,0,flight);
+      launch(hitter,from,[x,y],{label:'serve',speed,depth:y,flight:type.flight,spin:type.spin},power,0,flight,p.index);
       if(grade==='Soft serve'&&fill<.25&&random()<.55){
         // Barely charged: the serve dies into the net.
         const b=state.ball,fraction=-from.y/(b.land[1]-from.y),time=flight*fraction;
         b.vz=(netHeight(from.x+(x-from.x)*fraction)-.5-from.z+.5*gOf(b)*time*time)/time;
       }
       state.ball.serveType=type.label;
-      if(hitter===0){
+      if(mine){
         // A well-struck serve draws a weaker return; a soft one invites the opponent to attack.
         state.ball.replyQuality=perfect||grade==='Big serve'?'weak':safe||grade==='Soft serve'?'strong':undefined;
         state.serveGrade=grade;state.feedback=grade==='Safe serve'?type.label:grade;state.feedbackTime=state.clock+1.1;
@@ -268,7 +316,7 @@ const Pickleball=(()=>{
       if(state.serveMeter)state.serveMeter.released=true;
     }
     function startServeCharge(){
-      if(state.phase!=='ready'||state.server!==0||state.serveMeter||state.serveSwing)return;
+      if(state.phase!=='ready'||state.serverPlayer!==0||state.serveMeter||state.serveSwing)return;
       state.serveMeter={fill:0,ideal:serveIdeal,max:serveMax,rate:1/serveFillTime,grade:''};
       state.message='Release in the gold.';
     }
@@ -600,10 +648,10 @@ const Pickleball=(()=>{
       if(!option)return false;
       b.diveAttempted=true;
       p.dive=option;p.swing=0;
-      if(side===-1){
+      if(p===state.players[0]){
         pointer=null;diveUntil=0;clearShot();
         state.message='Diving for the ball…';
-      }else state.message='Opponent dives for the ball…';
+      }else state.message=p.team===0?'Your partner dives for the ball…':'Opponent dives for the ball…';
       signal('dive');
       return true;
     }
@@ -648,7 +696,7 @@ const Pickleball=(()=>{
         // Erne put-away: hard and angled, from outside the post. Aim steers it along the line or across.
         const s=Math.sign(p.x),x=clamp(s*(6.4+aimX*s*2.4)+(random()-.5)*1.2,-9.3,9.3),y=clamp(9.5+aimDepth*3+random()*1.5,7,15);
         const flight=Math.max(.42,safeFlight(b,x,y,.12,shots.drive.spin),flightTime(b,x,y,shots.drive,1)*.8);
-        launch(hitter,b,[x,y],shots.drive,1,b.stroke+1,flight);
+        launch(hitter,b,[x,y],shots.drive,1,b.stroke+1,flight,p.index);
         state.ball.replyQuality='weak';state.ball.special='erne';
         p.dive.saved=true;
         state.returns++;state.streak++;
@@ -660,7 +708,7 @@ const Pickleball=(()=>{
       // A diving save pops up somewhere random in the far court, from the kitchen's edge to deep.
       const x=(random()*2-1)*8,y=8.5+random()*11.5;
       const flight=Math.max(flightTime(b,x,-side*y,shots.lob,.40),safeFlight(b,x,y,1.25,shots.lob.spin));
-      launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight);
+      launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight,p.index);
       if(hitter===0)state.ball.replyQuality='attack';
       p.dive.saved=true;state.rallyDive=hitter===0?'player':'cpu';
       if(hitter===0){state.returns++;state.streak++;}
@@ -675,11 +723,12 @@ const Pickleball=(()=>{
         // This press only moves on to the next point; the serve starts with the next press, so tapping
         // through the point summary never fires a serve by accident.
         state.phase='ready';state.after=0;state.result=null;state.feedback='';placePlayers();
-        state.message=state.server===0?'Your serve. Aim, then hold a shot key to charge.':'Receive from the baseline.';
+        state.message=state.serverPlayer===0?'Your serve. Aim, then hold a shot key to charge.':
+          state.serverPlayer===2?'Your partner serves.':'Receive from the baseline.';
         return;
       }
       if(state.phase==='ready'){
-        if(state.server===0)startServeCharge();
+        if(state.serverPlayer===0)startServeCharge();
         return;
       }
       if(state.ball?.hitter===1&&!stance&&!state.players[0].dive){
@@ -790,22 +839,168 @@ const Pickleball=(()=>{
       for(const [i,[x,y]] of servePositions().entries()){
         const pl=state.players[i];
         if(!pl.react||pl.dive||state.clock-(pl.getUpAt??-9)<.4)continue;
-        if(Math.hypot(x-pl.x,y-pl.y)>.25){move(pl,x,y,dt,4.6,i?1:-1);pl.walking=true;}
+        if(Math.hypot(x-pl.x,y-pl.y)>.25){move(pl,x,y,dt,4.6,pl.team?1:-1);pl.walking=true;}
         else{pl.vx=pl.vy=0;pl.walking=false;}
       }
     }
+    // Where to meet the ball: the first point on its path, in the air or after the bounce, at a playable height
+    // that the player can run to in time (volleys only from outside the kitchen and once the two bounces are
+    // played). Returns [x, depth] or null.
+    function interceptAt(pl,b,s,speed,extra){
+      const c={...b},step=1/60;
+      for(let t=step;t<1.6;t+=step){
+        advance(c,step);
+        if(c.z<=radius&&c.vz<0){
+          if(c.bounces||!isLegalLanding(c))return null;
+          bounce(c);
+        }
+        const depth=s*c.y,volley=!c.bounces;
+        if(depth<2||c.z<.7||c.z>4.5||volley&&(b.stroke<2||depth<kitchenStop))continue;
+        // The paddle reaches the last few feet: run only as far as needed to bring the ball within reach.
+        const d=Math.hypot(c.x-pl.x,(c.y-pl.y)*1.08),arm=Math.max(1,reach+extra-.6);
+        if(d-arm<=speed*t){
+          const k=d>arm?(d-arm)/d:0;
+          return [clamp(pl.x+(c.x-pl.x)*k,-12,12),clamp(s*(pl.y+(c.y-pl.y)*k),volley?kitchenStop:2,26),t,c.x];
+        }
+      }
+      return null;
+    }
+    // margin: how much sooner (seconds) the other player must get there to take over from the current owner.
+    function firstToBall(team,b,current=-1,margin=.12){
+      const s=team?1:-1,level=levels[state.level];
+      const meets=state.players.filter(o=>o.team===team).map(o=>({o,meet:interceptAt(o,b,s,(o.index===0?12.55:level.run)*.9,o.index===0?0:level.reach)}));
+      const [a,c]=meets;
+      if(!a.meet&&!c.meet)return current>=0?current:ownerOf(team,b.land[0]);
+      if(!a.meet||!c.meet)return (a.meet?a:c).o.index;
+      const gap=a.meet[2]-c.meet[2];
+      if(current>=0)return gap<-margin?a.o.index:gap>margin?c.o.index:current;
+      if(Math.abs(gap)>.12)return (gap<0?a:c).o.index;
+      return ownerOf(team,(a.meet[3]+c.meet[3])/2);
+    }
+    // An AI player's turn: the opponent in singles; both opponents and the partner in doubles. s is its side
+    // (+1 far, -1 near); depths are measured from the net on its own side. Returns true when it hit the ball.
+    function aiTurn(pl,dt){
+      const b=state.ball,team=pl.team,s=team?1:-1,plan=pl.plan;
+      const practice=state.mode==='practice',level=levels[state.level],style=styles[state.style];
+      const receiving=b.hitter!==team;
+      // A partner gives way when the player has a shot under way.
+      const takes=receiving&&b.owner===pl.index&&!(team===0&&(intent||stance));
+      // The opponent it plays against: whoever hit the ball to it, or whoever the ball is going to.
+      const p=state.players[receiving?b.by:b.owner];
+      const mate=state.players.length>2?state.players[mateOf(pl.index)]:null;
+      // A lob is read sooner in doubles (the high toss is easy to see), since both players are often at the net.
+      const reacting=receiving&&(practice||shotClock>level.react*(mate&&b.kind==='lob'?.5:1));
+      // Between shots it recovers to the baseline area, or to the kitchen line when its plan says so.
+      // In doubles a player not heading to the net stays near the baseline rather than in mid-court.
+      const recoveryDepth=practice?14.5:plan.net?7.75:mate?clamp(s*pl.y,16,19.5):clamp(s*pl.y,11.5,17);
+      const incomingDepth=reacting&&takes?clamp(s*b.land[1]+1.55,3.2,25):recoveryDepth;
+      // Anticipation: as the player winds up, the opponent leans and steps toward the side it reads from the
+      // aim. Better players read it right more often; a wrong guess leaves the other side open.
+      if(!practice&&team===1&&b.hitter===1&&b.owner===0&&stance&&state.target&&stance.contactAt-state.clock<.42&&plan.guessFor!==b){
+        plan.guessFor=b;
+        const toward=Math.sign(state.target[0]-clamp(p.x*.23,-2.4,2.4))||1;
+        plan.guess=(random()<.35+level.read*.55?toward:-toward)*(.55+.75*level.read);
+      }
+      if(reacting)plan.guess=0;
+      // In doubles each player covers its half (the side of its partner it stands on), shifted toward the play.
+      const lane=mate?Math.sign(pl.x-mate.x)||1:0;
+      const homeX=mate?clamp(lane*4.6+(receiving?b.x:p.x)*.22+(plan.guess||0)*.5,-9.5,9.5):clamp(p.x*.23+(plan.guess||0),-3.6,3.6);
+      let incomingX=reacting&&takes?clamp(b.land[0]+b.vx*.09,-11.8,11.8):homeX;
+      let chaseDepth=incomingDepth;
+      // Doubles: run to the first point where the ball can be met in time, in the air or after the bounce.
+      if(mate&&reacting&&takes){
+        const meet=interceptAt(pl,b,s,(practice?15.4:level.run)*.9,level.reach);
+        if(meet){incomingX=meet[0];chaseDepth=meet[1];}
+      }
+      const runLimit=(practice?15.4:level.run)*(.85+.15*pl.stamina);
+      if(!practice)tire(pl,dt,false);
+      if(!pl.dive&&reacting&&takes&&!b.overheld&&!contact(pl,b,s,.12))
+        startDive(pl,b,s,false,incomingX,s*chaseDepth,runLimit);
+      if(pl.dive){
+        diveStep(pl,dt,s);
+        if(pl.dive&&diveSave(pl,b,s))return true;
+      }else{
+        move(pl,incomingX,s*chaseDepth,dt,runLimit,s,reacting&&!b.bounces&&b.stroke>=2&&s*b.y>-3);
+      }
+      const attack=b.replyQuality==='attack';
+      const cpuHit=!pl.dive&&takes&&!b.overheld&&shotClock>Math.max(.30,level.react+.1)&&
+        (b.bounces||b.stroke>=2&&!kitchenFault(pl,s))
+        ? shotContact(pl,b,s,attack||b.kind==='lob'&&!practice?'drive':null,attack?.38:practice?.20:level.reach):null;
+      if(cpuHit){
+        const weak=b.replyQuality==='weak',strong=b.replyQuality==='strong';
+        // fore: the direction of the target player's forehand in court x (near players face +y).
+        const fore=p.team===0?1:-1;
+        const short=s*b.y<8.5,attackDrive=attack&&!short,deepCpu=s*pl.y>13,playerUp=s*p.y>-12;
+        // A ball that sits up near the kitchen gets sped up at the player instead of dinked back.
+        const speedup=!practice&&short&&b.z>3.05&&!cpuHit.overhead&&random()<style.speedup*(.4+level.read*.6);
+        // From the back against a player at the net: a drop (third-shot style) or a drive at the feet.
+        const drop=!practice&&!short&&deepCpu&&playerUp&&!attack&&random()<.42*style.dink;
+        // Lobbing over a team at the net is riskier in doubles (two players to cover the smash), so half as often.
+        const lob=!attack&&!speedup&&short&&playerUp&&random()<(strong?.23:.10)*style.lob*(mate?.5:1);
+        const spin=cpuHit.overhead?smash:lob?shots.lob:speedup?shots.drive:short||drop?shots.dink:practice||attackDrive?shots.drive:
+          !strong&&s*p.y<-14&&random()<.35*style.dink?shots.dink:random()<style.slice?shots.slice:shots.drive;
+        const side=p.x>0?-1:1;
+        // Reading the player: aim at the backhand rather than simply away.
+        const backhand=!practice&&random()<level.read*.4;
+        let aim=speedup?clamp(p.x+.9*fore,-8,8):attack?side*(practice?6:Math.min(8.5,level.width+1))+(random()-.5)*.65:
+          weak?clamp(p.x*.62+(random()-.5)*3,-5.8,5.8):
+          strong?(practice?side*4.2:side*level.width)+(random()-.5)*1.6:
+          practice?(random()-.5)*9:backhand?clamp(p.x-3.2*fore,-level.width,level.width):
+          clamp(-p.x*.67+(random()-.5)*8,-level.width-.8,level.width+.8);
+        let depth=speedup?clamp(-s*p.y+2.2,9,21):drop?clamp(5.2+random()*1.6,4.4,7):attack?(spin===shots.dink?2.8:s*p.y<-16?13.6:20.5):
+          spin===shots.lob?spin.depth:weak?(short?5.25:14.3):
+          strong?(short?3.4:practice?16.2:Math.min(21,spin.depth+level.deep)):practice?15.2:Math.min(21,spin.depth+level.deep*.5);
+        // Pressure: a hard or well-placed ball, a stretched contact, running and fatigue all cost accuracy.
+        const pressure=practice?0:clamp((1-cpuHit.quality)*.9+(weak?.45:0)+Math.hypot(pl.vx,pl.vy)/runLimit*.35+
+          (1-pl.stamina)*.5+(cpuHit.overhead?-.2:0),0,1.6);
+        const scatter=level.spread*(.35+pressure)*(spin===shots.dink?.55:1);
+        aim+=(random()-.5)*2*scatter;depth+=(random()-.5)*1.8*scatter;
+        // Outright mistakes, more likely under pressure: into the net, long, wide, or a pop-up for the player.
+        // On a run of three or more rallies the opponent gets careful: fewer outright misses.
+        const careful=team===1&&state.cpuRun>=3?.7:1;
+        // Doubles rallies are mostly short exchanges, so outright errors are scaled down to keep the balance.
+        let mistake=practice||cpuHit.overhead&&pressure<.4?'':random()<level.error*careful*(mate?.7:1)*(.5+pressure*1.7)?
+          ['net','net','long','wide','popup'][Math.floor(random()*5)]:'';
+        if(mistake==='long')depth=22.6+random()*2.2;
+        if(mistake==='wide')aim=Math.sign(aim||1)*(10.5+random()*1.5);
+        let shotType=spin;
+        if(mistake==='popup'){shotType=shots.lob;depth=8+random()*4;aim=clamp(aim*.5,-5,5);}
+        depth=clamp(depth,2,26);
+        // A low kitchen contact needs enough loft to clear the tape.
+        const clear=safeFlight(b,aim,depth,weak?.64:.30,shotType.spin);
+        if(clear<=2.02||!short||mistake){
+          // A dink played too fine catches the tape.
+          const tight=!mistake&&short&&!attack&&!practice&&random()<(weak?.09:strong?.023:cpuHit.quality<.5?.08:.042)*Math.min(1.5,level.error/.036);
+          const power=mistake==='popup'?.3:speedup||attack?.96:drop?.3:weak?.28:strong?.81:.42;
+          const natural=flightTime(b,aim,-s*depth,shotType,power)*(attack||speedup?.82:weak||drop?1.16:strong?.92:1);
+          const flight=mistake==='net'?Math.max(.24,safeFlight(b,aim,depth,-.55,shotType.spin)):tight?Math.max(.24,safeFlight(b,aim,depth,-.32,shotType.spin)):
+            Math.max(natural,clear);
+          launch(team,b,[aim,depth],shotType,power,b.stroke+1,flight,pl.index);
+          if(mistake==='popup')state.ball.kind='lob';
+          // After a drop or a soft shot from the back, follow it in; a deep lob from the player sends it back.
+          if(!practice){
+            if((drop||spin===shots.dink)&&random()<style.net+.2)plan.net=true;
+            else if(spin===shots.drive&&random()<style.net*.5)plan.net=true;
+            if(spin===shots.lob&&!short)plan.net=false;
+            // Doubles: the returning team moves up to the kitchen line behind its return.
+            if(mate&&b.stroke===0)plan.net=true;
+          }
+          return true;
+        }
+      }
+      if(receiving&&plan.net&&b.kind==='lob'&&s*b.land[1]>11)plan.net=false;
+      return false;
+    }
     function tick(dt){
       update(dt);
-      const [p,cpu]=state.players;
-      footwork(p,-1,dt,Boolean(stance)||p.swing>0,cpu);
-      footwork(cpu,1,dt,cpu.swing>0,p);
+      for(const pl of state.players)
+        footwork(pl,pl.team?1:-1,dt,pl.index===0?Boolean(stance)||pl.swing>0:pl.swing>0,state.players[1-pl.team]);
     }
     function update(dt){
       state.clock+=dt;
-      const [p,cpu]=state.players;
+      const p=state.players[0];
       if(state.phase==='point'||state.phase==='done'){
-        if(p.dive)diveStep(p,dt,-1);
-        if(cpu.dive)diveStep(cpu,dt,1);
+        for(const pl of state.players)if(pl.dive)diveStep(pl,dt,pl.team?1:-1);
         state.after+=dt;
         if(state.phase==='point'&&state.after>1.1)walkBack(dt);
         return;
@@ -815,7 +1010,7 @@ const Pickleball=(()=>{
           if(state.clock>=state.serveSwing.at)serve(state.serveSwing.fill);
           return;
         }
-        if(state.server===1){
+        if(state.serverPlayer!==0){
           state.after+=dt;
           if(state.after>1.25){
             // The opponent varies placement and pace but stays out of overcharge.
@@ -841,7 +1036,7 @@ const Pickleball=(()=>{
       if(state.feedback&&state.clock>=state.feedbackTime)state.feedback='';
       if(state.meter?.until<=state.clock)state.meter=null;
       const b=state.ball,receiving=b.hitter===0,help=assists[state.assist];
-      if(b.hitter===1&&!stance&&(state.read?.ball!==b||state.clock-state.read.checked>.09)&&state.clock<(state.read?.contactAt??Infinity)-.04)readIncoming();
+      if(b.hitter===1&&(b.owner===0||intent)&&!stance&&(state.read?.ball!==b||state.clock-state.read.checked>.09)&&state.clock<(state.read?.contactAt??Infinity)-.04)readIncoming();
       if(b.hitter===0&&state.read){state.read=null;if(state.meter?.ghost)state.meter=null;}
       const [dx,dy]=moveInput(),[ax,ay]=aimInput();
       const volleyApproach=!receiving&&Boolean(intent)&&!b.bounces&&b.stroke>=2&&b.y<3;
@@ -880,7 +1075,7 @@ const Pickleball=(()=>{
       const sprinting=down.has('shift')||stick.sprint;
       const runSpeed=(sprinting?16:12.55)*(.8+.2*p.stamina);
       tire(p,dt,sprinting);
-      if(!p.dive&&!receiving&&(!stance||state.clock>stance.contactAt+meterTail)&&!contact(p,b,-1,.4)){
+      if(!p.dive&&!receiving&&(b.owner===0||intent)&&(!stance||state.clock>stance.contactAt+meterTail)&&!contact(p,b,-1,.4)){
         startDive(p,b,-1,false,manualX,manualY,runSpeed);
       }
       if(p.dive){
@@ -925,91 +1120,12 @@ const Pickleball=(()=>{
         }else if(state.meter?.ghost)state.meter=null;
         move(p,manualX,manualY,dt,runSpeed,-1,volleyApproach);
       }
-      const practice=state.mode==='practice',level=levels[state.level],style=styles[state.style];
-      const reacting=receiving&&(practice||shotClock>level.react);
-      // Between shots the opponent recovers to the baseline area, or to the kitchen line when its plan says so.
-      const recoveryDepth=practice?14.5:plan.net?7.75:clamp(cpu.y,11.5,17);
-      const incomingDepth=reacting?clamp(b.land[1]+1.55,3.2,25):recoveryDepth;
-      // Anticipation: as the player winds up, the opponent leans and steps toward the side it reads from the
-      // aim. Better players read it right more often; a wrong guess leaves the other side open.
-      if(!practice&&b.hitter===1&&stance&&state.target&&stance.contactAt-state.clock<.42&&plan.guessFor!==b){
-        plan.guessFor=b;
-        const toward=Math.sign(state.target[0]-clamp(p.x*.23,-2.4,2.4))||1;
-        plan.guess=(random()<.35+level.read*.55?toward:-toward)*(.55+.75*level.read);
+      // Doubles opponents keep checking who gets there first while the ball is in the air.
+      if(state.players.length>2&&b.hitter===0&&b.stroke>0&&state.clock-(b.ownerChecked??-9)>.06){
+        b.ownerChecked=state.clock;b.owner=firstToBall(1,b,b.owner,.15);
       }
-      if(reacting)plan.guess=0;
-      const incomingX=reacting?clamp(b.land[0]+b.vx*.09,-11.8,11.8):clamp(p.x*.23+(plan.guess||0),-3.6,3.6);
-      const runLimit=(practice?15.4:level.run)*(.85+.15*cpu.stamina);
-      if(!practice)tire(cpu,dt,false);
-      if(!cpu.dive&&reacting&&!b.overheld&&!contact(cpu,b,1,.12))
-        startDive(cpu,b,1,false,incomingX,incomingDepth,runLimit);
-      if(cpu.dive){
-        diveStep(cpu,dt,1);
-        if(cpu.dive&&diveSave(cpu,b,1))return;
-      }else{
-        move(cpu,incomingX,incomingDepth,dt,runLimit,1,reacting&&!b.bounces&&b.stroke>=2&&b.y>-3);
-      }
-      const attack=b.replyQuality==='attack';
-      const cpuHit=!cpu.dive&&receiving&&!b.overheld&&shotClock>Math.max(.30,level.react+.1)&&
-        (b.bounces||b.stroke>=2&&!kitchenFault(cpu,1))
-        ? shotContact(cpu,b,1,attack||b.kind==='lob'&&!practice?'drive':null,attack?.38:practice?.20:level.reach):null;
-      if(cpuHit){
-        const weak=b.replyQuality==='weak',strong=b.replyQuality==='strong';
-        const short=b.y<8.5,attackDrive=attack&&!short,deepCpu=cpu.y>13,playerUp=p.y>-12;
-        // A ball that sits up near the kitchen gets sped up at the player instead of dinked back.
-        const speedup=!practice&&short&&b.z>3.05&&!cpuHit.overhead&&random()<style.speedup*(.4+level.read*.6);
-        // From the back against a player at the net: a drop (third-shot style) or a drive at the feet.
-        const drop=!practice&&!short&&deepCpu&&playerUp&&!attack&&random()<.42*style.dink;
-        const lob=!attack&&!speedup&&short&&playerUp&&random()<(strong?.23:.10)*style.lob;
-        const spin=cpuHit.overhead?smash:lob?shots.lob:speedup?shots.drive:short||drop?shots.dink:practice||attackDrive?shots.drive:
-          !strong&&p.y<-14&&random()<.35*style.dink?shots.dink:random()<style.slice?shots.slice:shots.drive;
-        const side=p.x>0?-1:1;
-        // Reading the player: aim at the backhand (left of a right-hander) rather than simply away.
-        const backhand=!practice&&random()<level.read*.4;
-        let aim=speedup?clamp(p.x+.9,-8,8):attack?side*(practice?6:Math.min(8.5,level.width+1))+(random()-.5)*.65:
-          weak?clamp(p.x*.62+(random()-.5)*3,-5.8,5.8):
-          strong?(practice?side*4.2:side*level.width)+(random()-.5)*1.6:
-          practice?(random()-.5)*9:backhand?clamp(p.x-3.2,-level.width,level.width):
-          clamp(-p.x*.67+(random()-.5)*8,-level.width-.8,level.width+.8);
-        let depth=speedup?clamp(-p.y+2.2,9,21):drop?clamp(5.2+random()*1.6,4.4,7):attack?(spin===shots.dink?2.8:p.y<-16?13.6:20.5):
-          spin===shots.lob?spin.depth:weak?(short?5.25:14.3):
-          strong?(short?3.4:practice?16.2:Math.min(21,spin.depth+level.deep)):practice?15.2:Math.min(21,spin.depth+level.deep*.5);
-        // Pressure: a hard or well-placed ball, a stretched contact, running and fatigue all cost accuracy.
-        const pressure=practice?0:clamp((1-cpuHit.quality)*.9+(weak?.45:0)+Math.hypot(cpu.vx,cpu.vy)/runLimit*.35+
-          (1-cpu.stamina)*.5+(cpuHit.overhead?-.2:0),0,1.6);
-        const scatter=level.spread*(.35+pressure)*(spin===shots.dink?.55:1);
-        aim+=(random()-.5)*2*scatter;depth+=(random()-.5)*1.8*scatter;
-        // Outright mistakes, more likely under pressure: into the net, long, wide, or a pop-up for the player.
-        // On a run of three or more rallies the opponent gets careful: fewer outright misses.
-        const careful=state.cpuRun>=3?.7:1;
-        let mistake=practice||cpuHit.overhead&&pressure<.4?'':random()<level.error*careful*(.5+pressure*1.7)?
-          ['net','net','long','wide','popup'][Math.floor(random()*5)]:'';
-        if(mistake==='long')depth=22.6+random()*2.2;
-        if(mistake==='wide')aim=Math.sign(aim||1)*(10.5+random()*1.5);
-        let shotType=spin;
-        if(mistake==='popup'){shotType=shots.lob;depth=8+random()*4;aim=clamp(aim*.5,-5,5);}
-        depth=clamp(depth,2,26);
-        // A low kitchen contact needs enough loft to clear the tape.
-        const clear=safeFlight(b,aim,depth,weak?.64:.30,shotType.spin);
-        if(clear<=2.02||!short||mistake){
-          // A dink played too fine catches the tape.
-          const tight=!mistake&&short&&!attack&&!practice&&random()<(weak?.09:strong?.023:cpuHit.quality<.5?.08:.042)*Math.min(1.5,level.error/.036);
-          const power=mistake==='popup'?.3:speedup||attack?.96:drop?.3:weak?.28:strong?.81:.42;
-          const natural=flightTime(b,aim,-depth,shotType,power)*(attack||speedup?.82:weak||drop?1.16:strong?.92:1);
-          const flight=mistake==='net'?Math.max(.24,safeFlight(b,aim,depth,-.55,shotType.spin)):tight?Math.max(.24,safeFlight(b,aim,depth,-.32,shotType.spin)):
-            Math.max(natural,clear);
-          launch(1,b,[aim,depth],shotType,power,b.stroke+1,flight);
-          if(mistake==='popup')state.ball.kind='lob';
-          // After a drop or a soft shot from the back, follow it in; a deep lob from the player sends it back.
-          if(!practice){
-            if((drop||spin===shots.dink)&&random()<style.net+.2)plan.net=true;
-            else if(spin===shots.drive&&random()<style.net*.5)plan.net=true;
-            if(spin===shots.lob&&!short)plan.net=false;
-          }
-          return;
-        }
-      }
-      if(receiving&&plan.net&&b.kind==='lob'&&b.land[1]>11)plan.net=false;
+      // The AI players: the opponent, or in doubles both opponents and the partner.
+      for(const pl of state.players)if(pl.index!==0&&aiTurn(pl,dt))return;
       shotClock+=dt;
       const oldY=b.y,oldZ=b.z;
       advance(b,dt);
@@ -1048,7 +1164,7 @@ const Pickleball=(()=>{
     placePlayers();
     return {state,down,stick,tick,hitDown,hitUp,dive,aim:(x,y)=>{
       // Dragging on the far court aims; on the near court it moves the player (or aims once a shot is set).
-      if(state.phase==='ready'&&state.server===0){
+      if(state.phase==='ready'&&state.serverPlayer===0){
         const p=state.players[0],across=-Math.sign(p.x||1);
         aimX=clamp((x*across-5)/4.1*across,-1,1);aimDepth=clamp((y-15.2)/5.5,-1,1);
       }else if(stance||intent&&state.assist==='off'&&y>0){aimX=clamp(x/8.25,-1,1);aimDepth=clamp((y-11)/10,-1,1);}
@@ -1056,7 +1172,8 @@ const Pickleball=(()=>{
     },setAssist:name=>{if(assists[name]!==undefined)state.assist=name;},
     setLevel:name=>{if(levels[name])state.level=name;},
     // A fresh match with the current settings (the dialog restarts instead; the simulator uses this).
-    newMatch:()=>{Object.assign(state,{score:[0,0],games:[0,0],server:0,gameServer:0,phase:'point',after:1,momentum:0,zone:false,cpuRun:0});},
+    newMatch:()=>{Object.assign(state,{score:[0,0],games:[0,0],server:0,gameServer:0,phase:'point',after:1,momentum:0,zone:false,cpuRun:0,
+      serverPlayer:0,serverNumber:state.players.length>2?2:1,right:[0,1]});},
     // For tools/pickleball-shots.js: the flight model, so tests can launch balls and check the physics.
     physics:{launch,advance,bounce,safeFlight,netHeight,gOf,radius},setStyle:name=>{if(styles[name])state.style=name;},
     release:()=>{down.clear();clearShot();pointer=null;diveUntil=0;state.serveMeter=null;
@@ -1406,8 +1523,11 @@ function pickleballCourt(canvas,hill){
     }
   }
   const plus3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+  // Kits by player: you, the opponent, your partner, the second opponent.
+  const kits=[['#eff7f0','#92cabc','#183e3a'],['#f0a282','#be624f','#452e31'],['#e4eefb','#8fb2dc','#1c3352'],['#f3cf86','#c9973f','#4a3523']];
+  const skins=[['#bf8761','#955f45'],['#98674e','#744c3d'],['#8a5a3c','#6b432c'],['#d3a07c','#a8775a']];
   function athlete(p,near,clock,prep){
-    const {x,y,dive}=p,side=near?1:-1;
+    const {x,y,dive}=p,side=near?1:-1,index=p.index??(near?0:1);
     const pose=PickleballPose.sample(p,side,clock,prep);
     const lean=dive?Math.min(1,dive.age/.17,Math.max(0,(Pickleball.diveTime-dive.age)/.31)):0;
     const angle=lean*(dive?.erne?.38:1.48),tip=Math.sin(angle),upright=Math.cos(angle);
@@ -1418,8 +1538,7 @@ function pickleballCourt(canvas,hill){
       return project(x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*(dive.erne?.4:1.88)+lift));
     }
     const [px,py,k]=project(x,y,0);
-    const kit=near?['#eff7f0','#92cabc','#183e3a']:['#f0a282','#be624f','#452e31'];
-    const skin=near?'#bf8761':'#98674e',skinShade=near?'#955f45':'#744c3d';
+    const kit=kits[index],[skin,skinShade]=skins[index];
     ellipse(g,px+k*.57,py+k*.14,k*(1.08+lean*.7),k*.22,'#12363e55',-.14);
     // Dust where a dive lands: a few puffs that spread and fade behind the sliding body.
     if(dive){
@@ -1529,7 +1648,7 @@ function pickleballCourt(canvas,hill){
       bg=document.createElement('canvas');bg.width=Math.round((W+2*margin)*scale);bg.height=canvas.height;
       hx=W/2+margin;drawBackground(bg);backgrounds.set(camName,bg);
     }
-    const b=state.ball,[nearPlayer,farPlayer]=state.players;
+    const b=state.ball,nearPlayer=state.players[0],serverPlayer=state.serverPlayer??state.server;
     hx=W/2;
     const goal=cam.follow?clamp((project(nearPlayer.x*.65+(b&&state.phase==='rally'?b.x*.35:0),nearPlayer.y)[0]-W/2)*cam.follow,-margin,margin):0;
     pan=view.snap?goal:pan+(goal-pan)*.08;
@@ -1566,29 +1685,31 @@ function pickleballCourt(canvas,hill){
       g.fillStyle=glow;g.beginPath();g.ellipse(x,y,k*1.6,k*.55,0,0,Math.PI*2);g.fill();
     }
     const prepFor=(p,player,side)=>{
-      if(state.phase==='ready'&&state.server===player){
+      if(state.phase==='ready'&&serverPlayer===player){
         // The serve: a pre-serve routine, the backswing growing with the charge, then the swing through.
         const swing=state.serveSwing,meter=state.serveMeter;
         const load=swing?swing.load:player===0?(meter?.3+.7*clamp(meter.fill/1.12,0,1):.15):.15+.6*clamp((state.after-.7)/.55,0,1);
         return {kind:'serve',contact:[p.x,p.y+side*.38,2.15],load,secondsLeft:swing?Math.max(0,swing.at-state.clock):undefined};
       }
       if(player===0)return state.preparePose;
-      if(state.phase!=='rally'||!b||b.hitter!==0||b.stroke<2&&!b.bounces)return null;
+      // The AI players wind up as the ball they will take comes toward them.
+      const team=p.team??player%2,s=team?1:-1;
+      if(state.phase!=='rally'||!b||b.hitter===team||b.stroke<2&&!b.bounces||(b.owner??player)!==player)return null;
       const distance=Math.hypot(b.x-p.x,b.y-p.y);
-      if(distance>11||b.y<=0)return null;
-      const kind=b.y<8.5?'dink':b.bounces?'drive':'volley';
-      return {kind,backhand:b.x>p.x,contact:[b.x,b.y,b.z],load:Math.max(0,1-distance/11)};
+      if(distance>11||s*b.y<=0)return null;
+      const kind=s*b.y<8.5?'dink':b.bounces?'drive':'volley';
+      return {kind,backhand:(b.x-p.x)*s>0,contact:[b.x,b.y,b.z],load:Math.max(0,1-distance/11)};
     };
-    // Paint far to near: both players, the ball and the net, ordered by distance from the camera.
+    // Paint far to near: the players, the ball and the net, ordered by distance from the camera.
     const items=[
-      {d:depth(farPlayer.x,farPlayer.y),draw:()=>athlete(farPlayer,false,state.clock,prepFor(farPlayer,1,-1))},
-      {d:depth(nearPlayer.x,nearPlayer.y),draw:()=>athlete(nearPlayer,true,state.clock,prepFor(nearPlayer,0,1))},
+      ...state.players.map((p,i)=>{const team=p.team??i%2;
+        return {d:depth(p.x,p.y),draw:()=>athlete(p,team===0,state.clock,prepFor(p,i,team===0?1:-1))};}),
       {d:depth(0,0)+(cam.yaw?0:.01),draw:net}
     ];
     if(b)items.push({d:depth(b.x,b.y)-.3,draw:()=>ball(b)});
     if(state.phase==='ready'){
-      const p=state.players[state.server],f=state.server===0?1:-1,swing=state.serveSwing;
-      const charging=swing||(state.server===0?state.serveMeter:state.after>.7);
+      const p=state.players[serverPlayer],f=state.server===0?1:-1,swing=state.serveSwing;
+      const charging=swing||(serverPlayer===0?state.serveMeter:state.after>.7);
       // In the free hand, bounced on the court while the server gets ready, then dropped into the swing.
       const hand=[p.x-f*.42,p.y+f*1.08],held=2.52;
       let at=[...hand,held];
@@ -1607,7 +1728,7 @@ function pickleballCourt(canvas,hill){
     if(view.replay){replayBadge(view.replay);return;}
     for(const p of state.players)if(p.stamina<.97)staminaBar(p);
     if(state.momentum!==undefined&&(state.momentum>0||state.zone))momentumBar(state);
-    const meter=state.meter,serving=state.phase==='ready'&&state.server===0;
+    const meter=state.meter,serving=state.phase==='ready'&&serverPlayer===0;
     if(state.feedback){
       g.font='700 17px system-ui';g.textAlign='center';g.textBaseline='middle';
       const width=g.measureText(state.feedback).width+33;
@@ -1620,7 +1741,7 @@ function pickleballCourt(canvas,hill){
   // The opponent's shot, named beside the ball for a moment after their hit.
   const shotNames={drive:'Topspin drive',slice:'Slice',dink:'Dink',lob:'Lob',smash:'Smash',serve:'Serve'};
   function shotName(state,b){
-    const hitter=state.players[1],age=state.clock-(hitter.strokePose?.at??-9);
+    const hitter=state.players[b.by??1],age=state.clock-(hitter.strokePose?.at??-9);
     if(age<0||age>.95)return;
     const read=state.read?.ball===b?state.read:null;
     let name=shotNames[b.kind]??'';
@@ -1775,11 +1896,12 @@ function startPickleball(mode='match'){
   stopActivity();
   const assist=read('oh-pickle-assist','full'),level=read('oh-pickle-level','club'),style=read('oh-pickle-style','allcourt');
   const scoring=read('oh-pickle-scoring','sideout11'),length=read('oh-pickle-length','one');
-  const engine=Pickleball.match(mode,Math.random,{assist,level,style,scoring,length}),{state}=engine;
+  // mode is match (singles), doubles or practice; doubles is a match with four players.
+  const engine=Pickleball.match(mode==='doubles'?'match':mode,Math.random,{assist,level,style,scoring,length,format:mode==='doubles'?'doubles':'singles'}),{state}=engine;
   const shotKeys={j:'drive',k:'dink',l:'lob',i:'slice'};
   let heldShot=null;
   modal('<section class="pickleball"><div class="pickle-title"><div><p>Clubhouse courts</p><h2>Pickleball</h2></div>'+
-    '<div class="pickle-modes" aria-label="Game mode"><button id="pickleMatch">Singles</button>'+
+    '<div class="pickle-modes" aria-label="Game mode"><button id="pickleMatch">Singles</button><button id="pickleDoubles">Doubles</button>'+
     '<button id="picklePractice">Practice</button><button id="pickleSettings" aria-expanded="false" aria-controls="pickleSettingsPanel">Settings</button>'+
     '<button id="pickleSound">Sound</button><button id="pickleExpand">Expand court</button></div></div>'+
     '<div class="pickle-settings" id="pickleSettingsPanel" hidden aria-label="Game settings"><button id="pickleLevel" title="Opponent level"></button>'+
@@ -1824,7 +1946,10 @@ function startPickleball(mode='match'){
   const tricks=dive=>'Drive is topspin: it dips and kicks up. Slice floats and stays low. Dink from deep for a third-shot drop, '+
     'or on a hard volley to reset. Stand outside the sideline with Drive to go around the post. At the kitchen line, '+
     'press '+dive+' as a volley flies wide to leap around the corner for an Erne. Perfect shots and won rallies build momentum: '+
-    'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it.';
+    'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it.'+
+    (mode==='doubles'?' Doubles: you and your partner each cover a half, and the forehand takes a ball down the middle. The meter and ring show only '+
+      'for your balls, but holding a shot takes any ball you can reach. Both partners serve in turn; the call is server score, receiver score, server (1 or 2), '+
+      'and a game starts at 0-0-2. The serving team swaps sides each time it scores.':'');
   const readGuide=pause=>'The meter beside your player appears as soon as the opponent hits: start holding by the gold notch for full power, then let go as the marker reaches the green. '+
     'The ring shows where their shot will bounce, red when it is going out. '+pause+' pauses; Pace in Settings slows the whole game. ';
   function syncGuide(){
@@ -1924,6 +2049,7 @@ function startPickleball(mode='match'){
   };
   syncCourtSize();
   $('pickleMatch').setAttribute('aria-pressed',String(mode==='match'));
+  $('pickleDoubles').setAttribute('aria-pressed',String(mode==='doubles'));
   $('picklePractice').setAttribute('aria-pressed',String(mode==='practice'));
   const buttons=[...dialog.querySelectorAll('[data-shot]')];
   function pick(name,focus=true){
@@ -1934,6 +2060,7 @@ function startPickleball(mode='match'){
   for(const b of buttons)b.onclick=()=>pick(b.dataset.shot);
   pick('drive');
   $('pickleMatch').onclick=()=>{if(mode!=='match')startPickleball('match');};
+  $('pickleDoubles').onclick=()=>{if(mode!=='doubles')startPickleball('doubles');};
   $('picklePractice').onclick=()=>{if(mode!=='practice')startPickleball('practice');};
   $('pickleRestart').onclick=()=>startPickleball(mode);
   $('pickleBack').onclick=()=>{stopActivity();activityMenu();};
@@ -2102,7 +2229,7 @@ function startPickleball(mode='match'){
     while(replay.index<frames.length-1&&frames[replay.index+1].clock<=replay.clock)replay.index++;
     const shot=frames[replay.index];
     if(!shot||replay.clock>=replay.end){stopReplay();return;}
-    court.draw({...shot,phase:shot.ball?'rally':'point',target:null,meter:null,feedback:'',serveMeter:null,server:state.server},
+    court.draw({...shot,phase:shot.ball?'rally':'point',target:null,meter:null,feedback:'',serveMeter:null,server:state.server,serverPlayer:state.serverPlayer},
       {camera:'side',replay:{label:replay.label,hint:padConnected?'Press A to skip':touch.hidden?'Press a shot key to skip':'Tap a shot to skip'},snap:replay.first});
     replay.first=false;
   }
@@ -2161,16 +2288,18 @@ function startPickleball(mode='match'){
       if(state.streak>maxRally){maxRally=state.streak;activityBest('rally',maxRally);passportResult('rally',maxRally);}
       const resultStyle=state.result?(state.result.playerWon?'win':'loss'):'';
       if(scoreboard.dataset.result!==resultStyle)scoreboard.dataset.result=resultStyle;
-      // The call, as a singles server says it: server's score first.
-      const call=state.server===0?state.score[0]+'–'+state.score[1]:state.score[1]+'–'+state.score[0];
+      // The call, as the server says it: server's score first; in side-out doubles also which server (0-0-2 to start).
+      const doubles=mode==='doubles',sideOutCall=doubles&&!Pickleball.scorings[state.scoring].rally;
+      const call=(state.server===0?state.score[0]+'–'+state.score[1]:state.score[1]+'–'+state.score[0])+(sideOutCall?'–'+state.serverNumber:'');
       const bestOf=Pickleball.lengths[state.length].games>1;
-      gameText('pickleScore',mode==='match'?
-        'You '+state.score[0]+'   ·   '+state.score[1]+' '+Pickleball.levels[state.level].label+' '+Pickleball.styles[state.style].label.toLowerCase()+
+      const serving=state.serverPlayer===0?'Your serve':state.serverPlayer===2?'Partner serves':doubles?'Opponents serve':'Opponent serves';
+      gameText('pickleScore',mode!=='practice'?
+        (doubles?'You & partner ':'You ')+state.score[0]+'   ·   '+state.score[1]+' '+Pickleball.levels[state.level].label+' '+Pickleball.styles[state.style].label.toLowerCase()+
         (bestOf?'   ·   Games '+state.games[0]+'–'+state.games[1]:'')+
-        '     |     '+(state.server===0?'Your serve':'Opponent serves')+' · '+call+(state.cpuRun>=3?'   ·   Opponent on a run':''):
+        '     |     '+serving+' · '+call+(state.cpuRun>=3?'   ·   Opponent'+(doubles?'s':'')+' on a run':''):
         'Returns '+state.returns+'   ·   Rally '+state.streak+'   ·   Best '+savedActivityBests.rally);
       const releaseNow=Boolean(state.meter?.armed&&state.meter.perfect);
-      const serveMeter=state.serveMeter,myServe=state.phase==='ready'&&state.server===0;
+      const serveMeter=state.serveMeter,myServe=state.phase==='ready'&&state.serverPlayer===0;
       const onTouch=!touch.hidden&&!padConnected;
       const aimWith=padConnected?(state.assist==='off'?'the right stick':'the stick'):onTouch?(state.assist==='off'?'a drag on the court':'the stick or a drag'):
         state.assist==='off'?'the arrows or drag':'WASD or drag';
@@ -2180,7 +2309,8 @@ function startPickleball(mode='match'){
         state.setup==='approach'?(state.assist==='off'?'Charging · Move to the ball.':'Shot ready · Move into range.'):
         state.meter?.ghost?(state.read?.out?'Looks out · you can let it go.':'Ball coming · hold a shot by the gold notch.'):state.message);
       gameText('pickleHit',state.phase==='done'?'Play again':state.phase==='point'?
-        state.server===0?'Serve next':'Receive next':myServe?(serveMeter?'Release':'Serve'):state.phase==='ready'?'Receiving':
+        state.serverPlayer===0?'Serve next':state.serverPlayer===2?'Partner serves':'Receive next':myServe?(serveMeter?'Release':'Serve'):
+        state.phase==='ready'?(state.serverPlayer===2?'Partner serving':'Receiving'):
         state.setup==='aim'?(releaseNow?'Release now':'Aiming…'):state.setup==='approach'?'Shot ready':'Swing');
       hit.classList.toggle('pickle-timed',releaseNow||serveMeter?.grade==='Perfect serve');
       if(state.landing&&state.landing!==lastLanding){
