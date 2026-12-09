@@ -404,7 +404,7 @@ const InteriorDesign=(()=>{
   put(M,'dinette','Sideboard','design',30.25,4.3,'E',{W:5.5,block:true,parts:[[0,0,.4,5.5,1.5,2.4,D_.walnut],[.1,.1,0,.12,.12,.4,D_.ebony],[5.28,.1,0,.12,.12,.4,D_.ebony],[1.0,.3,2.8,.5,.5,1.2,D_.cream,'cyl'],[3.6,.2,2.8,.9,.9,.25,D_.oak,'cyl']]});
   put(M,'dinette','Art, abstract landscape','design',30.25,4.3,'E',art(4.5,3,'#9fa88f'));
   put(M,'dinette','Fiddle-leaf fig','design',31.7,1.0,'S',plant(1.15,D_.white));
-  // ---- Great room: Dimplex Ignite XL, Arizona Drystack to the ceiling with returns, Marsh Cocoa box mantel
+  // ---- Great room: Dimplex Ignite XL, Arizona Drystack to the ceiling with returns, Marsh Cocoa floating beam mantel
   {
     // A-101: the fireplace bump-out is the plan's own chase, x 60.5 (its face) to 61.5 (the east wall), y 14.375 to 20.875.
     // Stone 2 1/8" thick goes on its face and wraps both sides back to the east wall; nothing projects past the plan.
@@ -421,7 +421,9 @@ const InteriorDesign=(()=>{
     parts.push([F-.12,yc-uw/2,zb-.08,.14,uw,uh+.16,C.black]);                                 // firebox surround
     parts.push([F-.14,yc-uw/2+.2,zb,.03,uw-.4,uh-.08,'#2a2e33','glass']);
     parts.push([F-.16,yc-uw/2+.4,zb+.1,.02,uw-.8,.3,'#f08a3c','lamp']);                      // flame line
-    parts.push([F-.45,y0-T-.32,4.04,.45+T+.32,y1-y0+2*T+.64,.46,C.cocoa]);                  // box mantel, top at 4.5, wrapping the corners
+    // floating beam mantel, top at 4.5: 66" long, centered, stopping short of the corners so stone runs past both ends
+    // (like the builder's Brighton Dr. model, where the beam is about 3/4 of the stone width); 8" deep, 5 1/2" thick
+    const mw=66/12;parts.push([F-8/12,yc-mw/2,4.04,8/12,mw,.46,C.cocoa]);
     add(M,'great room','Fireplace: Dimplex Ignite XL, Arizona Drystack to ceiling, Marsh Cocoa mantel','selection',parts,{block:true,keep:true});   // keep: every stone piece is drawn in light graphics too (the return pieces are small)
     put(M,'great room','Television 75"','design',F,yc,'W',(()=>{
       // art-mode scene: dusk lake with layered ridges, lit like a Frame-style TV
