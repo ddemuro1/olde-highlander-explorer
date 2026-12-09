@@ -422,7 +422,7 @@ const InteriorDesign=(()=>{
     parts.push([F-.14,yc-uw/2+.2,zb,.03,uw-.4,uh-.08,'#2a2e33','glass']);
     parts.push([F-.16,yc-uw/2+.4,zb+.1,.02,uw-.8,.3,'#f08a3c','lamp']);                      // flame line
     parts.push([F-.45,y0-T-.32,4.04,.45+T+.32,y1-y0+2*T+.64,.46,C.cocoa]);                  // box mantel, top at 4.5, wrapping the corners
-    add(M,'great room','Fireplace: Dimplex Ignite XL, Arizona Drystack to ceiling, Marsh Cocoa mantel','selection',parts,{block:true});
+    add(M,'great room','Fireplace: Dimplex Ignite XL, Arizona Drystack to ceiling, Marsh Cocoa mantel','selection',parts,{block:true,keep:true});   // keep: every stone piece is drawn in light graphics too (the return pieces are small)
     put(M,'great room','Television 75"','design',F,yc,'W',(()=>{
       // art-mode scene: dusk lake with layered ridges, lit like a Frame-style TV
       const W=75*.8716/12,H=W*.57,z=4.85,x0=.1,sw=W-.2,z0=z+.1,sh=H-.2,v=.125,parts=tv(W,z).parts.slice();
