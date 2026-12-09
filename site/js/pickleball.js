@@ -193,7 +193,8 @@ const Pickleball=(()=>{
       player.form=stroke===0?'serve':(from.x-player.x)*side<0?'backhand':'forehand';
       player.style=shot.label.toLowerCase();
       const kind=shot===smash?'smash':stroke===0?'serve':!from.bounces&&from.y!==0&&Math.abs(from.y)<13.5?'volley':player.style;
-      player.strokePose={at:state.clock,kind,backhand:kind!=='smash'&&player.form==='backhand',contact:[from.x,from.y,from.z]};
+      player.strokePose={at:state.clock,kind,backhand:kind!=='smash'&&player.form==='backhand',contact:[from.x,from.y,from.z],power};
+      state.ball.hitAt=state.clock;
       state.phase='rally';
       shotClock=0;
       if(stroke===0){state.rallyDive='';state.landing=null;}
@@ -322,7 +323,7 @@ const Pickleball=(()=>{
     }
     // Topspin kicks up and forward off the court; slice stays low and checks up. Most spin is used up.
     function bounce(b){
-      b.bounces=1;b.z=radius;b.vz=Math.min(20,-b.vz*(.61+b.spin*.25));
+      b.bounces=1;b.z=radius;b.bounceAt=state.clock;b.vz=Math.min(20,-b.vz*(.61+b.spin*.25));
       const rebound=.77+b.spin*.2;
       b.vx*=rebound;b.vy*=rebound;b.spin*=.3;
     }
@@ -517,6 +518,8 @@ const Pickleball=(()=>{
         reply=perfect?'weak':good?undefined:'attack';
       }
       launch(0,b,[x,y],spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
+      // For the animation: how the timing and balance looked at contact.
+      Object.assign(p.strokePose,{timing:early?'early':overheld||grade==='Late release'?'late':'',footwork});
       state.ball.replyQuality=reply;
       state.ball.special=special;
       const enteredZone=shiftMomentum(overheld||early||grade==='Late release'?-.3:perfect?(special?.16:.09):good?0:0);
@@ -831,7 +834,8 @@ const Pickleball=(()=>{
         diveStep(p,dt,-1);
         if(p.dive&&diveSave(p,b,-1))return;
       }else if(stance){
-        state.preparePose.load=Math.min(1,state.charge*4);
+        // The backswing grows with the charge; even a tap shows a compact one.
+        state.preparePose.load=.3+.7*Math.min(1,state.charge/chargeTime);
         state.preparePose.secondsLeft=stance.contactAt-state.clock;
         // Aim works like a stick: the direction held sets it at once when the feet are set, then follows within
         // a few hundredths of a second, so a tapped control shot still goes where it is pointed. A full key or
@@ -1052,9 +1056,11 @@ const PickleballPose=(()=>{
     lob:{turn:.49,spread:.94,sink:.51,step:.56,load:[1.28,-.39,1.79],finish:[.30,1.13,5.17],grip:[.73,.31,-.56],end:[-.26,.27,.93],follow:.22},
     slice:{turn:.58,spread:.90,sink:.39,step:.53,load:[1.29,-.44,4.15],finish:[.68,1.53,2.16],grip:[.84,-.43,.33],end:[.71,.68,-.16],follow:.19},
     smash:{turn:.62,spread:1.02,sink:.03,step:.72,load:[1.10,-.46,5.72],finish:[-1.22,1.16,2.83],grip:[.20,-.47,.85],end:[-.83,.48,-.20],follow:.23},
-    volley:{turn:.13,spread:.83,sink:.30,step:.18,load:[.89,.69,3.05],finish:[.76,1.45,3.17],grip:[.58,.34,.74],end:[.51,.46,.72],follow:.12},
+    volley:{turn:.16,spread:.83,sink:.30,step:.26,load:[.95,.45,3.15],finish:[.7,1.85,3.1],grip:[.58,.34,.74],end:[.51,.46,.72],follow:.12},
     serve:{turn:.53,spread:.85,sink:.28,step:.79,load:[1.30,-1.04,1.99],finish:[-.72,1.35,4.14],grip:[.63,-.65,-.43],end:[-.39,.55,.74],follow:.23}
   };
+  // Seconds of forward swing before contact: long for groundstrokes, a short punch for volleys.
+  const forward={drive:.2,dink:.14,lob:.18,slice:.18,smash:.2,volley:.1,serve:.22};
   function bendJoint(a,b,upper,lower,bias){
     const vector=plus(b,a,-1),axis=direction(vector);
     const length=clamp(magnitude(vector),.05,upper+lower-.002);
@@ -1076,29 +1082,44 @@ const PickleballPose=(()=>{
     const ballZ=contact[2],low=clamp((2.9-ballZ)/2.45);
     const charge=swing?.load??0;
     const wind=active?0:ease(charge);
-    const accelerate=!active&&prep?.secondsLeft!==undefined?ease(1-prep.secondsLeft/.12):0;
+    // The forward swing speeds up into contact (slow start, fastest at the ball).
+    const accelerate=!active&&prep?.secondsLeft!==undefined?clamp(1-prep.secondsLeft/(forward[swing?.kind]??.18))**1.7:0;
     const follow=active?ease(elapsed/ph.follow):0;
     const recover=active?ease((elapsed-ph.follow)/(Pickleball.swingTime-ph.follow)):0;
     const weight=active?1-recover:Math.max(wind,accelerate);
-    const coil=ph.turn*handSide*(active?mix(-.32,.73,follow)*(1-recover):mix(-wind,-.32,accelerate));
+    // Power sets the size of the finish: a tapped control shot is compact, a full charge wraps around.
+    const size=active?.45+.55*clamp(stroke.power??.7):1;
+    // Timing shows: an early hit rotates through ahead of the ball, a late one is jammed and under-rotated.
+    const timing=active?stroke.timing:'',timed=active?follow*(1-recover):0;
+    const coil=ph.turn*handSide*(active?mix(-.32,.73*size,follow)*(1-recover):mix(-wind,-.32,accelerate))+
+      handSide*(timing==='early'?.35:timing==='late'?-.42:0)*timed;
+    // Reach: a ball far from the body draws a lunge (hips down, lead foot toward the ball, body following).
+    const desiredBall=[side*(contact[0]-p.x),side*(contact[1]-p.y),ballZ];
+    const reachDistance=Math.hypot(desiredBall[0],desiredBall[1]),toBall=[desiredBall[0]/(reachDistance||1),desiredBall[1]/(reachDistance||1)];
+    const lunge=swing?clamp((reachDistance-2.5)/1.5)*weight:0;
+    const offBalance=active?clamp((.65-(stroke.footwork??1))/.35)*timed:0;
+    // A high smash is played in the air.
+    const smashPhase=active?elapsed:prep?.secondsLeft!==undefined?-prep.secondsLeft:-1;
+    const air=swing?.kind==='smash'&&ballZ>5.4?clamp((ballZ-5.4)/1.2)*.6*Math.sin(Math.PI*clamp((smashPhase+.2)/.5)):0;
     // Split-step: a hop as the opponent strikes, landing wide with the knees bent.
     const splitAge=clock-(p.splitAt??-9),splitting=splitAge>0&&splitAge<.36&&!p.dive?1-weight:0;
     const splitHop=splitting*.42*Math.sin(Math.PI*clamp(splitAge/.22));
     const splitWide=splitting*.26*Math.sin(Math.PI*clamp(splitAge/.36));
     const settle=splitting*.32*Math.sin(Math.PI*clamp((splitAge-.16)/.2));
     const idle=speed<1.2&&!active&&!prep?.026*(1+Math.sin(clock*5.6)):0;
-    const bend=.18+idle+settle+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
+    const bend=.18+idle+settle+lunge*.5+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
     const stride=ph.step*weight;
     // The body rises as a foot swings through, more on a run.
     const feet=anim?.feet??[{x:p.x-side*.5,y:p.y,z:0},{x:p.x+side*.5,y:p.y,z:0}];
     const bob=Math.max(feet[0].z,feet[1].z)*.32;
-    const shift=[handSide*stride*(active?mix(.13,-.22,follow):mix(.20,.13,accelerate)),
-      stride*(active?mix(.12,.85,follow):mix(-.16,.12,accelerate)),2.84-bend+bob+splitHop];
+    const shift=[handSide*stride*(active?mix(.13,-.22,follow):mix(.20,.13,accelerate))+toBall[0]*.45*lunge,
+      stride*(active?mix(.12,.85,follow):mix(-.16,.12,accelerate))+toBall[1]*.45*lunge,2.84-bend+bob+splitHop+air];
     // Lean: into the run, and against hard starts and stops.
     const free=1-weight,lu=side*(anim?.vx??0),lv=side*(anim?.vy??0);
     const lean=[free*clamp(lu*.011+side*(anim?.ax??0)*.0022,-.2,.2),
       free*(clamp(lv*.018,-.06,.24)+clamp(side*(anim?.ay??0)*.0025,-.15,.15)-(anim?.back??0)*.05)];
-    const upperCenter=[shift[0]+handSide*.10*weight+lean[0],shift[1]+.09+bend*.26+lean[1],shift[2]+1.58];
+    const upperCenter=[shift[0]+handSide*.10*weight+lean[0]+toBall[0]*.35*offBalance,
+      shift[1]+.09+bend*.26+lean[1]+toBall[1]*.35*offBalance,shift[2]+1.58-offBalance*.12];
     const hip=pivot(shift,.84);
     const shoulder=pivot(upperCenter,1);
     function pivot(center,factor){
@@ -1108,8 +1129,9 @@ const PickleballPose=(()=>{
     const legs=[-1,1].map((s,i)=>{
       const lead=s===-handSide?1:-.63;
       // Planted feet come from the court (footwork in the engine); a stroke draws them into its stance.
-      const planted=[side*(feet[i].x-p.x)+s*splitWide,side*(feet[i].y-p.y),.12+feet[i].z+splitHop*.85];
-      const stance=[s*(.47+ph.spread*.25*weight),lead*stride,.12];
+      const planted=[side*(feet[i].x-p.x)+s*splitWide,side*(feet[i].y-p.y),.12+feet[i].z+splitHop*.85+air*.9];
+      let stance=[s*(.47+ph.spread*.25*weight),lead*stride,.12+air*.9];
+      if(lunge>0&&lead>0)stance=blend(stance,[toBall[0]*1.9+s*.2,toBall[1]*1.9,.12],lunge/Math.max(weight,.01));
       const foot=blend(planted,stance,weight);
       const knee=bendJoint(hip[i],foot,1.46,1.42,[s*.27,1,0]);
       return [hip[i],knee,foot];
@@ -1117,7 +1139,6 @@ const PickleballPose=(()=>{
     const mirror=v=>[v[0]*handSide,v[1],v[2]];
     const open=swing?.kind==='lob'||swing?.kind==='dink'||swing?.kind==='slice';
     const shaftAtContact=direction(mirror(swing?.kind==='smash'?[.26,.07,.96]:open?[.77,.63,-.20]:[.78,.44,.46]));
-    const desiredBall=[side*(contact[0]-p.x),side*(contact[1]-p.y),ballZ];
     const loaded=mirror(ph.load);
     loaded[2]-=low*(swing?.kind==='slice'?.44:.68);
     const finished=mirror(ph.finish);
@@ -1126,8 +1147,10 @@ const PickleballPose=(()=>{
     let shaft=blend(blend(readyPaddle,mirror(ph.grip),wind),shaftAtContact,accelerate);
     let palm=blend(blend(readyHand,loaded,wind),contactHand,accelerate);
     if(active){
-      shaft=blend(blend(shaftAtContact,mirror(ph.end),follow),readyPaddle,recover);
-      palm=blend(blend(contactHand,finished,follow),readyHand,recover);
+      shaft=blend(blend(shaftAtContact,blend(shaftAtContact,mirror(ph.end),size),follow),readyPaddle,recover);
+      palm=blend(blend(contactHand,blend(contactHand,finished,size),follow),readyHand,recover);
+      // Jammed: a late ball is met with the elbow tucked, the hand pulled in toward the shoulder.
+      if(timing==='late')palm=blend(palm,plus(shoulder[1],[handSide*.2,.6,-.9]),.3*timed);
     }
     if(p.dive){
       const dot=[side*p.dive.x,side*p.dive.y];
@@ -1136,8 +1159,10 @@ const PickleballPose=(()=>{
     }
     const towards=plus(palm,shoulder[1],-1);
     palm=plus(shoulder[1],direction(towards),Math.min(magnitude(towards),2.49));
+    // On a smash the free arm points up at the ball until the swing pulls it down.
+    const pointAt=plus(shoulder[0],direction(plus(desiredBall,shoulder[0],-1)),2.3);
     const support=blend([-.76,.57,3.37],
-      swing?.kind==='smash'?[-.64,.73,5.24-weight*follow*1.85]:swing?.kind==='serve'?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],weight);
+      swing?.kind==='smash'?blend(pointAt,[-.64,.73,3.4],follow):swing?.kind==='serve'?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],weight);
     const arms=[
       [shoulder[0],bendJoint(shoulder[0],support,1.28,1.25,[-1,.14,-.52]),support],
       [shoulder[1],bendJoint(shoulder[1],palm,1.28,1.25,[.71,-.26,-1]),palm]
@@ -1315,11 +1340,22 @@ function pickleballCourt(canvas,hill){
       const [shoulder,elbow,hand]=arm.map(point);
       limb(shoulder,elbow,.28*k,kit[1]);limb(elbow,hand,.17*k,skin);
     }
-    const offset=(v,t,w)=>v.map((n,i)=>n+pose.shaft[i]*t+pose.paddleWidth[i]*w);
-    line(g,point(pose.arms[1][2]),point(pose.paddle),'#243435',.10*k);
-    const paddleFace=(scale,color)=>shape(g,
+    const offset=(v,t,w,of=pose)=>v.map((n,i)=>n+of.shaft[i]*t+of.paddleWidth[i]*w);
+    const paddleFace=(scale,color,of=pose)=>shape(g,
       [[-.43,-.23],[-.36,-.34],[.31,-.34],[.45,-.22],[.45,.22],[.31,.34],[-.36,.34],[-.43,.23]]
-      .map(([along,width])=>point(offset(pose.paddle,along*scale,width*scale))),color);
+      .map(([along,width])=>point(offset(of.paddle,along*scale,width*scale,of))),color);
+    // Swing trail: faint copies of the paddle a few hundredths of a second back on fast swings.
+    const stroke=p.strokePose,since=stroke?clock-stroke.at:Infinity;
+    const fast=stroke&&/drive|smash|serve/.test(stroke.kind)&&(stroke.power??0)>.5;
+    if(!dive&&(fast&&since>=0&&since<.16||prep?.secondsLeft!==undefined&&prep.secondsLeft<.09&&/drive|smash/.test(prep.kind))){
+      for(let i=3;i>=1;i--){
+        const back=clock-i*.018;
+        const earlier=back>=(stroke?.at??Infinity)?PickleballPose.sample(p,side,back,null):
+          prep?PickleballPose.sample(p,side,back,{...prep,secondsLeft:prep.secondsLeft+i*.018}):null;
+        if(earlier)paddleFace(1,'rgba(226,246,212,'+(.32-i*.08)+')',earlier);
+      }
+    }
+    line(g,point(pose.arms[1][2]),point(pose.paddle),'#243435',.10*k);
     paddleFace(1,'#daf4cb');
     paddleFace(.81,'#28554f');
     line(g,point(offset(pose.paddle,.20,-.23)),point(offset(pose.paddle,.20,.23)),'#6ca797',.036*k);
@@ -1337,7 +1373,9 @@ function pickleballCourt(canvas,hill){
       ellipse(g,x,y,.096*k,.096*k,'rgba('+tint+','+(i+1)*(Math.abs(spin)>.15?.055:.041)+')');
     }
     const [x,y,k]=project(b.x,b.y,b.z);
-    ellipse(g,x,y,k*.133,k*.133,'#e6e673');
+    // The ball squashes for an instant on the court and on the paddle.
+    const clock=lastState?.clock??0,flat=Math.max(clock-(b.bounceAt??-9)<.05?1:0,clock-(b.hitAt??-9)<.035?.7:0);
+    ellipse(g,x,y,k*.133*(1+.28*flat),k*.133*(1-.3*flat),'#e6e673');
     ellipse(g,x-k*.033,y-k*.045,k*.054,k*.054,'#fff8c8');
     // Holes turn over the top of the ball (forward for topspin, backward for slice).
     const turn=b.rot||0;

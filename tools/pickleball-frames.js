@@ -19,8 +19,22 @@ const scenarios={
   backpedal:{label:'Backpedal for a lob',seconds:1,path:'t=>[0,-9-7*Math.min(1,t/.95)]'},
   stop:{label:'Run right, stop hard',seconds:1,path:'t=>[-5+Math.min(8,t*16),-20]'},
   split:{label:'Split-step as the opponent hits',seconds:.5,path:'t=>[0,-9]',setup:'s=>{s.players[0].splitAt=s.clock+.05;}'},
-  idle:{label:'Ready at the kitchen',seconds:.6,path:'t=>[1,-8.5]'}
+  idle:{label:'Ready at the kitchen',seconds:.6,path:'t=>[1,-8.5]'},
+  // Strokes: the shot is held from hold seconds before contact (at 0.45 s), with the ball at contact
+  // [across, toward the net, height] from the player; power, timing and footwork as the engine records them.
+  drive:{label:'Drive, full charge',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.5,1.2,2.6],power:1,hold:.8}},
+  tap:{label:'Drive, tapped control shot',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.5,1.2,2.6],power:.42,hold:.12}},
+  backhand:{label:'Backhand drive',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',backhand:true,contact:[-1.5,1.2,2.4],power:.8,hold:.6}},
+  volley:{label:'Volley at the kitchen',seconds:.9,path:'t=>[0,-8.5]',stroke:{kind:'volley',contact:[1.2,1.4,3.6],power:.6,hold:.3}},
+  dink:{label:'Dink',seconds:.9,path:'t=>[0,-8.5]',stroke:{kind:'dink',contact:[1,1.6,1.1],power:.4,hold:.4}},
+  slice:{label:'Slice',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'slice',contact:[1.6,1,2.2],power:.7,hold:.5}},
+  lob:{label:'Lob',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'lob',contact:[1.4,1,2],power:.7,hold:.5}},
+  smash:{label:'Smash',seconds:.9,path:'t=>[0,-12]',stroke:{kind:'smash',contact:[.6,.8,6.6],power:1,hold:.6}},
+  lunge:{label:'Stretched, off balance',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[3.9,1.3,1.7],power:.7,hold:.5,footwork:.45}},
+  late:{label:'Late (jammed)',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.3,.2,2.6],power:.7,hold:.5,timing:'late'}},
+  early:{label:'Early',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.5,2.3,2.6],power:.7,hold:.5,timing:'early'}}
 };
+const contactAt=.45;
 const frameEvery=.07,cell=[150,170];
 
 (async()=>{
@@ -39,7 +53,7 @@ const frameEvery=.07,cell=[150,170];
     for(const [name,sc] of Object.entries(scenarios)){
       if(only&&!only.includes(name))continue;
       for(const camera of ['classic','side']){
-        const frames=await page.evaluate(({sc,camera,frameEvery,cell})=>{
+        const frames=await page.evaluate(({sc,camera,frameEvery,cell,contactAt})=>{
           const {engine,state,court,pause}=OHDebug.pickleball;
           pause(true);
           const p=state.players[0],where=eval(sc.path),dt=1/120;
@@ -48,6 +62,8 @@ const frameEvery=.07,cell=[150,170];
           [p.x,p.y]=where(0);p.anim=null;p.vx=p.vy=0;p.splitAt=-9;
           for(let i=0;i<30;i++)engine.tick(dt); // settle into the stance
           if(sc.setup)eval(sc.setup)(state);
+          const st=sc.stroke,start=state.clock;
+          if(st)p.strokePose=null;
           const images=[],canvas=document.createElement('canvas');
           canvas.width=cell[0];canvas.height=cell[1];
           const g=canvas.getContext('2d'),source=document.getElementById('pickleCourt');
@@ -55,6 +71,19 @@ const frameEvery=.07,cell=[150,170];
           for(let t=0;t<=sc.seconds+1e-9;t+=dt){
             [p.x,p.y]=where(t);
             engine.tick(dt);
+            if(st){
+              const contact=[p.x+st.contact[0],p.y+st.contact[1],st.contact[2]],left=contactAt-t;
+              if(left>0){
+                const held=Math.max(0,st.hold-left);
+                state.preparePose=left<=st.hold+.25?{kind:st.kind,backhand:Boolean(st.backhand),contact,
+                  load:held>0?.3+.7*Math.min(1,held/.8):0,secondsLeft:left}:null;
+                p.strokePose=null;
+              }else{
+                state.preparePose=null;
+                if(!p.strokePose)p.strokePose={at:start+contactAt,kind:st.kind,backhand:Boolean(st.backhand),contact,
+                  power:st.power,timing:st.timing??'',footwork:st.footwork??1};
+              }
+            }
             if(t+1e-9>=next){
               next+=frameEvery;
               court.draw(state,{camera,snap:true});
@@ -66,7 +95,7 @@ const frameEvery=.07,cell=[150,170];
             }
           }
           return images;
-        },{sc,camera,frameEvery,cell});
+        },{sc,camera,frameEvery,cell,contactAt});
         rows.push({label:sc.label+' · '+camera,frames});
       }
     }

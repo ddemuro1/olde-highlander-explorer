@@ -74,7 +74,8 @@ estimated items in `site/js/sources.js` when it settles them.
   no crossing on a shuffle, split-step); run it after touching the physics, the rules or the animation.
   Player animation: `footwork()` in the engine plants and steps the feet (`p.anim`, drawing only, never affects play) and
   `PickleballPose` builds the rig from it. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of
-  scripted movements from two cameras to `shots/pickleball-frames.png`; look at it after changing either.
+  scripted movements and strokes (full and tapped drives, backhand, volley, dink, slice, lob, smash, stretched, late, early)
+  from two cameras to `shots/pickleball-frames.png`; look at it after changing either.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
