@@ -42,6 +42,9 @@ const scenarios={
   win:{label:'Point won: fist pump',seconds:1.3,every:.08,path:'t=>t<.01?[0,-12]:null',setup:'s=>{s.after=-9;s.players[0].react={kind:"win",at:s.clock};}'},
   lose:{label:'Point lost: head down, paddle hanging',seconds:1.6,every:.1,path:'t=>t<.01?[0,-12]:null',setup:'s=>{s.after=-9;s.players[0].react={kind:"lose",at:s.clock};}'},
   match:{label:'Match won: arms up',seconds:1,every:.1,path:'t=>t<.01?[0,-12]:null',setup:'s=>{s.after=-9;s.players[0].react={kind:"win",at:s.clock,final:true};}'},
+  // The doubles women: visor, ponytail, skort, narrower shoulders (figure 'f').
+  woman:{label:'Doubles woman: run in, then a drive',seconds:1.1,every:.08,path:'t=>[0,-20+9*Math.min(1,t/.6)]',setup:'s=>{s.players[0].figure="f";}',
+    stroke:{kind:'drive',contact:[1.5,1.2,2.6],power:.8,hold:.4}},
   walk:{label:'Walking back between points',seconds:4,every:.25,path:'t=>t<.01?[3,-7]:null',setup:'s=>{s.after=1.2;s.players[0].react={kind:"win",at:s.clock-3};}'},
   serve:{label:'Serve: bounce, charge, drop and swing',seconds:1.7,every:.1,path:'t=>[4.5,-22.5]',script:`(t,s,p,start)=>{
     s.clock=start+t;s.server=0;s.phase=t<1.26?'ready':'point';
@@ -77,7 +80,7 @@ const defaultEvery=.07,cell=[150,170];
           const p=state.players[0],where=eval(sc.path),dt=1/120;
           Object.assign(state,{phase:'point',ball:null,feedback:'',meter:null,landing:null,after:0});
           state.players[1].x=40;
-          [p.x,p.y]=where(0);Object.assign(p,{anim:null,vx:0,vy:0,splitAt:-9,dive:null,getUpAt:-9,strokePose:null,swing:0,form:'forehand',react:null,walking:false});
+          [p.x,p.y]=where(0);Object.assign(p,{anim:null,vx:0,vy:0,splitAt:-9,dive:null,getUpAt:-9,strokePose:null,swing:0,form:'forehand',react:null,walking:false,figure:'m'});
           state.preparePose=null;state.lookAt=null;state.score=[0,0];state.server=0;state.serveMeter=null;state.serveSwing=null;
           for(let i=0;i<30;i++)engine.tick(dt); // settle into the stance
           if(sc.setup)eval(sc.setup)(state);

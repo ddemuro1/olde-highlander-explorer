@@ -231,6 +231,44 @@ check('the server always starts from the correct side (right on even scores)',se
   check('doubles: a ball down the middle goes to the forehand there (the left player)',owner(0)===2,'owner '+owner(0));
   check('doubles: a ball to either half goes to the player covering it',owner(-7)===2&&owner(7)===0,`left ${owner(-7)}, right ${owner(7)}`);
 }
+// 7c. Doubles phase 3: calls, hand battles, who is a woman, and the feet planted under the body at each serve.
+{
+  const engine=Pickleball.match('match',rng(9),{format:'doubles'}),{state}=engine;
+  check('doubles: one man and one woman on each team',state.players.map(p=>p.figure).join('')==='mmff');
+  const set=()=>{
+    Object.assign(state.players[0],{x:4.5,y:-16,vx:0,vy:0});Object.assign(state.players[2],{x:-4.5,y:-16,vx:0,vy:0});
+    state.phase='rally';
+  };
+  set();engine.physics.launch(1,{x:0,y:16,z:2.5},[-7,15],{label:'Drive',speed:30,depth:15,flight:.9,spin:0},.6,3,1.1);
+  const before=state.ball.owner;engine.callBall();
+  check('doubles: calling "Mine!" takes a ball the partner would play',before===2&&state.ball.owner===0&&state.calls.some(c=>c.player===0&&c.text==='Mine!'));
+  engine.callBall();
+  check('doubles: calling "Yours!" leaves it to the partner',state.ball.owner===2&&state.calls.some(c=>c.player===0&&c.text==='Yours!'));
+  set();engine.physics.launch(1,{x:0,y:16,z:2.5},[4.5,20],{label:'Lob',speed:22,depth:20,flight:1.5,spin:-.12},.6,3,1.5);
+  Object.assign(state.players[0],{y:-8});Object.assign(state.players[2],{y:-8});state.ball.owner=0;engine.callBall();
+  check('doubles: "Yours!" on a lob over your head is a switch',state.ball.owner===2&&state.calls.some(c=>c.player===0&&c.text==='Switch!'));
+  // A hard drive between two players at the kitchen line starts a hand battle; a hard volley back continues it.
+  for(const [i,[x,y]] of [[0,[3,-8]],[1,[-3,8]],[2,[-3,-8]],[3,[3,8]]])Object.assign(state.players[i],{x,y});
+  state.phase='rally';
+  engine.physics.launch(1,{x:-3,y:8,z:3,bounces:1},[3,8],{label:'Drive',speed:37,depth:8,flight:.78,spin:.36},.95,4,.5,1);
+  const first=state.ball.battle;
+  engine.physics.launch(0,{...state.ball,x:3,y:-8,z:3},[-3,8],{label:'Drive',speed:37,depth:8,flight:.78,spin:.36},.9,5,.45,0);
+  check('doubles: a hard drive at the net starts a hand battle and a hard volley back continues it',first===1&&state.ball.battle===2,`battle ${first}, then ${state.ball.battle}`);
+  engine.physics.launch(1,{...state.ball,x:-3,y:8,z:2},[3,4],{label:'Dink',speed:17,depth:4,flight:.88,spin:0},.3,6,.9,1);
+  check('doubles: a soft block ends the hand battle',!state.ball.battle);
+}
+{
+  const engine=Pickleball.match('match',rng(9),{format:'doubles'}),{state}=engine;
+  state.phase='point';state.after=1;
+  decide(engine,0);
+  // The walk back has not arrived and the bodies are still turned the way they walked.
+  for(const pl of state.players){pl.x+=1.6;pl.anim.turn=1.4;}
+  state.after=1;engine.hitDown();
+  for(let i=0;i<2;i++)engine.tick(1/120);
+  const worst=Math.max(...state.players.flatMap(pl=>pl.anim.feet.map(f=>Math.hypot(f.x-pl.x,f.y-pl.y))));
+  check('each point starts with the feet planted under the body (no stretched legs after the walk back)',
+    state.phase==='ready'&&worst<.8&&state.players.every(pl=>Math.abs(pl.anim.turn)<.05),`phase ${state.phase}, foot ${worst.toFixed(2)} ft from the body`);
+}
 // 8. Momentum: perfect shots fill it, a lost rally knocks it back.
 {
   const engine=Pickleball.match('match',rng(9),{scoring:'rally21'}),{state}=engine;

@@ -73,7 +73,16 @@ estimated items in `site/js/sources.js` when it settles them.
   follows their depth); `call()` puts "Mine!"/"Yours!"/"Switch!" over a player (`state.calls`); a lob straight over one
   player goes to the partner (the switch); `poach()` lets a net player take a high ball meant for its partner; doubles
   targeting in `aiTurn()` aims at the middle, at a player caught in mid-court, or lobs over a pair at the net. The sim
-  reports these counts (`state.teamPlay`). Doubles balance is still player-friendly (a matching level wins about half in singles, more in doubles).
+  reports these counts (`state.teamPlay`).
+  Doubles gameplay: `callBall()` (C key, RB, the touch Call button) is the person's "Mine!"/"Yours!" (a lob over them makes it a switch;
+  `b.called` stops poaches). A hard drive between players at the net starts a hand battle (`b.battle` counts the hard shots): every
+  timing window is a quarter shorter (`quick()`), and the AI counters at the body or blocks soft. A drive from the back into a player at
+  the net is walled (blocked, or punched at the hitter's feet). The serving team earns the net with a good third or fifth shot drop.
+  Balance comes from `doublesError` ([partner, opponents] unforced-error scale, with `rookieDoublesError` and `doublesErrorFloor`) and
+  `doublesReach`: a matching scripted player wins about half (club 50-54%, rookie about 49%, pro about 50%; seeds vary by about 4 points).
+  In doubles each team has a man and a woman (`p.figure` 'f' for players 2 and 3: visor, ponytail, skort, narrower shoulders; drawing only).
+  `placePlayers()` re-plants the animation's feet under each player at every serve, and the pose never lets a foot sit further from the
+  hip than the leg reaches, so legs never stretch.
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
   should win about half its points (rookie/rookie and club/club are near 48%).
   The Pace setting (`picklePaces`) only scales the renderer's clock, so the engine and these tools are unaffected.
@@ -85,7 +94,7 @@ estimated items in `site/js/sources.js` when it settles them.
   `PickleballPose` builds the rig from it. `p.anim.gaze` is what the head follows (the ball in play), `p.anim.turn` turns
   the whole body (walking back between points, `walkBack()`), and `p.react` is the reaction to the last point. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of
   scripted movements and strokes (full and tapped drives, backhand, volley, dink, slice, lob, smash, stretched, late, early, recovery steps, the serve
-  sequence, a dive with its get-up, the Erne, head tracking, reactions, walking back between points)
+  sequence, a dive with its get-up, the Erne, head tracking, reactions, walking back between points, the doubles woman)
   from two cameras to `shots/pickleball-frames.png`; look at it after changing either.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
