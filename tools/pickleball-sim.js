@@ -2,11 +2,12 @@
 /* Headless pickleball: plays the engine in site/js/pickleball.js against a scripted player and reports
    rally lengths, timing grades, serve results and how points end. Deterministic for a given seed.
    node tools/pickleball-sim.js [--points 400] [--seed 7] [--assist full|partial|off|all] [--skill pro|club|rookie]
-   [--cpu rookie|club|pro|elite|all] [--style allcourt|banger|dinker] [--mode match|practice] [--json] */
+   [--scoring sideout11|sideout15|rally15|rally21] [--length one|three] [--cpu rookie|club|pro|elite|all] [--style allcourt|banger|dinker] [--mode match|practice] [--json] */
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const args=process.argv.slice(2),opt=(name,fallback)=>{const i=args.indexOf('--'+name);return i<0?fallback:args[i+1];};
 const pointsWanted=Number(opt('points',400)),seed=Number(opt('seed',7)),mode=opt('mode','match');
 const skill=opt('skill','pro'),asJson=args.includes('--json'),style=opt('style','allcourt');
+const scoring=opt('scoring','sideout11'),length=opt('length','one');
 const cpus=opt('cpu','club')==='all'?['rookie','club','pro','elite']:[opt('cpu','club')];
 const assists=opt('assist','all')==='all'?['full','partial','off']:[opt('assist','full')];
 
@@ -25,9 +26,9 @@ const skills={pro:{jitter:.035,serveJitter:.04,read:.9},club:{jitter:.08,serveJi
 
 function run(Pickleball,assist,level){
   const engineRandom=rng(seed),botRandom=rng(seed*31+5),sk=skills[skill];
-  const engine=Pickleball.match(mode,engineRandom,{assist,level,style});
+  const engine=Pickleball.match(mode,engineRandom,{assist,level,style,scoring,length});
   const {state}=engine,step=1/120;
-  const stats={assist,level,points:0,won:0,rallies:[],grades:{},endings:{},serves:{attempts:0,faults:0},serveGrades:{},
+  const stats={assist,level,matches:0,matchesWon:0,points:0,won:0,rallies:[],grades:{},endings:{},serves:{attempts:0,faults:0},serveGrades:{},
     footwork:{sum:0,count:0},ticks:0};
   let rallyStrokes=0,pressed=false,releaseAt=null,shot='drive',lastStroke=-1,phaseTime=0,lastPhase=state.phase;
   const count=(table,key)=>{table[key]=(table[key]||0)+1;};
@@ -38,7 +39,8 @@ function run(Pickleball,assist,level){
     const b=state.ball,p=state.players[0];
     if(state.phase==='done'){
       // Keep playing: start a fresh match on the same engine settings.
-      state.score=[0,0];state.phase='point';state.after=1;state.server=0;
+      stats.matches++;if(state.games[0]>state.games[1])stats.matchesWon++;
+      engine.newMatch();
     }
     if(state.phase==='point'){
       setStick(0,0);
@@ -58,6 +60,7 @@ function run(Pickleball,assist,level){
       if(b.stroke!==lastStroke){
         lastStroke=b.stroke;rallyStrokes=Math.max(rallyStrokes,b.stroke+1);
         if(b.hitter===0&&state.meter?.grade)count(stats.grades,state.meter.grade);
+        if(b.hitter===0){stats.shots=(stats.shots||0)+1;if(state.zone)stats.zoneShots=(stats.zoneShots||0)+1;}
         if(b.hitter===0&&state.lastFootwork!==undefined){stats.footwork.sum+=state.lastFootwork;stats.footwork.count++;}
         if(b.hitter===0&&b.stroke===0&&state.serveGrade)count(stats.serveGrades,state.serveGrade);
         pressed=false;releaseAt=null;
@@ -104,6 +107,8 @@ for(const r of results){
   const pct=(n,d)=>(100*n/(d||1)).toFixed(1)+'%';
   console.log(`\n== assist ${r.assist} · ${skill} player vs ${r.level} ${style} · ${r.points} points (${(r.ticks/120/60).toFixed(1)} min simulated)`);
   console.log(`points won ${pct(r.won,r.points)} · rally strokes mean ${mean.toFixed(2)}, median ${rallies[rallies.length>>1]??0}, max ${rallies.at(-1)??0}`);
+  if(r.matches)console.log(`matches won ${r.matchesWon} of ${r.matches} (${scoring}, ${length==='three'?'best of 3':'one game'})`);
+  if(r.shots)console.log(`in the zone for ${(100*(r.zoneShots||0)/r.shots).toFixed(1)}% of shots`);
   if(r.footwork.count)console.log(`footwork at contact ${(r.footwork.sum/r.footwork.count).toFixed(2)}`);
   const gradeTotal=Object.values(r.grades).reduce((n,v)=>n+v,0);
   console.log('timing: '+Object.entries(r.grades).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+pct(v,gradeTotal)).join(', '));

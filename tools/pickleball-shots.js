@@ -139,5 +139,64 @@ const cpuDrive={label:'Drive',speed:37,depth:18,flight:.78,spin:.36},cpuDink={la
   check('Erne lands in the opponent court',r.land&&!r.net&&Math.abs(r.land.x)<=10.12&&r.land.y>0&&r.land.y<=22.12,
     r.land?`landed ${r.land.x.toFixed(1)},${r.land.y.toFixed(1)}`:'no landing');
 }
+// 7. Scoring: decide rallies by having the loser hit the ball out, and check the score, the serve and the court.
+function decide(engine,winner){
+  const {state}=engine,loser=1-winner;
+  if(state.phase==='point'){state.after=1;engine.hitDown();}
+  if(state.phase==='ready'){
+    // Serve side check: the server stands right (their right) on even scores, left on odd ones.
+    const server=state.players[state.server],even=state.score[state.server]%2===0;
+    const right=state.server===0?server.x>0:server.x<0;
+    if(right!==even)serveSideErrors++;
+    state.serveMeter=null;
+  }
+  state.phase='rally';
+  const p=state.players[loser],side=loser===0?1:-1;
+  engine.physics.launch(loser,{x:p.x,y:p.y+side,z:2.4},[16,12],{label:'Drive',speed:37,depth:12,flight:.78,spin:0},.7,3,.9);
+  for(let i=0;i<400&&state.phase==='rally';i++)engine.tick(step);
+}
+let serveSideErrors=0;
+{
+  const engine=Pickleball.match('match',rng(9),{scoring:'sideout11'}),{state}=engine;
+  state.phase='point';state.after=1;
+  decide(engine,1);
+  check('side-out: losing your serve passes it without a point',state.score.join('-')==='0-0'&&state.server===1);
+  decide(engine,1);
+  check('side-out: the server scores',state.score.join('-')==='0-1'&&state.server===1);
+  for(let i=0;i<12;i++)decide(engine,0);
+  check('side-out: a game to 11 ends the match',state.phase==='done'&&state.score[0]===11,`score ${state.score.join('-')}, phase ${state.phase}`);
+}
+{
+  const engine=Pickleball.match('match',rng(9),{scoring:'rally15'}),{state}=engine;
+  state.phase='point';state.after=1;
+  decide(engine,1);
+  check('rally scoring: every rally scores, and the winner takes the serve',state.score.join('-')==='0-1'&&state.server===1);
+  decide(engine,0);
+  check('rally scoring: the receiver can score',state.score.join('-')==='1-1'&&state.server===0);
+  for(let i=0;i<13;i++){decide(engine,0);decide(engine,1);}
+  check('rally scoring: win by two (14-14 plays on)',state.phase!=='done'&&state.score.join('-')==='14-14',state.score.join('-'));
+  decide(engine,0);decide(engine,0);
+  check('rally scoring: 16-14 wins the game to 15',state.phase==='done'&&state.score.join('-')==='16-14',state.score.join('-'));
+}
+{
+  const engine=Pickleball.match('match',rng(9),{scoring:'rally15',length:'three'}),{state}=engine;
+  state.phase='point';state.after=1;
+  for(let i=0;i<15;i++)decide(engine,0);
+  check('best of 3: winning the first game starts the second',state.phase!=='done'&&state.games.join('-')==='1-0'&&state.score.join('-')==='0-0'&&state.server===1,
+    `games ${state.games.join('-')}, score ${state.score.join('-')}, server ${state.server}`);
+  for(let i=0;i<15;i++)decide(engine,1);
+  for(let i=0;i<15;i++)decide(engine,0);
+  check('best of 3: two games win the match',state.phase==='done'&&state.games.join('-')==='2-1',state.games.join('-'));
+}
+check('the server always starts from the correct side (right on even scores)',serveSideErrors===0,`${serveSideErrors} wrong`);
+// 8. Momentum: perfect shots fill it, a lost rally knocks it back.
+{
+  const engine=Pickleball.match('match',rng(9),{scoring:'rally21'}),{state}=engine;
+  state.phase='point';state.after=1;
+  for(let i=0;i<13;i++)decide(engine,0);
+  check('winning rallies fills momentum and enters the zone',state.zone&&state.momentum===1,`momentum ${state.momentum.toFixed(2)}`);
+  decide(engine,1);decide(engine,1);
+  check('losing rallies ends the zone',!state.zone&&state.momentum<.55,`momentum ${state.momentum.toFixed(2)}`);
+}
 console.log(failures?`\n${failures} failed`:'\nall passed');
 process.exit(failures?1:0);

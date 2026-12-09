@@ -61,12 +61,14 @@ estimated items in `site/js/sources.js` when it settles them.
 - Pickleball is `site/js/pickleball.js`: engine (`Pickleball.match`, feet and seconds, deterministic given its
   `random`), renderer and dialog. `node tools/pickleball-sim.js` plays it headless against a scripted player
   (`--assist full|partial|off`, `--skill pro|club|rookie` for the scripted player, `--cpu rookie|club|pro|elite|all`
-  and `--style allcourt|banger|dinker` for the opponent, `--mode practice` to test serves) and reports rally
+  and `--style allcourt|banger|dinker` for the opponent, `--scoring`/`--length` for the match format, `--mode practice`
+  to test serves) and reports rally
   lengths, timing grades, serve grades and how points end; use it to check gameplay tuning before publishing.
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
   should win about half its points (rookie/rookie and club/club are near 48%).
   `node tools/pickleball-shots.js` checks the flight model (spin lands on target, bounces, net clearance) and
-  the special shots (third-shot drop, reset, around the post, Erne); run it after touching the physics.
+  the special shots (third-shot drop, reset, around the post, Erne), plus scoring formats, serve sides and
+  momentum; run it after touching the physics or the rules.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
