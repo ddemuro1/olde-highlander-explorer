@@ -126,7 +126,7 @@
     function makeCue(name,variant){
       const kind=name.replace(/^step-/,'');
       const duration={bird:1.32,splash:.9,wheel:.08,pedal:.12,boing:.42,grass:.27,asphalt:.19,concrete:.21,gravel:.25,wood:.22,clink:.34,play:.48,paddles:2.4,frogs:1.12,cricket:1.1,waterfowl:1.55,swing:1.26,voices:2.3,slide:1.45,leaves:1.15,bell:1.1,"court-hit":.23,"court-bounce":.11,"court-serve":.14,"court-drive":.15,"court-dink":.12,
-        "court-lob":.17,"court-slice":.17,"court-swing":.16,"court-dive":.32,"court-perfect":.19,"court-net":.19,"court-point":.21,"court-clap":.96,"court-smash":.19,"putt-hit":.16,"putt-cup":.42}[kind];
+        "court-lob":.17,"court-slice":.17,"court-swing":.16,"court-dive":.32,"court-perfect":.19,"court-net":.19,"court-point":.21,"court-clap":.96,"court-crowd":1.3,"court-cheer":1.75,"court-smash":.19,"putt-hit":.16,"putt-cup":.42}[kind];
       const voice=noiseVoice(),tau=2*Math.PI;
       return buffer(duration,t=>{
         const n=voice(),attack=Math.min(t/.006,1),edge=Math.min(1,(duration-t)*140);
@@ -150,6 +150,21 @@
             }
           }
           return edge*claps;
+        }
+        if(kind==='court-crowd'){
+          // A crowd "ooh": murmured noise that swells and falls, with a little vowel colour.
+          const swell=Math.sin(Math.PI*Math.min(1,t/duration))**1.6;
+          return edge*swell*(.30*n.low+.10*n.grit+.05*Math.sin(tau*t*(210+variant*14)*(1+.06*Math.sin(t*7))));
+        }
+        if(kind==='court-cheer'){
+          // Bigger applause for a highlight: dense, uneven claps over a rising and fading cheer.
+          let claps=0;
+          for(let i=0;i<26;i++){
+            const age=t-(.02+i*.057+((i*37+variant*11)%9)*.006);
+            if(age>=0&&age<.08)claps+=Math.min(1,age*1100)*Math.exp(-age*(i%2?55:70))*(.24*n.grit+.13*n.low);
+          }
+          const roar=Math.min(1,t/.22)*Math.exp(-Math.max(0,t-.5)*2.6);
+          return edge*(claps*(1-t/duration*.5)+roar*(.17*n.low+.06*n.grit));
         }
         if(kind==='court-smash')
           return edge*attack*Math.exp(-t*35)*(.45*n.grit+.46*Math.sin(tau*t*490)+.18*Math.sin(tau*t*1017));
@@ -395,7 +410,7 @@
     function setCourtMusic(on){
       courtMusic=on;
       if(on)precache('court-hit','court-bounce','court-serve','court-drive','court-dink','court-lob','court-slice',
-        'court-swing','court-perfect','court-net','court-point','court-smash','court-dive','court-clap');
+        'court-swing','court-perfect','court-net','court-point','court-smash','court-dive','court-clap','court-crowd','court-cheer');
       if(!active||ctx?.state!=='running')return;
       if(on)updateLoop('court-music','places','lowpass',2750,.28,0,1,'court');
       else if(loops.has('court-music'))stopLoop('court-music',loops.get('court-music'));

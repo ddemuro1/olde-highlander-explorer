@@ -90,8 +90,20 @@ const Pickleball=(()=>{
       const drain=(sprinting&&speed>9?.075:0)+(speed>8.5?.022:0)+(pl.dive?.09:0);
       pl.stamina=clamp(pl.stamina-drain*dt+(speed<5&&!pl.dive?.035*dt:0),0,1);
     }
+    // Points worth a replay: special shots, smash winners, diving saves, long rallies, line-clipping winners.
+    function highlightOf(playerWon){
+      const b=state.ball,shots=b?b.stroke+1:0;
+      if(!b)return null;
+      const label=playerWon?(b.hitter===0&&b.special==='erne'?'Erne':b.hitter===0&&b.special==='atp'?'Around the post':
+          b.hitter===0&&b.kind==='smash'?'Smash winner':state.rallyDive==='player'?'Diving save':shots>=12?'Long rally':
+          b.hitter===0&&state.landing?.close&&state.landing.in?'On the line':''):
+        state.rallyDive==='cpu'?'Opponent diving save':shots>=14?'Long rally':b.hitter===1&&b.special==='erne'?'Opponent Erne':'';
+      return label?{label,shots}:null;
+    }
     function finish(winner,reason){
       if(state.phase!=='rally')return;
+      state.highlight=highlightOf(winner===0);
+      state.lastRally=state.ball?state.ball.stroke+1:0;
       state.phase='point';state.streak=0;state.after=0;
       clearShot();
       const playerWon=winner===0;
@@ -130,6 +142,7 @@ const Pickleball=(()=>{
       player.strokePose={at:state.clock,kind,backhand:kind!=='smash'&&player.form==='backhand',contact:[from.x,from.y,from.z]};
       state.phase='rally';
       shotClock=0;
+      if(stroke===0){state.rallyDive='';state.landing=null;}
       signal(stroke===0?'serve':player.style);
     }
     // Serve types follow the selected shot: drive is a flat serve, slice a low skidding spin serve,
@@ -535,7 +548,7 @@ const Pickleball=(()=>{
       const flight=Math.max(flightTime(b,x,-side*y,shots.lob,.40),safeFlight(b,x,y,1.25,shots.lob.spin));
       launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight);
       if(hitter===0)state.ball.replyQuality='attack';
-      p.dive.saved=true;
+      p.dive.saved=true;state.rallyDive=hitter===0?'player':'cpu';
       if(hitter===0){state.returns++;state.streak++;}
       state.feedback=hitter===0?'Diving save':'Opponent diving save';state.feedbackTime=state.clock+1.25;
       state.message=hitter===0?'Lob saved. Recover for an attacking reply.':'Opponent saves it with a lob.';
@@ -763,6 +776,11 @@ const Pickleball=(()=>{
         if(!b.bounces){
           const inside=Math.abs(b.x)<=10+radius&&b.y*targetSide>0&&b.y*targetSide<=22+radius;
           const legalServe=b.stroke!==0||(b.y*targetSide>7+radius&&b.x*b.serveSide<=0);
+          // How far inside (positive) or outside (negative) the nearest relevant line the ball landed.
+          const along=b.y*targetSide,gaps=[10+radius-Math.abs(b.x),22+radius-along,along];
+          if(b.stroke===0)gaps.push(along-7-radius,-b.x*b.serveSide);
+          const good=inside&&legalServe,margin=good?Math.min(...gaps):Math.min(...gaps.filter(v=>v<0));
+          state.landing={x:b.x,y:b.y,in:good,close:Math.abs(margin)<.55,at:state.clock};
           if(!inside||!legalServe){
             finish(1-b.hitter,b.overheld?'Held too long and hit past the baseline':!inside?'Ball out':'Serve missed the diagonal box');
             return;
@@ -930,19 +948,37 @@ const PickleballPose=(()=>{
   return {sample};
 })();
 const serveLabel=shot=>({drive:'Flat serve',slice:'Spin serve',lob:'Lob serve',dink:'Soft serve'})[shot]??'Serve';
+// Camera presets. Position in feet, yaw about the vertical (0 looks down the court from the near end),
+// pitch down from level, focal length in canvas pixels. follow: how far the view pans after the action.
+const pickleCameras={
+  classic:{label:'Classic',x:0,y:-43,z:12.3,yaw:0,pitch:.237,focal:790,follow:0},
+  broadcast:{label:'Broadcast',x:0,y:-50,z:24,yaw:0,pitch:.43,focal:840,follow:0},
+  tv:{label:'TV',x:0,y:-37.5,z:8,yaw:0,pitch:.16,focal:640,follow:.55},
+  side:{label:'Sideline',x:-36,y:0,z:10,yaw:Math.PI/2,pitch:.15,focal:560,follow:0}
+};
 function pickleballCourt(canvas,hill){
   const clamp=Pickleball.clamp;
-  const W=900,H=550, eyeY=-43,eyeZ=12.3,pitch=.237,focal=790;
-  const sin=Math.sin(pitch),cos=Math.cos(pitch),hx=W/2,hy=H*.435;
-  let bg,pixelRatio=0;
+  // The background is drawn margin pixels wider on each side so the follow can slide it (a lens shift).
+  const W=900,H=550,margin=130,hy=H*.435;
+  let cam=pickleCameras.classic,camName='classic',hx=W/2,pan=0,pixelRatio=0,bg=null;
+  const backgrounds=new Map();
+  let sin=Math.sin(cam.pitch),cos=Math.cos(cam.pitch),yawSin=0,yawCos=1;
+  function useCamera(name){
+    cam=pickleCameras[name]??pickleCameras.classic;camName=name;
+    sin=Math.sin(cam.pitch);cos=Math.cos(cam.pitch);yawSin=Math.sin(cam.yaw);yawCos=Math.cos(cam.yaw);
+  }
+  // Distance in front of the camera, used to paint far things first.
+  const depth=(x,y)=>(x-cam.x)*yawSin+(y-cam.y)*yawCos;
   const project=(x,y,z=0)=>{
-    const d=(y-eyeY)*cos-(z-eyeZ)*sin,up=(y-eyeY)*sin+(z-eyeZ)*cos;
-    return [hx+x*focal/d,hy-up*focal/d,focal/d];
+    const dx=x-cam.x,dy=y-cam.y,right=dx*yawCos-dy*yawSin,ahead=dx*yawSin+dy*yawCos;
+    const d=ahead*cos-(z-cam.z)*sin,up=ahead*sin+(z-cam.z)*cos;
+    return [hx+right*cam.focal/d,hy-up*cam.focal/d,cam.focal/d];
   };
+  // Screen to court, for dragging (end-on cameras only; replays take no input).
   function groundPoint(x,y){
-    const slope=(hy-y)/focal,dy=eyeZ*(cos-slope*sin)/(sin-slope*cos);
-    const worldY=Number.isFinite(dy)&&dy>0?eyeY+dy:-2;
-    return [((x-hx)/focal)*(dy*cos+eyeZ*sin),worldY];
+    const slope=(hy-y)/cam.focal,dy=cam.z*(cos-slope*sin)/(sin-slope*cos);
+    const worldY=Number.isFinite(dy)&&dy>0?cam.y+dy:-2;
+    return [cam.x+((x-hx)/cam.focal)*(dy*cos+cam.z*sin),worldY];
   }
   const g=canvas.getContext('2d');
   WorldEnv3D.attach(canvas);
@@ -963,31 +999,31 @@ function pickleballCourt(canvas,hill){
   function courtQuad(c,x0,y0,x1,y1,color){
     shape(c,[project(x0,y0),project(x1,y0),project(x1,y1),project(x0,y1)],color);
   }
-  function drawBackground(){
-    const c=bg.getContext('2d');
+  function drawBackground(canvas){
+    const c=canvas.getContext('2d'),BW=W+2*margin;
     c.setTransform(pixelRatio,0,0,pixelRatio,0,0);
     const sky=c.createLinearGradient(0,0,0,260);
     sky.addColorStop(0,'#81acd0');sky.addColorStop(.64,'#c4dde6');sky.addColorStop(1,'#eff0d9');
-    c.fillStyle=sky;c.fillRect(0,0,W,H);
-    for(let i=0;i<7;i++){
-      const x=rand(i+81)*W,y=18+rand(i+37)*78;
+    c.fillStyle=sky;c.fillRect(0,0,BW,H);
+    for(let i=0;i<9;i++){
+      const x=rand(i+81)*BW,y=18+rand(i+37)*78;
       const cloud=c.createRadialGradient(x,y,0,x,y,75);
       cloud.addColorStop(0,'#fffdf5a0');cloud.addColorStop(1,'#fffdf500');
       ellipse(c,x,y,110,24,cloud);
     }
-    const horizon=project(0,600)[1];
-    c.fillStyle='#8caa72';c.fillRect(0,horizon,W,H-horizon);
+    const horizon=project(cam.x+yawSin*600,cam.y+yawCos*600)[1];
+    c.fillStyle='#8caa72';c.fillRect(0,horizon,BW,H-horizon);
     if(hill){
       const {image,horizon:sourceHorizon}=hill;
       const sourceScale=image.width/W,band=172;
       const sourceY=Math.max(0,sourceHorizon-(horizon+19)*sourceScale);
       const sourceHeight=Math.min(image.height-sourceY,band*sourceScale);
-      c.drawImage(image,0,sourceY,image.width,sourceHeight,0,0,W,sourceHeight/sourceScale);
+      c.drawImage(image,0,sourceY,image.width,sourceHeight,0,0,BW,sourceHeight/sourceScale);
       const verge=c.createLinearGradient(0,band-48,0,band);
       verge.addColorStop(0,'#8caa7200');verge.addColorStop(1,'#8caa72');
-      c.fillStyle=verge;c.fillRect(0,band-48,W,48);
+      c.fillStyle=verge;c.fillRect(0,band-48,BW,48);
     }else for(let j=0;j<3;j++){
-      for(let i=0;i<47;i++){
+      for(let i=0;i<57;i++){
         const x=i*21+rand(i+j*400)*25-15, r=(14+rand(i+14+j*50)*22)*(j*.27+.62);
         const base=horizon+j*12+rand(i+13)*5;
         const tone=['#8aab80','#648a69','#476e55'][j];
@@ -1112,35 +1148,48 @@ function pickleballCourt(canvas,hill){
   let displayedWidth=900;
   const resizeCourt=new ResizeObserver(([entry])=>{
     displayedWidth=entry.contentRect.width;
-    if(lastState)draw(lastState);
+    if(lastState)draw(lastState,{...lastView,snap:true});
   });
   resizeCourt.observe(canvas);
-  let lastState=null;
-  function draw(state){
-    lastState=state;
+  let lastState=null,lastView={};
+  // view: {camera, shake:[x,y], replay:{label}}. The camera's follow pans toward the near player and ball.
+  function draw(state,view={}){
+    lastState=state;lastView=view;
+    useCamera(view.camera??'classic');
     const scale=Math.min(2,Math.max(1,Math.round(displayedWidth/900*(window.devicePixelRatio||1)*4)/4));
     if(pixelRatio!==scale){
-      pixelRatio=scale;
+      pixelRatio=scale;backgrounds.clear();
       canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
-      bg=document.createElement('canvas');bg.width=canvas.width;bg.height=canvas.height;drawBackground();
     }
-    g.setTransform(scale,0,0,scale,0,0);g.drawImage(bg,0,0,W,H);
+    bg=backgrounds.get(camName);
+    if(!bg){
+      bg=document.createElement('canvas');bg.width=Math.round((W+2*margin)*scale);bg.height=canvas.height;
+      hx=W/2+margin;drawBackground(bg);backgrounds.set(camName,bg);
+    }
+    const b=state.ball,[nearPlayer,farPlayer]=state.players;
+    hx=W/2;
+    const goal=cam.follow?clamp((project(nearPlayer.x*.65+(b&&state.phase==='rally'?b.x*.35:0),nearPlayer.y)[0]-W/2)*cam.follow,-margin,margin):0;
+    pan=view.snap?goal:pan+(goal-pan)*.08;
+    hx=W/2-pan;
+    const [shakeX,shakeY]=view.shake??[0,0];
+    g.setTransform(scale,0,0,scale,shakeX*scale,shakeY*scale);
+    g.drawImage(bg,-margin-pan,0,W+2*margin,H);
     if(state.target){
       const [x,y,k]=project(...state.target);
       ellipse(g,x,y,k*.56,k*.22,'#f3e88666');
       g.strokeStyle='#fff0a0';g.lineWidth=2;
       g.beginPath();g.ellipse(x,y,k*.57,k*.23,0,0,Math.PI*2);g.stroke();
     }
-    const b=state.ball;
     if(b&&state.phase==='rally'){
       const [x,y,k]=project(b.x+.14,b.y+.2,0);
       ellipse(g,x,y,.19*k,.052*k,'#132d3b5e');
-      if(b.hitter===1&&b.bounces===0){
+      if(b.hitter===1&&b.bounces===0&&!view.replay){
         const [bx,by,br]=project(...b.land);
         g.strokeStyle='#f3efbcbd';g.lineWidth=1.5;
         g.beginPath();g.ellipse(bx,by,Math.max(3,br*.3),Math.max(2,br*.105),0,0,Math.PI*2);g.stroke();
       }
     }
+    landingMark(state);
     const prepFor=(p,player,side)=>{
       if(state.phase==='ready'&&state.server===player)
         return {kind:'serve',contact:[p.x,p.y+side*.38,2.15],load:.65};
@@ -1151,16 +1200,20 @@ function pickleballCourt(canvas,hill){
       const kind=b.y<8.5?'dink':b.bounces?'drive':'volley';
       return {kind,backhand:b.x>p.x,contact:[b.x,b.y,b.z],load:Math.max(0,1-distance/11)};
     };
-    const [nearPlayer,farPlayer]=state.players;
-    athlete(farPlayer,false,state.clock,prepFor(farPlayer,1,-1));
-    if(b&&b.y>0)ball(b);
-    net();
-    athlete(nearPlayer,true,state.clock,prepFor(nearPlayer,0,1));
-    if(b&&b.y<=0)ball(b);
+    // Paint far to near: both players, the ball and the net, ordered by distance from the camera.
+    const items=[
+      {d:depth(farPlayer.x,farPlayer.y),draw:()=>athlete(farPlayer,false,state.clock,prepFor(farPlayer,1,-1))},
+      {d:depth(nearPlayer.x,nearPlayer.y),draw:()=>athlete(nearPlayer,true,state.clock,prepFor(nearPlayer,0,1))},
+      {d:depth(0,0)+(cam.yaw?0:.01),draw:net}
+    ];
+    if(b)items.push({d:depth(b.x,b.y)-.3,draw:()=>ball(b)});
     if(state.phase==='ready'){
       const p=state.players[state.server];
-      ball({x:p.x,y:p.y+(state.server===0?.6:-.6),z:2.15,trail:[]});
+      items.push({d:depth(p.x,p.y)-.5,draw:()=>ball({x:p.x,y:p.y+(state.server===0?.6:-.6),z:2.15,trail:[]})});
     }
+    items.sort((a,c)=>c.d-a.d).forEach(item=>item.draw());
+    g.setTransform(scale,0,0,scale,0,0);
+    if(view.replay){replayBadge(view.replay);return;}
     for(const p of state.players)if(p.stamina<.97)staminaBar(p);
     const meter=state.meter,serving=state.phase==='ready'&&state.server===0;
     if(state.feedback&&!(meter?.grade&&state.feedback.startsWith(meter.grade))){
@@ -1170,6 +1223,37 @@ function pickleballCourt(canvas,hill){
       g.fillStyle='#f6f3db';g.fillText(state.feedback,W/2,42);
     }
     if(meter||serving)hud(state,meter,serving);
+  }
+  // Where the ball landed: a ring that pops outward, and an IN or OUT call when it was close to a line.
+  function landingMark(state){
+    const mark=state.landing;
+    if(!mark)return;
+    const age=state.clock-mark.at;
+    if(age<0||age>1.15)return;
+    const [x,y,k]=project(mark.x,mark.y,0);
+    if(age<.5){
+      const grow=.25+age*2.2,fade=1-age/.5;
+      g.strokeStyle=(mark.in?'rgba(236,250,200,':'rgba(255,170,150,')+(.85*fade)+')';g.lineWidth=2.2*fade+.6;
+      g.beginPath();g.ellipse(x,y,k*grow,k*grow*.36,0,0,Math.PI*2);g.stroke();
+    }
+    if(mark.close){
+      const fade=Math.min(1,(1.15-age)/.3),rise=Math.min(1,age/.12);
+      g.globalAlpha=fade;
+      g.font='800 '+Math.round(clamp(k*.62,15,26))+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+      const label=mark.in?'IN':'OUT',w=g.measureText(label).width+18,ty=y-k*(1.05+rise*.25);
+      g.fillStyle=mark.in?'#1d4b2ee8':'#5a2620e8';g.beginPath();g.roundRect(x-w/2,ty-14,w,28,9);g.fill();
+      g.fillStyle=mark.in?'#d9ffb8':'#ffd4c8';g.fillText(label,x,ty+1);
+      g.globalAlpha=1;
+    }
+  }
+  function replayBadge(replay){
+    g.font='800 15px system-ui';g.textAlign='left';g.textBaseline='middle';
+    const text='REPLAY'+(replay.label?'  ·  '+replay.label:''),w=g.measureText(text).width+44;
+    g.fillStyle='#8e2f2be8';g.beginPath();g.roundRect(16,16,w,32,8);g.fill();
+    g.fillStyle='#ffffffd8';g.beginPath();g.arc(32,32,4.5,0,Math.PI*2);g.fill();
+    g.fillStyle='#fff3ea';g.fillText(text,44,33);
+    g.font='600 13px system-ui';g.textAlign='right';g.fillStyle='#f3f6e8d8';
+    g.fillText(replay.hint??'Press a shot to skip',W-18,H-18);
   }
   // A small stamina bar at each tired player's feet: green, then amber, then red.
   function staminaBar(p){
@@ -1238,18 +1322,26 @@ function startPickleball(mode='match'){
   let heldShot=null;
   modal('<section class="pickleball"><div class="pickle-title"><div><p>Clubhouse courts</p><h2>Pickleball</h2></div>'+
     '<div class="pickle-modes" aria-label="Game mode"><button id="pickleMatch">Singles</button>'+
-    '<button id="picklePractice">Practice</button><button id="pickleLevel" title="Opponent level"></button>'+
-    '<button id="pickleStyle" title="Opponent play style"></button><button id="pickleAssist" title="How much the game moves your player once a shot is set"></button>'+
+    '<button id="picklePractice">Practice</button><button id="pickleSettings" aria-expanded="false" aria-controls="pickleSettingsPanel">Settings</button>'+
     '<button id="pickleSound">Sound</button><button id="pickleExpand">Expand court</button></div></div>'+
+    '<div class="pickle-settings" id="pickleSettingsPanel" hidden aria-label="Game settings"><button id="pickleLevel" title="Opponent level"></button>'+
+    '<button id="pickleStyle" title="Opponent play style"></button><button id="pickleAssist" title="How much the game moves your player once a shot is set"></button>'+
+    '<button id="pickleCamera" title="Camera view"></button></div>'+
     '<div class="pickle-board" id="pickleScore" aria-label="Score"></div>'+
+    '<div class="pickle-stage">'+
     '<canvas id="pickleCourt" tabindex="0" aria-label="Pickleball court. Move with WASD, arrow keys, a gamepad or by dragging. Hold J to drive, K to dink, L to lob, I to slice, or Space for the selected shot, and release as the ball reaches you. While a shot is set, movement controls aim it. Hold to charge a serve and release in the gold. Press Q to dive."></canvas>'+
+    '<div class="pickle-touch" id="pickleTouch" hidden><div class="pickle-stick-zone" id="pickleStickZone" aria-hidden="true">'+
+    '<div class="pickle-stick" id="pickleStick"><span></span></div></div><div class="pickle-touch-shots">'+
+    ['drive','dink','lob','slice'].map(name=>'<button data-touch-shot="'+name+'">'+engine.shots[name].label+'</button>').join('')+
+    '<button data-touch-dive>Dive</button></div></div></div>'+
+
     '<p id="pickleMessage" class="pickle-message" role="status"></p>'+
     '<div class="pickle-inputs"><div class="pickle-shots" aria-label="Shot selection">'+
     Object.entries(shotKeys).map(([key,name],i)=>'<button data-shot="'+name+'" aria-keyshortcuts="'+key.toUpperCase()+' '+(i+1)+'">'+
       engine.shots[name].label+' <kbd data-key="'+key.toUpperCase()+'">'+key.toUpperCase()+'</kbd></button>').join('')+
     '</div><div class="pickle-shots"><button id="pickleDive" aria-keyshortcuts="Q">Dive <kbd data-key="Q">Q</kbd></button>'+
     '<button id="pickleHit" class="primary">Serve</button></div></div>'+
-    '<p class="pickle-guide" id="pickleGuide"></p>'+
+    '<details class="pickle-guide" id="pickleGuideBox"><summary>How to play</summary><p id="pickleGuide"></p></details>'+
     '<footer class="pickle-footer"><button id="pickleBack">All activities</button>'+
     '<button id="pickleRestart">Restart</button></footer></section>');
   const dialog=$('dialog'),field=$('pickleCourt'),hit=$('pickleHit'),sound=$('pickleSound'),assistButton=$('pickleAssist');
@@ -1293,6 +1385,14 @@ function startPickleball(mode='match'){
     field.focus({preventScroll:true});
   };
   syncAssist();
+  // The guide starts open where there is room for it.
+  if(matchMedia('(min-height:700px) and (min-width:700px)').matches)$('pickleGuideBox').open=true;
+  const settingsButton=$('pickleSettings'),settingsPanel=$('pickleSettingsPanel');
+  settingsButton.onclick=()=>{
+    settingsPanel.hidden=!settingsPanel.hidden;
+    settingsButton.setAttribute('aria-expanded',String(!settingsPanel.hidden));
+    settingsButton.setAttribute('aria-pressed',String(!settingsPanel.hidden));
+  };
   // Opponent level and style apply straight away and are remembered for next time.
   const cycle=(id,key,list,current,set,label)=>{
     const button=$(id);
@@ -1306,6 +1406,15 @@ function startPickleball(mode='match'){
   };
   cycle('pickleLevel','oh-pickle-level',Pickleball.levels,'level',engine.setLevel,name=>'Opponent: '+Pickleball.levels[name].label);
   cycle('pickleStyle','oh-pickle-style',Pickleball.styles,'style',engine.setStyle,name=>'Style: '+Pickleball.styles[name].label);
+  // Camera: classic, broadcast (high, whole court) or TV (low behind the baseline, following play).
+  const cameraNames=['classic','broadcast','tv'],cameraButton=$('pickleCamera');
+  let camera=cameraNames.includes(read('oh-pickle-camera','classic'))?read('oh-pickle-camera','classic'):'classic';
+  const syncCamera=()=>{cameraButton.textContent='Camera: '+pickleCameras[camera].label;};
+  cameraButton.onclick=()=>{
+    camera=cameraNames[(cameraNames.indexOf(camera)+1)%cameraNames.length];
+    write('oh-pickle-camera',camera);syncCamera();court.draw(state,{camera,snap:true});field.focus({preventScroll:true});
+  };
+  syncCamera();
   dialog.classList.add('activity-dialog','pickleball-dialog');
   const expand=$('pickleExpand');
   function syncCourtSize(){
@@ -1341,6 +1450,8 @@ function startPickleball(mode='match'){
   field.onpointermove=event=>{if(field.hasPointerCapture(event.pointerId))move(event);};
   // Keys, gamepad buttons and the on-screen button share one press: the first source to press owns the swing.
   function pressShot(source,name){
+    if(replay){stopReplay();return;}
+    pendingReplay=null;
     if(heldShot)return;
     if(state.phase==='done'){startPickleball(mode);return;}
     if(name)pick(name,source!=='pad');
@@ -1422,6 +1533,82 @@ function startPickleball(mode='match'){
     $('pickleDive').querySelector('kbd').textContent=padConnected?'LB':'Q';
     syncGuide();
   }
+  // Touch: a floating stick on the left of the court and press-and-hold shot buttons on the right. They show
+  // on touch screens, or as soon as the court is touched.
+  const touch=$('pickleTouch'),stickZone=$('pickleStickZone'),stickBase=$('pickleStick'),stickKnob=stickBase.firstElementChild;
+  const showTouch=()=>{if(touch.hidden){touch.hidden=false;}};
+  if(matchMedia('(pointer: coarse)').matches)showTouch();
+  field.addEventListener('pointerdown',event=>{if(event.pointerType==='touch')showTouch();});
+  let stickPointer=null,stickOrigin=[0,0];
+  const stickRadius=46;
+  function stickAt(event){
+    const zone=stickZone.getBoundingClientRect();
+    return [event.clientX-zone.left,event.clientY-zone.top];
+  }
+  stickZone.onpointerdown=event=>{
+    if(stickPointer!==null)return;
+    stickPointer=event.pointerId;stickOrigin=stickAt(event);
+    try{stickZone.setPointerCapture(event.pointerId);}catch{}
+    stickBase.style.left=stickOrigin[0]+'px';stickBase.style.top=stickOrigin[1]+'px';
+    stickBase.classList.add('active');
+  };
+  stickZone.onpointermove=event=>{
+    if(event.pointerId!==stickPointer)return;
+    const [x,y]=stickAt(event);
+    let dx=(x-stickOrigin[0])/stickRadius,dy=(y-stickOrigin[1])/stickRadius;
+    const m=Math.hypot(dx,dy);
+    if(m>1){dx/=m;dy/=m;}
+    stickKnob.style.transform='translate('+dx*stickRadius*.62+'px,'+dy*stickRadius*.62+'px)';
+    const live=m<.14?0:1;
+    engine.stick.move[0]=dx*live;engine.stick.move[1]=-dy*live;
+    engine.stick.sprint=m>1.6;
+  };
+  const stickUp=event=>{
+    if(event.pointerId!==stickPointer)return;
+    stickPointer=null;engine.stick.move[0]=engine.stick.move[1]=0;engine.stick.sprint=false;
+    stickKnob.style.transform='';stickBase.classList.remove('active');
+  };
+  stickZone.onpointerup=stickUp;stickZone.onpointercancel=stickUp;
+  for(const button of touch.querySelectorAll('[data-touch-shot]')){
+    const source='touch:'+button.dataset.touchShot;
+    button.onpointerdown=event=>{
+      event.preventDefault();try{button.setPointerCapture(event.pointerId);}catch{}button.classList.add('held');
+      pressShot(source,button.dataset.touchShot);
+    };
+    const up=()=>{button.classList.remove('held');releaseShot(source);};
+    button.onpointerup=up;button.onpointercancel=up;
+    button.oncontextmenu=event=>event.preventDefault();
+  }
+  touch.querySelector('[data-touch-dive]').onpointerdown=event=>{event.preventDefault();if(replay)stopReplay();else engine.dive();};
+  // Replays: the last few seconds of every rally are kept; a highlight point is replayed in slow motion
+  // from the sideline camera. Any shot input skips it.
+  const frames=[],replaySpan=3.4,replaySpeed=.45;
+  let replay=null,pendingReplay=null,serveClock=0;
+  const copyBall=b=>b&&{...b,trail:b.trail.map(t=>({...t}))};
+  function record(){
+    if(state.phase!=='rally'&&state.phase!=='point')return;
+    if(frames.length&&state.clock-frames.at(-1).clock<1/70)return;
+    frames.push({clock:state.clock,ball:copyBall(state.ball),landing:state.landing,preparePose:state.preparePose&&{...state.preparePose},
+      players:state.players.map(p=>({...p,dive:p.dive&&{...p.dive}}))});
+    while(frames.length&&frames[0].clock<state.clock-replaySpan-1.2)frames.shift();
+  }
+  function startReplay(label,end){
+    const from=Math.max(frames[0]?.clock??end,end-replaySpan,serveClock-.25);
+    replay={label,clock:from,end:end+.45,index:0,first:true};
+    hit.classList.remove('pickle-timed');
+  }
+  function stopReplay(){replay=null;pendingReplay=null;court.draw(state,{camera,snap:true});}
+  function drawReplay(dt){
+    replay.clock+=dt*replaySpeed;
+    while(replay.index<frames.length-1&&frames[replay.index+1].clock<=replay.clock)replay.index++;
+    const shot=frames[replay.index];
+    if(!shot||replay.clock>=replay.end){stopReplay();return;}
+    court.draw({...shot,phase:shot.ball?'rally':'point',target:null,meter:null,feedback:'',serveMeter:null,server:state.server},
+      {camera:'side',replay:{label:replay.label,hint:padConnected?'Press A to skip':touch.hidden?'Press a shot key to skip':'Tap a shot to skip'},snap:replay.first});
+    replay.first=false;
+  }
+  // Hit-stop and shake give perfect shots and smashes some weight.
+  let hitStop=0,shake=0,shakeTime=0,lastLanding=null;
   let frame=0,last=null,carry=0,maxRally=0,lastDrawnPhase,wasDiving=false;
   function cleanup(){
     cancelAnimationFrame(frame);
@@ -1446,10 +1633,23 @@ function startPickleball(mode='match'){
     if(!document.hidden){
       const pad=readPad();
       if(!dialog.open||closePickleball!==cleanup)return; // Start on the pad restarted the game.
-      carry+=last===null?0:Math.min(.11,Math.max(0,(now-last)/1000));
+      const elapsed=last===null?0:Math.min(.11,Math.max(0,(now-last)/1000));
+      if(hitStop>0)hitStop=Math.max(0,hitStop-elapsed);
+      else carry+=elapsed;
       const step=1/120;
       while(carry>=step){engine.tick(step);carry-=step;}
+      if(!replay)record();
       for(const event of state.events.splice(0)){
+        if(event==='serve')serveClock=state.clock;
+        if(event==='perfect'||event==='smash'){
+          hitStop=event==='smash'?.085:.06;shake=event==='smash'?6:3;shakeTime=0;
+        }
+        if(event==='clap'||event==='point'){
+          // The crowd: a cheer for a highlight, an "ooh" for a long rally, applause when the player wins.
+          if(state.highlight){activitySound('court-cheer');pendingReplay={label:state.highlight.label,end:state.clock,at:now+700};}
+          else if((state.lastRally??0)>=9)activitySound('court-crowd');
+          if(event==='clap'&&state.highlight)continue;
+        }
         if(shotSounds.has(event))activitySound('court-'+event);
         if(!pad)continue;
         if(event==='perfect')rumble(pad,.55,.8,140);
@@ -1466,24 +1666,41 @@ function startPickleball(mode='match'){
         'Returns '+state.returns+'   ·   Rally '+state.streak+'   ·   Best '+savedActivityBests.rally);
       const releaseNow=Boolean(state.meter?.armed&&state.meter.perfect);
       const serveMeter=state.serveMeter,myServe=state.phase==='ready'&&state.server===0;
-      const aimWith=padConnected?(state.assist==='off'?'the right stick':'the stick'):state.assist==='off'?'the arrows or drag':'WASD or drag';
+      const onTouch=!touch.hidden&&!padConnected;
+      const aimWith=padConnected?(state.assist==='off'?'the right stick':'the stick'):onTouch?(state.assist==='off'?'a drag on the court':'the stick or a drag'):
+        state.assist==='off'?'the arrows or drag':'WASD or drag';
       gameText('pickleMessage',myServe?(serveMeter?'Release in the gold. '+serveMeter.grade+'.':
-          serveLabel(state.shot)+'. Aim with '+(padConnected?'the stick':'WASD or drag')+', then hold to charge.'):
+          serveLabel(state.shot)+'. Aim with '+(padConnected||onTouch?'the stick':'WASD or drag')+', then hold to charge.'):
         state.setup==='aim'?(releaseNow?'Release now.':'Feet set · Aim with '+aimWith+'.'):
         state.setup==='approach'?(state.assist==='off'?'Charging · Move to the ball.':'Shot ready · Move into range.'):state.message);
       gameText('pickleHit',state.phase==='done'?'Play again':state.phase==='point'?
         state.server===0?'Serve next':'Receive next':myServe?(serveMeter?'Release':'Serve'):state.phase==='ready'?'Receiving':
         state.setup==='aim'?(releaseNow?'Release now':'Aiming…'):state.setup==='approach'?'Shot ready':'Swing');
       hit.classList.toggle('pickle-timed',releaseNow||serveMeter?.grade==='Perfect serve');
+      if(state.landing&&state.landing!==lastLanding){
+        lastLanding=state.landing;
+        if(state.landing.close)activitySound('court-crowd');
+      }
+      if(pendingReplay&&now>=pendingReplay.at&&(state.phase==='point'||state.phase==='done')){
+        if(frames.length>20)startReplay(pendingReplay.label,pendingReplay.end);
+        pendingReplay=null;
+      }
+      if(state.phase==='rally'&&replay)stopReplay();
+      shakeTime+=elapsed;
+      const shaking=shake*Math.max(0,1-shakeTime/.28);
+      const view={camera,shake:shaking?[(Math.random()-.5)*2*shaking,(Math.random()-.5)*2*shaking]:[0,0]};
       const diving=state.players.some(p=>p.dive);
-      if(state.phase==='rally'||myServe||diving||wasDiving||lastDrawnPhase!==state.phase){
-        court.draw(state);lastDrawnPhase=state.phase;wasDiving=diving;
+      if(replay)drawReplay(elapsed);
+      else if(state.phase==='rally'||myServe||diving||wasDiving||shaking||camera==='tv'||lastDrawnPhase!==state.phase||
+        state.landing&&state.clock-state.landing.at<1.2){
+        court.draw(state,view);lastDrawnPhase=state.phase;wasDiving=diving;
       }
     }else carry=0;
     last=document.hidden?null:now;
     frame=requestAnimationFrame(render);
   }
   syncPrompts();
+  if(window.OHDebug)OHDebug.pickleball={engine,state,court};
   frame=requestAnimationFrame(render);
 }
 /* Small, replayable games with their own coordinates. Site geometry stays in feet. */
