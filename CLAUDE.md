@@ -69,7 +69,11 @@ estimated items in `site/js/sources.js` when it settles them.
   opponents (`team` = index%2). `ball.hitter` is the team, `ball.by` the player, `ball.owner` who should take it (`firstToBall()`:
   whoever gets there first, the forehand down the middle; the opponents re-check in flight). Every AI player runs `aiTurn()`.
   Serving: `serverPlayer`, `serverNumber` (games start at 0-0-2) and `right[team]` (who is in the right court; the serving team
-  swaps when it scores). Doubles balance is still player-friendly (a matching level wins about half in singles, more in doubles).
+  swaps when it scores). Team play: partners slide together toward the ball and keep one net plan (the person's partner
+  follows their depth); `call()` puts "Mine!"/"Yours!"/"Switch!" over a player (`state.calls`); a lob straight over one
+  player goes to the partner (the switch); `poach()` lets a net player take a high ball meant for its partner; doubles
+  targeting in `aiTurn()` aims at the middle, at a player caught in mid-court, or lobs over a pair at the net. The sim
+  reports these counts (`state.teamPlay`). Doubles balance is still player-friendly (a matching level wins about half in singles, more in doubles).
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
   should win about half its points (rookie/rookie and club/club are near 48%).
   The Pace setting (`picklePaces`) only scales the renderer's clock, so the engine and these tools are unaffected.

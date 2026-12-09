@@ -110,6 +110,7 @@ function run(Pickleball,assist,level){
       }
     }
   }
+  stats.teamPlay=state.teamPlay;
   return stats;
 }
 
@@ -121,6 +122,8 @@ for(const r of results){
   console.log(`\n== ${format==='doubles'?'doubles · ':''}assist ${r.assist} · ${skill} player vs ${r.level} ${style} · ${r.points} points (${(r.ticks/120/60).toFixed(1)} min simulated)`);
   if(format==='doubles'){
     const t=r.teamShots,all=(t[0]||0)+(t[2]||0);
+    if(r.teamPlay)console.log('team play (both teams): '+Object.entries(r.teamPlay).map(([k,v])=>k+' '+v).join(', ')+
+      ` · per point ${(Object.values(r.teamPlay).reduce((n,v)=>n+v,0)/(r.points||1)).toFixed(2)}`);
     console.log(`team shots: you ${pct(t[0]||0,all)}, partner ${pct(t[2]||0,all)} · servers (player·number): `+
       Object.entries(r.serversSeen).sort().map(([k,v])=>k+' '+v).join(', '));
   }
