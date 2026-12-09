@@ -1,0 +1,143 @@
+#!/usr/bin/env node
+/* Scenario checks for site/js/pickleball.js: spin flight and bounce, net clearance with spin, and the
+   special shots (third-shot drop, reset block, around the post, Erne). Exits non-zero on a failure.
+   node tools/pickleball-shots.js [--verbose] */
+const fs=require('fs'),path=require('path'),vm=require('vm');
+const verbose=process.argv.includes('--verbose');
+const file=path.join(__dirname,'..','site','js','pickleball.js');
+const context={console,Math,Number,Object,Set,Map,Array,Infinity,NaN,isFinite};
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(file,'utf8')+'\n;globalThis.Pickleball=Pickleball;',context,{filename:file});
+const {Pickleball}=context;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+let failures=0;
+function check(name,ok,detail){
+  if(!ok)failures++;
+  console.log((ok?'ok   ':'FAIL ')+name+(detail&&(verbose||!ok)?'  ('+detail+')':''));
+}
+const step=1/120;
+
+// Fly a ball to its first bounce (or the net plane), returning the bounce spot and the peak height.
+function fly(engine,until='bounce'){
+  const b=engine.state.ball,{advance,bounce,radius}=engine.physics;
+  let peak=b.z,crossed=null,landed=null,after=null;
+  for(let i=0;i<600;i++){
+    const oldY=b.y,oldZ=b.z;advance(b,step);
+    peak=Math.max(peak,b.z);
+    if((oldY<0)!==(b.y<0)&&!crossed)crossed={x:b.x,z:oldZ+(b.z-oldZ)*(-oldY/(b.y-oldY))};
+    if(b.z<=radius&&b.vz<0){
+      if(landed){after={x:b.x,y:b.y};break;}
+      landed={x:b.x,y:b.y,vx:b.vx,vy:b.vy};bounce(b);
+      landed.up=b.vz;landed.speed=Math.hypot(b.vx,b.vy);
+      if(until==='bounce')break;
+    }
+  }
+  return {peak,crossed,landed,after};
+}
+function engineAt(seed=3){
+  const engine=Pickleball.match('match',rng(seed),{assist:'full',level:'club'});
+  engine.state.phase='rally';
+  return engine;
+}
+
+// 1. Spin flight lands on target and changes the arc and the bounce.
+{
+  const results={};
+  for(const [name,spin] of [['topspin',.5],['flat',0],['slice',-.36]]){
+    const engine=engineAt();
+    engine.physics.launch(0,{x:0,y:-20,z:2.4},[3,18],{label:'Drive',speed:37,depth:18,flight:.78,spin},.8,3,1.0);
+    results[name]=fly(engine,'second');
+  }
+  for(const [name,r] of Object.entries(results))
+    check(name+' drive lands where aimed',Math.abs(r.landed.x-3)<.25&&Math.abs(r.landed.y-18)<.4,
+      `landed ${r.landed.x.toFixed(2)},${r.landed.y.toFixed(2)}`);
+  check('topspin flies a higher, dipping arc than slice for the same flight time',results.topspin.peak>results.slice.peak+.5,
+    `peaks ${results.topspin.peak.toFixed(2)} vs ${results.slice.peak.toFixed(2)}`);
+  check('topspin kicks up and forward off the bounce',results.topspin.landed.up>results.flat.landed.up&&
+    results.topspin.landed.speed>results.flat.landed.speed,`up ${results.topspin.landed.up.toFixed(1)} vs ${results.flat.landed.up.toFixed(1)}`);
+  check('slice stays low and checks up',results.slice.landed.up<results.flat.landed.up&&results.slice.landed.speed<results.flat.landed.speed,
+    `up ${results.slice.landed.up.toFixed(1)}, speed ${results.slice.landed.speed.toFixed(1)}`);
+}
+
+// 2. safeFlight clears the tape by its margin for every spin.
+{
+  let worst=Infinity,detail='';
+  for(const spin of [-.4,-.2,0,.2,.4,.55])for(const [fx,fy,fz,tx,ty] of [[0,-20,2.2,4,18],[3,-8,1.6,-5,6],[-6,-21,1.2,7,4.5]]){
+    const engine=engineAt(),{safeFlight,launch,netHeight,radius}=engine.physics;
+    const from={x:fx,y:fy,z:fz},margin=.2,t=safeFlight(from,tx,ty,margin,spin);
+    if(!t)continue;
+    launch(0,from,[tx,ty],{label:'Drive',speed:30,depth:ty,flight:.5,spin},.7,3,t);
+    const r=fly(engine);
+    const gap=r.crossed.z-radius-netHeight(r.crossed.x)-margin;
+    if(gap<worst){worst=gap;detail=`spin ${spin}, from ${fx},${fy}`;}
+  }
+  check('safeFlight clears the net by its margin with spin',worst>-.03,`worst ${worst.toFixed(3)} ft at ${detail}`);
+}
+
+// Drive a full exchange: the opponent's ball comes in, the player presses a shot and releases at contact.
+function play(setup,{shot='drive',release=0,dive=null,ticks=400}={}){
+  const engine=engineAt(setup.seed??5),{state}=engine;
+  Object.assign(state.players[0],setup.player,{vx:0,vy:0});
+  Object.assign(state.players[1],setup.cpu??{x:0,y:12},{vx:0,vy:0});
+  engine.physics.launch(1,setup.from,setup.target,setup.shotType,setup.power??.6,setup.stroke??3,setup.flight);
+  state.shot=shot;
+  let pressed=false,swing=null,feedback='';
+  for(let i=0;i<ticks;i++){
+    const b=state.ball;
+    if(dive&&dive(state)&&!pressed){engine.dive();pressed=true;}
+    if(!dive&&!pressed&&b.hitter===1){engine.hitDown();pressed=true;}
+    if(!dive&&pressed&&state.preparePose&&state.meter?.armed&&state.preparePose.secondsLeft<=release)engine.hitUp();
+    const before=b.hitter;
+    engine.tick(step);
+    if(state.feedback)feedback=state.feedback;
+    if(before===1&&state.ball.hitter===0&&!swing){swing={ball:state.ball,feedback:state.feedback,message:state.message};break;}
+    if(state.phase!=='rally')break;
+  }
+  if(!swing)return {swing:null,message:state.message,feedback:state.message};
+  // Follow the player's shot to its first bounce on the far side, watching for the net.
+  const b=swing.ball,{advance,netHeight,radius}=engine.physics;
+  let net=false,land=null,lowest=Infinity;
+  for(let i=0;i<500;i++){
+    const oldY=b.y,oldZ=b.z;advance(b,step);
+    if((oldY<0)!==(b.y<0)){
+      const z=oldZ+(b.z-oldZ)*(-oldY/(b.y-oldY)),x=b.x;
+      lowest=z-netHeight(x);
+      if(Math.abs(x)<=11.3&&z-radius<netHeight(x))net=true;
+      swing.crossX=x;
+    }
+    if(b.z<=radius&&b.vz<0){land={x:b.x,y:b.y};break;}
+  }
+  return {...swing,net,land,lowest};
+}
+const cpuDrive={label:'Drive',speed:37,depth:18,flight:.78,spin:.36},cpuDink={label:'Dink',speed:17,depth:4.15,flight:.88,spin:.04};
+
+// 3. Third-shot drop from the baseline lands in the kitchen.
+{
+  const r=play({player:{x:1,y:-21},from:{x:-1,y:19,z:2.2},target:[1.3,19.2],shotType:cpuDrive,flight:1.15,stroke:1},{shot:'dink'});
+  check('third-shot drop is played from deep',r.ball&&r.ball.special==='drop',r.feedback||r.message);
+  check('drop clears the net and lands in the kitchen',r.land&&!r.net&&r.land.y>0&&r.land.y<7,
+    r.land?`landed ${r.land.x.toFixed(1)},${r.land.y.toFixed(1)}`:'no landing');
+}
+// 4. Reset block on a hard volley.
+{
+  const r=play({player:{x:0,y:-9.5},from:{x:1,y:9,z:3.2},target:[0,17],shotType:cpuDrive,flight:.62,stroke:4},{shot:'dink'});
+  check('dink on a hard volley becomes a reset',r.ball&&r.ball.special==='reset',r.feedback||r.message);
+  check('reset drops into the kitchen',r.land&&!r.net&&r.land.y>0&&r.land.y<7,r.land?`landed ${r.land.y.toFixed(1)}`:'no landing');
+}
+// 5. Around the post on a wide angled dink.
+{
+  const r=play({player:{x:11.6,y:-8.6},cpu:{x:-2,y:7.5},from:{x:-2,y:7.5,z:1.6},target:[9.4,4.2],shotType:cpuDink,flight:1.0,stroke:4},{shot:'drive'});
+  check('drive on a ball wide of the post goes around it',r.ball&&r.ball.special==='atp',r.feedback||r.message);
+  check('around-the-post shot passes outside the post and lands in',r.land&&!r.net&&Math.abs(r.crossX)>11.3&&
+    Math.abs(r.land.x)<=10.12&&r.land.y>0&&r.land.y<=22.12,r.land?`crossed at x ${r.crossX?.toFixed(2)}, landed ${r.land.x.toFixed(2)},${r.land.y.toFixed(1)}`:'no landing');
+}
+// 6. Erne: leap around the kitchen corner to volley a wide ball.
+{
+  const r=play({player:{x:8.4,y:-7.7},cpu:{x:-3,y:8},from:{x:-3,y:8,z:2.6},target:[13.5,7.5],shotType:cpuDrive,flight:.95,stroke:4},
+    {dive:state=>state.ball.y<4});
+  check('Q at the kitchen line on a wide volley plays an Erne',r.ball&&r.ball.special==='erne',r.feedback||r.message);
+  check('Erne lands in the opponent court',r.land&&!r.net&&Math.abs(r.land.x)<=10.12&&r.land.y>0&&r.land.y<=22.12,
+    r.land?`landed ${r.land.x.toFixed(1)},${r.land.y.toFixed(1)}`:'no landing');
+}
+console.log(failures?`\n${failures} failed`:'\nall passed');
+process.exit(failures?1:0);

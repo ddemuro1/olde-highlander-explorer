@@ -3,6 +3,10 @@
 const Pickleball=(()=>{
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
   const gravity=32.2,radius=.12,reach=3.85,swingTime=.44,diveTime=.92;
+  // Spin in flight: topspin (positive) pulls the ball down harder, slice (negative) holds it up. The effective
+  // downward acceleration grows with spin times horizontal speed, so a fast topspin drive dips the most.
+  const magnus=.42,lift=(spin,speed)=>clamp(gravity+magnus*spin*speed,16,52);
+  const gOf=b=>lift(b.spin||0,Math.hypot(b.vx,b.vy));
   const shots={
     drive:{label:'Drive',speed:37,depth:18,flight:.78,spin:.36},
     dink:{label:'Dink',speed:17,depth:4.15,flight:.88,spin:.04},
@@ -113,8 +117,9 @@ const Pickleball=(()=>{
     function launch(hitter,from,target,shot,power,stroke,airTime){
       const side=hitter===0?1:-1,x=target[0],y=target[1]*side;
       const t=airTime??(stroke===0?1.3:flightTime(from,x,y,shot,power));
+      const g=lift(shot.spin,Math.hypot(x-from.x,y-from.y)/t);
       state.ball={x:from.x,y:from.y,z:from.z,vx:(x-from.x)/t,vy:(y-from.y)/t,
-        vz:(radius-from.z+.5*gravity*t*t)/t,hitter,stroke,bounces:0,land:[x,y],
+        vz:(radius-from.z+.5*g*t*t)/t,hitter,stroke,bounces:0,land:[x,y],rot:0,
         spin:shot.spin,kind:shot.label.toLowerCase(),serveSide:Math.sign(from.x),trail:[]};
       const player=state.players[hitter];
       if(stroke>1&&!from.bounces)player.volleyUntil=state.clock+swingTime;
@@ -159,13 +164,13 @@ const Pickleball=(()=>{
       const power=safe?.5:clamp(.45+Math.min(fill,1)*.55,.45,1);
       const speed=type.speed*(perfect?1.08:1)*(.8+.3*power);
       const natural=clamp(Math.hypot(x-from.x,y*side-from.y)/speed,type.flight*(perfect?.94:1),2.2);
-      let flight=Math.max(natural,safeFlight(from,x,y,type.margin));
+      let flight=Math.max(natural,safeFlight(from,x,y,type.margin,type.spin));
       state.feedback='';state.result=null;state.message='Let the serve and return bounce.';
       launch(hitter,from,[x,y],{label:'serve',speed,depth:y,flight:type.flight,spin:type.spin},power,0,flight);
       if(grade==='Soft serve'&&fill<.25&&random()<.55){
         // Barely charged: the serve dies into the net.
         const b=state.ball,fraction=-from.y/(b.land[1]-from.y),time=flight*fraction;
-        b.vz=(netHeight(from.x+(x-from.x)*fraction)-.5-from.z+.5*gravity*time*time)/time;
+        b.vz=(netHeight(from.x+(x-from.x)*fraction)-.5-from.z+.5*gOf(b)*time*time)/time;
       }
       state.ball.serveType=type.label;
       if(hitter===0){
@@ -212,12 +217,18 @@ const Pickleball=(()=>{
     function netHeight(x){
       return 2.833+Math.min(1,Math.abs(x)/10)*.167;
     }
-    function safeFlight(from,x,y,margin){
+    // The shortest flight time that clears the tape by margin. Spin changes the arc, and the arc depends on
+    // the speed, which depends on the time, so refine the answer a few times.
+    function safeFlight(from,x,y,margin,spin=0){
       const f=Math.abs(from.y)/(Math.abs(from.y)+y);
       const netX=from.x+(x-from.x)*f;
       if(f<=0||Math.abs(netX)>11.3)return 0;
-      return Math.sqrt(Math.max(0,(netHeight(netX)+radius+margin-from.z*(1-f)-radius*f)/
-        (.5*gravity*f*(1-f))));
+      const rise=netHeight(netX)+radius+margin-from.z*(1-f)-radius*f;
+      if(rise<=0)return 0;
+      const distance=Math.hypot(x-from.x,Math.abs(from.y)+y);
+      let t=Math.sqrt(rise/(.5*gravity*f*(1-f)));
+      for(let i=0;i<4&&spin;i++)t=Math.sqrt(rise/(.5*lift(spin,distance/t)*f*(1-f)));
+      return t;
     }
     function contact(p,b,side,extra){
       if(side*b.y<.25||b.z<.35||b.z>4.85)return 0;
@@ -242,22 +253,29 @@ const Pickleball=(()=>{
       return Math.abs(b.x)<=10+radius&&b.y*side>0&&b.y*side<=22+radius&&
         (b.stroke!==0||b.y*side>7+radius&&b.x*b.serveSide<=0);
     }
+    // Topspin kicks up and forward off the court; slice stays low and checks up. Most spin is used up.
     function bounce(b){
-      b.bounces=1;b.z=radius;b.vz=Math.min(20,-b.vz*(.61+b.spin*.19));
-      const rebound=.77+b.spin*.14;
-      b.vx*=rebound;b.vy*=rebound;
+      b.bounces=1;b.z=radius;b.vz=Math.min(20,-b.vz*(.61+b.spin*.25));
+      const rebound=.77+b.spin*.2;
+      b.vx*=rebound;b.vy*=rebound;b.spin*=.3;
     }
     function advance(b,dt){
-      b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt-.5*gravity*dt*dt;b.vz-=gravity*dt;
+      const g=gOf(b);
+      b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt-.5*g*dt*dt;b.vz-=g*dt;
+      b.rot=(b.rot||0)+(b.spin||0)*dt*70;
     }
+    // Standing outside the sideline with a drive chosen means waiting for the ball to run wide of the post.
+    const wideIntent=p=>intent?.shot==='drive'&&Math.abs(p.x)>10.4;
+    const widePoint=(p,b)=>Math.abs(b.x)>11.6&&Math.sign(b.x)===Math.sign(p.x)&&-b.y<12&&b.z<4.2;
     function findStance(p,ball){
       // Predict a legal strike within a few steps. Getting into range is still manual.
       const hand=ball.x<p.x?-1:1,help=assists[state.assist]??assists.full;
+      const waitWide=wideIntent(p);
       const immediate=shotContact(p,ball,-1,intent.shot);
-      if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces))
-        return {x:p.x,y:p.y,hand};
+      if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
+        return {x:p.x,y:p.y,hand,wide:waitWide};
       const b={...ball};
-      let best=null,cost=Infinity;
+      let best=null,cost=Infinity,wide=null,wideCost=Infinity,last=-1;
       const step=1/60;
       for(let t=0;t<=.72;t+=step){
         const overhead=intent.shot==='drive'&&b.kind==='lob'&&b.vz<=.45&&b.z>=4.2&&b.z<=6.9;
@@ -268,8 +286,10 @@ const Pickleball=(()=>{
           const y=clamp(b.y-.8,-26.5,boundary);
           const d=Math.hypot(x-p.x,y-p.y);
           const value=d+t*2+Math.abs(b.z-(overhead?5.8:2.38))*.65-(overhead?1.25:0);
-          if(d<=help.reach&&d<=(t+.09)*help.speed&&value<cost){
-            best={x,y,hand};cost=value;
+          if(d<=help.reach&&d<=(t+.09)*help.speed){
+            last=t;
+            if(value<cost){best={x,y,hand};cost=value;}
+            if(waitWide&&!overhead&&widePoint(p,b)&&value<wideCost){wide={x,y,hand,wide:true};wideCost=value;}
           }
         }
         advance(b,step);
@@ -278,13 +298,15 @@ const Pickleball=(()=>{
           bounce(b);
         }
       }
+      // Waiting for an around-the-post ball: keep waiting unless an ordinary contact is about to be the last.
+      if(waitWide)return wide??(last<.3?best:null);
       return best;
     }
     function strikeTime(player,ball,position,speed=15){
       const p={...player},b={...ball},step=1/120;
       let best=-Infinity,when=0,last=0,contactPosition=[ball.x,ball.y,ball.z],volley=!ball.bounces,overhead=false;
       for(let t=0;t<.84;t+=step){
-        const hit=(b.bounces||b.stroke>=2)&&shotContact(p,b,-1,intent.shot);
+        const hit=(b.bounces||b.stroke>=2)&&(!position.wide||widePoint(player,b))&&shotContact(p,b,-1,intent.shot);
         if(hit){
           if(b.bounces&&volley&&best>-Infinity)break; // An available volley takes priority over waiting for a bounce.
           last=t;
@@ -306,7 +328,6 @@ const Pickleball=(()=>{
     function shotTarget(p,shot,power){
       const x=aimX*8.75;
       let y=shot.depth+(power-.55)*(shot===shots.dink?4:7.2)+aimDepth*(shot===shots.dink?2.3:5);
-      if(shot===shots.dink&&p.y<-14)y+=2.1;
       return [x,clamp(y,2,21.5)];
     }
     function respond(){
@@ -353,26 +374,58 @@ const Pickleball=(()=>{
         x=clamp(x,-9.2,9.2);
         if(shot!==shots.dink)y=25.75;
       }
+      let spin=shot.spin;
+      if(perfect&&shot===shots.drive)spin+=.15;
+      if(perfect&&shot===shots.dink)spin=-.14;
       const natural=flightTime(b,x,y,shot,state.power);
       let flight=natural;
-      if(overheld&&shot!==shots.dink)flight=Math.max(natural,safeFlight(b,x,y,.35));
-      else if(perfect)flight=Math.max(natural*(shot===shots.lob?.91:.82),safeFlight(b,x,y,.19));
-      else if(early)flight=Math.max(natural*1.11,safeFlight(b,x,y,.45));
-      if(hit.overhead)flight=Math.max(safeFlight(b,x,y,.24),flight);
-      launch(0,b,[x,y],shot,state.power,b.stroke+1,flight);
-      state.ball.replyQuality=perfect?'weak':early?'attack':'strong';
+      if(overheld&&shot!==shots.dink)flight=Math.max(natural,safeFlight(b,x,y,.35,spin));
+      else if(perfect)flight=Math.max(natural*(shot===shots.lob?.91:.82),safeFlight(b,x,y,.19,spin));
+      else if(early)flight=Math.max(natural*1.11,safeFlight(b,x,y,.45,spin));
+      if(hit.overhead)flight=Math.max(safeFlight(b,x,y,.24,spin),flight);
+      let reply=perfect?'weak':early?'attack':'strong',special='';
+      const clean=perfect||good;
+      // Around the post: a ball wide of the post can be driven back outside it, below net height.
+      const side=Math.sign(b.x),wide=Math.abs(b.x)>11.4&&-b.y<12&&b.z<4.2;
+      if(wide&&!overheld&&!hit.overhead&&shot!==shots.lob){
+        const depth=clamp(10+aimDepth*4+(state.power-.55)*5,6.5,17),f=-b.y/(-b.y+depth);
+        // The furthest-inside landing that still passes the post line by half a foot.
+        const inside=side*(b.x+(side*11.5-b.x)/f);
+        if(inside<=9.75){
+          x=side*clamp(Math.max(inside+.15,8.2+(1-quality)*(random()-.5)),inside+.05,9.75);y=depth;
+          spin=shots.drive.spin;flight=Math.max(.42,flightTime(b,x,y,shots.drive,state.power)*.9);
+          special='atp';reply=clean?'weak':'strong';
+        }
+      }
+      // Reset block: a dink played on a hard volley soaks up the pace and drops into the kitchen.
+      const incoming=Math.hypot(b.vx,b.vy);
+      if(!special&&shot===shots.dink&&volleys&&incoming>27&&p.y>-15&&!overheld){
+        special='reset';
+        x=clamp(aimX*6+error*.5,-8.5,8.5);
+        if(clean){y=clamp(3.4+aimDepth*1.1,2.3,5.6);spin=-.1;flight=Math.max(.72,safeFlight(b,x,y,perfect?.24:.5,spin));}
+        else{y=7.6;spin=-.05;flight=Math.max(1.05,safeFlight(b,x,y,2.1,spin));}
+        reply=perfect?'weak':clean?undefined:'attack';
+      }
+      // Third-shot drop: a dink from deep is a soft arc meant to land in the kitchen.
+      if(!special&&shot===shots.dink&&p.y<-13.5&&!overheld){
+        special='drop';
+        x=clamp(aimX*7+error*.6,-9,9);
+        y=early?8.6:clamp(4.6+aimDepth*1.2+(state.power-.55)*1.5-(perfect?.4:0),3,6.6);
+        spin=-.08;
+        flight=Math.max(natural*.85,safeFlight(b,x,y,perfect?.32:good?.6:1.15,spin));
+        reply=perfect?'weak':good?undefined:'attack';
+      }
+      launch(0,b,[x,y],spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
+      state.ball.replyQuality=reply;
+      state.ball.special=special;
       if(overheld){
         state.ball.overheld=true;
         if(shot===shots.dink){
           // A late dink arrives below the tape. Leave the usual collision to call the fault.
           const fraction=-b.y/(y-b.y),time=flight*fraction;
           const height=netHeight(b.x+(x-b.x)*fraction)-.42;
-          state.ball.vz=(height-b.z+.5*gravity*time*time)/time;
+          state.ball.vz=(height-b.z+.5*gOf(state.ball)*time*time)/time;
         }
-      }
-      if(perfect){
-        if(shot===shots.drive)state.ball.spin+=.15;
-        if(shot===shots.dink)state.ball.spin=-.14;
       }
       const meter=state.meter;
       clearShot();
@@ -381,8 +434,12 @@ const Pickleball=(()=>{
       if(!overheld){state.returns++;state.streak++;}
       state.feedbackTime=state.clock+1.12;
       const balance=footwork<.55?' · Off balance':footwork<.8?' · Stretched':'';
-      state.feedback=grade+balance;
-      state.message=footwork<.55&&!overheld?'Off balance. Set your feet earlier for a cleaner shot.':overheld?(shot===shots.dink?'Held too long. Dink stayed low.':'Held too long. Shot is sailing long.'):
+      const named={atp:'Around the post',reset:'Reset',drop:'Drop'}[special];
+      state.feedback=grade+(named?' · '+named:'')+balance;
+      state.message=special==='atp'?'Around the post! Low and outside the net post.':
+        special==='reset'?(clean?'Reset. Pace soaked up into the kitchen.':'Reset popped up. Get ready.'):
+        special==='drop'?(perfect?'Perfect drop. Follow it in to the kitchen.':good?'Drop shot. Move up.':'Drop floated. Expect an attack.'):
+        footwork<.55&&!overheld?'Off balance. Set your feet earlier for a cleaner shot.':overheld?(shot===shots.dink?'Held too long. Dink stayed low.':'Held too long. Shot is sailing long.'):
         hit.overhead?grade+' · Overhead smash.':perfect?'Perfect timing. Extra pace and control.':
         early?'Early release. Get ready for an attacking reply.':grade+(volleys?' · Volley played.':' · Recover for the next ball.');
       if(perfect)signal('perfect');
@@ -425,20 +482,57 @@ const Pickleball=(()=>{
       signal('dive');
       return true;
     }
+    // Erne: from near the kitchen line, leap around the kitchen corner to volley a wide ball from outside
+    // the sideline, where the kitchen rule does not apply. Looks ahead for a ball passing the corner area.
+    function startErne(p,b){
+      if(b.hitter!==1||b.bounces||b.stroke<2||-p.y>kitchenLine+2.4||Math.abs(p.x)<6)return false;
+      const ball={...b},step=1/60,s=Math.sign(p.x);
+      for(let t=0;t<=.62;t+=step){
+        advance(ball,step);
+        if(ball.z<=radius)break;
+        const across=ball.x*s;
+        if(across>=9.9&&across<=12.8&&ball.y<-1&&ball.y>-6.6&&ball.z>=1.1&&ball.z<=4.6){
+          // Land a little short of the ball, outside the sideline.
+          const tx=s*Math.max(10.45,across-.9),ty=Math.min(-1.6,ball.y-.7);
+          const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);
+          if(d>6.4||d<.8)return false;
+          b.diveAttempted=true;
+          p.dive={age:0,x:dx/d,y:dy/d,saved:false,erne:true,scale:clamp(d/4.05,.6,1.6)};p.swing=0;
+          pointer=null;diveUntil=0;clearShot();
+          state.message='Erne! Leaping around the kitchen…';
+          signal('dive');
+          return true;
+        }
+      }
+      return false;
+    }
     function diveStep(p,dt,side){
       const dive=p.dive;
       dive.age+=dt;
-      const speed=19*Math.max(0,1-dive.age/.49)**1.3;
+      const speed=19*(dive.scale??1)*Math.max(0,1-dive.age/.49)**1.3;
       p.vx=dive.x*speed;p.vy=dive.y*speed;
       moveOnCourt(p,dt,side,p.volleyUntil>state.clock);
       if(dive.age>=diveTime)p.dive=null;
     }
     function diveSave(p,b,side){
       const hitter=side===-1?0:1;
-      if(p.dive.saved||p.dive.age>.45||b.hitter===hitter||b.z<.23||b.z>3.95||b.y*side<=.5||
+      if(p.dive.saved||p.dive.age>(p.dive.erne?diveTime-.08:.45)||b.hitter===hitter||b.z<.23||b.z>3.95||b.y*side<=.5||
         (!b.bounces&&(b.stroke<2||kitchenFault(p,side)))||Math.hypot(b.x-p.x,b.y-p.y)>4.65)return false;
+      if(p.dive.erne){
+        // Erne put-away: hard and angled, from outside the post. Aim steers it along the line or across.
+        const s=Math.sign(p.x),x=clamp(s*(6.4+aimX*s*2.4)+(random()-.5)*1.2,-9.3,9.3),y=clamp(9.5+aimDepth*3+random()*1.5,7,15);
+        const flight=Math.max(.42,safeFlight(b,x,y,.12,shots.drive.spin),flightTime(b,x,y,shots.drive,1)*.8);
+        launch(hitter,b,[x,y],shots.drive,1,b.stroke+1,flight);
+        state.ball.replyQuality='weak';state.ball.special='erne';
+        p.dive.saved=true;
+        state.returns++;state.streak++;
+        state.feedback='Erne!';state.feedbackTime=state.clock+1.3;
+        state.message='Erne! Put away from outside the post.';
+        signal('perfect');
+        return true;
+      }
       const x=clamp(-b.x*.20+(random()-.5)*2.5,-4.5,4.5),y=13.65;
-      const flight=Math.max(flightTime(b,x,-side*y,shots.lob,.40),safeFlight(b,x,y,1.25));
+      const flight=Math.max(flightTime(b,x,-side*y,shots.lob,.40),safeFlight(b,x,y,1.25,shots.lob.spin));
       launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight);
       if(hitter===0)state.ball.replyQuality='attack';
       p.dive.saved=true;
@@ -510,7 +604,7 @@ const Pickleball=(()=>{
       const b=state.ball,receiving=b.hitter===0,help=assists[state.assist];
       const [dx,dy]=moveInput(),[ax,ay]=aimInput();
       const volleyApproach=!receiving&&Boolean(intent)&&!b.bounces&&b.stroke>=2&&b.y<3;
-      if(!p.dive&&!receiving&&diveUntil>state.clock)startDive(p,b,-1,true);
+      if(!p.dive&&!receiving&&diveUntil>state.clock&&!startErne(p,b))startDive(p,b,-1,true);
       if(intent&&intent.releasedAt===null)state.charge=Math.min(chargeTime,state.charge+dt);
       const prepare=strike=>{
         state.preparePose={kind:strike.overhead?'smash':strike.volley&&Math.abs(strike.contact[1])<13.5?'volley':intent.shot,
@@ -532,9 +626,13 @@ const Pickleball=(()=>{
         stance=findStance(p,b);
         if(stance){
           const strike=strikeTime(p,b,stance,help.speed);
-          stance.contactAt=strike.at;stance.lastAt=strike.last;
-          prepare(strike);
-          pointer=null;
+          // Without a predicted contact the timing meter would be meaningless: look again next tick.
+          if(!strike.found)stance=null;
+          else{
+            stance.contactAt=strike.at;stance.lastAt=strike.last;
+            prepare(strike);
+            pointer=null;
+          }
         }
       }
       const manualX=dx?p.x+dx*3:pointer?.x??p.x,manualY=dy?p.y+dy*3:pointer?.y??p.y;
@@ -631,13 +729,13 @@ const Pickleball=(()=>{
         if(mistake==='popup'){shotType=shots.lob;depth=8+random()*4;aim=clamp(aim*.5,-5,5);}
         depth=clamp(depth,2,26);
         // A low kitchen contact needs enough loft to clear the tape.
-        const clear=safeFlight(b,aim,depth,weak?.64:.30);
+        const clear=safeFlight(b,aim,depth,weak?.64:.30,shotType.spin);
         if(clear<=2.02||!short||mistake){
           // A dink played too fine catches the tape.
           const tight=!mistake&&short&&!attack&&!practice&&random()<(weak?.09:strong?.023:cpuHit.quality<.5?.08:.042)*Math.min(1.5,level.error/.036);
           const power=mistake==='popup'?.3:speedup||attack?.96:drop?.3:weak?.28:strong?.81:.42;
           const natural=flightTime(b,aim,-depth,shotType,power)*(attack||speedup?.82:weak||drop?1.16:strong?.92:1);
-          const flight=mistake==='net'?Math.max(.24,safeFlight(b,aim,depth,-.55)):tight?Math.max(.24,safeFlight(b,aim,depth,-.32)):
+          const flight=mistake==='net'?Math.max(.24,safeFlight(b,aim,depth,-.55,shotType.spin)):tight?Math.max(.24,safeFlight(b,aim,depth,-.32,shotType.spin)):
             Math.max(natural,clear);
           launch(1,b,[aim,depth],shotType,power,b.stroke+1,flight);
           if(mistake==='popup')state.ball.kind='lob';
@@ -690,7 +788,9 @@ const Pickleball=(()=>{
       }else if(stance||intent&&state.assist==='off'&&y>0){aimX=clamp(x/8.25,-1,1);aimDepth=clamp((y-11)/10,-1,1);}
       else pointer={x:clamp(x,-13,13),y:clamp(y,-26.5,-2)};
     },setAssist:name=>{if(assists[name]!==undefined)state.assist=name;},
-    setLevel:name=>{if(levels[name])state.level=name;},setStyle:name=>{if(styles[name])state.style=name;},
+    setLevel:name=>{if(levels[name])state.level=name;},
+    // For tools/pickleball-shots.js: the flight model, so tests can launch balls and check the physics.
+    physics:{launch,advance,bounce,safeFlight,netHeight,gOf,radius},setStyle:name=>{if(styles[name])state.style=name;},
     release:()=>{down.clear();clearShot();pointer=null;diveUntil=0;state.serveMeter=null;
       stick.move[0]=stick.move[1]=stick.aim[0]=stick.aim[1]=0;stick.sprint=false;},shots};
   }
@@ -945,12 +1045,12 @@ function pickleballCourt(canvas,hill){
     const {x,y,dive}=p,side=near?1:-1;
     const pose=PickleballPose.sample(p,side,clock,prep);
     const lean=dive?Math.min(1,dive.age/.17,Math.max(0,(Pickleball.diveTime-dive.age)/.31)):0;
-    const angle=lean*1.48,tip=Math.sin(angle),upright=Math.cos(angle);
-    const lift=dive?Math.sin(Math.PI*Math.min(1,dive.age/.44))*1.22:0;
+    const angle=lean*(dive?.erne?.38:1.48),tip=Math.sin(angle),upright=Math.cos(angle);
+    const lift=dive?Math.sin(Math.PI*Math.min(1,dive.age/.44))*(dive.erne?2.1:1.22):0;
     function point([u,v,z]){
       if(!dive)return project(x+side*u,y+side*v,z);
       const along=z-2.65,shift=along*tip;
-      return project(x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*1.88+lift));
+      return project(x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*(dive.erne?.4:1.88)+lift));
     }
     const [px,py,k]=project(x,y,0);
     const kit=near?['#eff7f0','#92cabc','#183e3a']:['#f0a282','#be624f','#452e31'];
@@ -992,15 +1092,22 @@ function pickleballCourt(canvas,hill){
   }
   function ball(b){
     if(!b)return;
+    // The trail shows the spin: warm for topspin, cool for slice, pale yellow for flat shots.
+    const spin=b.spin||0,tint=spin>.15?'255,178,96':spin<-.15?'140,206,255':'244,239,161';
     for(const [i,t] of b.trail.entries()){
       const [x,y,k]=project(t.x,t.y,t.z);
-      ellipse(g,x,y,.096*k,.096*k,'rgba(244,239,161,'+(i+1)*.041+')');
+      ellipse(g,x,y,.096*k,.096*k,'rgba('+tint+','+(i+1)*(Math.abs(spin)>.15?.055:.041)+')');
     }
     const [x,y,k]=project(b.x,b.y,b.z);
     ellipse(g,x,y,k*.133,k*.133,'#e6e673');
     ellipse(g,x-k*.033,y-k*.045,k*.054,k*.054,'#fff8c8');
-    for(const [dx,dy] of [[.036,.045],[-.047,.016],[.061,-.049]])
-      ellipse(g,x+dx*k,y+dy*k,Math.max(.5,k*.017),Math.max(.5,k*.017),'#7b852c');
+    // Holes turn over the top of the ball (forward for topspin, backward for slice).
+    const turn=b.rot||0;
+    for(const [phase,dx] of [[0,.036],[2.1,-.047],[4.2,.061]]){
+      const a=turn+phase,front=Math.cos(a);
+      if(front<-.2)continue;
+      ellipse(g,x+dx*k,y+Math.sin(a)*.07*k,Math.max(.5,k*.017),Math.max(.5,k*.017*(.4+.6*front)),'#7b852c');
+    }
   }
   let displayedWidth=900;
   const resizeCourt=new ResizeObserver(([entry])=>{
@@ -1162,15 +1269,18 @@ function startPickleball(mode='match'){
   };
   syncSound();
   let padConnected=false;
+  const tricks=dive=>'Drive is topspin: it dips and kicks up. Slice floats and stays low. Dink from deep for a third-shot drop, '+
+    'or on a hard volley to reset. Stand outside the sideline with Drive to go around the post. At the kitchen line, '+
+    'press '+dive+' as a volley flies wide to leap around the corner for an Erne.';
   function syncGuide(){
     const manual=state.assist==='off';
     gameText('pickleGuide',padConnected?
       'Left stick moves. Hold A (drive), X (dink), Y (lob) or B (slice) and let go as the ball reaches you: green is perfect, and holding longer builds power. '+
       (manual?'Footwork is manual: keep moving with the left stick and aim with the right stick. ':'Once your feet are set, the left stick aims. ')+
-      'To serve, aim with the stick, hold a shot button and let go in the gold. LB dives, RT sprints.':
+      'To serve, aim with the stick, hold a shot button and let go in the gold. LB dives, RT sprints. '+tricks('LB'):
       'Move with WASD or drag. Hold a shot key (J drive, K dink, L lob, I slice, Space for the selected one) and let go as the ball reaches you: green is perfect, and holding longer builds power. '+
       (manual?'Footwork is manual: WASD keeps moving you, and the arrow keys or dragging aim. ':'Once your feet are set, WASD or dragging aims. ')+
-      'To serve, aim with WASD, hold a shot key and let go in the gold; a quick tap is a safe serve. Volley only from outside the kitchen. Q dives, Shift sprints, but sprinting tires you: a tired player is slower and has a smaller green window.');
+      'To serve, aim with WASD, hold a shot key and let go in the gold; a quick tap is a safe serve. Volley only from outside the kitchen. Q dives, Shift sprints, but sprinting tires you: a tired player is slower and has a smaller green window. '+tricks('Q'));
   }
   function syncAssist(){
     assistButton.textContent=pickleAssistLabels[state.assist];
