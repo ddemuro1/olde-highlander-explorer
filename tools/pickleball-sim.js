@@ -48,11 +48,12 @@ function run(Pickleball,assist,level){
       if(phaseTime>.6){engine.hitDown();pressed=state.phase==='ready'&&state.server===0&&Boolean(state.serveMeter);}
     }else if(state.phase==='ready'&&state.server===0){
       // Aim at a random spot in the box, then charge and release near the sweet spot.
-      if(!pressed&&phaseTime>.2){
+      if(state.serveSwing){/* the serve is being struck */}
+      else if(!pressed&&phaseTime>.2){
         setStick((botRandom()-.5)*1.2,(botRandom()-.3)*.8);
         engine.hitDown();pressed=true;releaseAt=null;
         if(state.phase==='rally'){pressed=false;stats.serves.attempts++;} // engine without a serve meter
-      }else if(pressed&&state.serveMeter){
+      }else if(pressed&&state.serveMeter&&!state.serveMeter.released){
         const m=state.serveMeter,target=(m.ideal[0]+m.ideal[1])/2+(botRandom()-.5)*sk.serveJitter*2*m.rate;
         if(releaseAt===null)releaseAt=target;
         if(m.fill>=releaseAt){setStick(0,0);engine.hitUp();pressed=false;stats.serves.attempts++;}

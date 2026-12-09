@@ -32,10 +32,21 @@ const scenarios={
   smash:{label:'Smash',seconds:.9,path:'t=>[0,-12]',stroke:{kind:'smash',contact:[.6,.8,6.6],power:1,hold:.6}},
   lunge:{label:'Stretched, off balance',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[3.9,1.3,1.7],power:.7,hold:.5,footwork:.45}},
   late:{label:'Late (jammed)',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.3,.2,2.6],power:.7,hold:.5,timing:'late'}},
-  early:{label:'Early',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.5,2.3,2.6],power:.7,hold:.5,timing:'early'}}
+  early:{label:'Early',seconds:.9,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.5,2.3,2.6],power:.7,hold:.5,timing:'early'}},
+  recovery:{label:'Drive, then recovery steps',seconds:1.5,every:.1,path:'t=>[0,-20]',stroke:{kind:'drive',contact:[1.6,1.2,2.6],power:.8,hold:.5}},
+  // A path of null leaves the engine to move the player (dives). script runs every tick instead of the engine.
+  dive:{label:'Dive, landing and getting up',seconds:1.5,every:.1,path:'t=>t<.01?[0,-20]:null',setup:'s=>{s.players[0].dive={age:0,x:1,y:0,saved:false,scale:1};}'},
+  erne:{label:'Erne leap',seconds:1.2,every:.08,path:'t=>t<.01?[8.5,-8]:null',setup:'s=>{s.players[0].dive={age:0,x:1,y:.1,saved:false,erne:true,scale:1};}'},
+  serve:{label:'Serve: bounce, charge, drop and swing',seconds:1.7,every:.1,path:'t=>[4.5,-22.5]',script:`(t,s,p,start)=>{
+    s.clock=start+t;s.server=0;s.phase=t<1.26?'ready':'point';
+    if(t<.6){s.serveMeter=null;s.serveSwing=null;}
+    else if(t<1.1){s.serveMeter={fill:(t-.6)/.95,ideal:[.7,.84],max:1.12,rate:1/.95,grade:''};s.serveSwing=null;}
+    else if(t<1.26){if(!s.serveSwing)s.serveSwing={fill:.53,start:start+1.1,at:start+1.26,load:.63};s.serveMeter.released=true;}
+    else{s.serveSwing=null;s.serveMeter=null;if(!p.strokePose)p.strokePose={at:start+1.26,kind:'serve',contact:[p.x,p.y+.38,2.15],power:.8};}
+  }`}
 };
 const contactAt=.45;
-const frameEvery=.07,cell=[150,170];
+const defaultEvery=.07,cell=[150,170];
 
 (async()=>{
   const port=28500+Math.floor(Math.random()*300);
@@ -53,25 +64,29 @@ const frameEvery=.07,cell=[150,170];
     for(const [name,sc] of Object.entries(scenarios)){
       if(only&&!only.includes(name))continue;
       for(const camera of ['classic','side']){
+        const frameEvery=sc.every??defaultEvery;
         const frames=await page.evaluate(({sc,camera,frameEvery,cell,contactAt})=>{
           const {engine,state,court,pause}=OHDebug.pickleball;
           pause(true);
           const p=state.players[0],where=eval(sc.path),dt=1/120;
           Object.assign(state,{phase:'point',ball:null,feedback:'',meter:null,landing:null,after:0});
           state.players[1].x=40;
-          [p.x,p.y]=where(0);p.anim=null;p.vx=p.vy=0;p.splitAt=-9;
+          [p.x,p.y]=where(0);Object.assign(p,{anim:null,vx:0,vy:0,splitAt:-9,dive:null,getUpAt:-9,strokePose:null,swing:0,form:'forehand'});
+          state.preparePose=null;state.serveMeter=null;state.serveSwing=null;
           for(let i=0;i<30;i++)engine.tick(dt); // settle into the stance
           if(sc.setup)eval(sc.setup)(state);
-          const st=sc.stroke,start=state.clock;
-          if(st)p.strokePose=null;
+          const st=sc.stroke,start=state.clock,script=sc.script?eval(sc.script):null;
           const images=[],canvas=document.createElement('canvas');
           canvas.width=cell[0];canvas.height=cell[1];
           const g=canvas.getContext('2d'),source=document.getElementById('pickleCourt');
           let next=0;
           for(let t=0;t<=sc.seconds+1e-9;t+=dt){
-            [p.x,p.y]=where(t);
-            engine.tick(dt);
+            const at=where(t);
+            if(at)[p.x,p.y]=at;
+            if(script)script(t,state,p,start);else engine.tick(dt);
             if(st){
+              // The engine steps the feet into a stroke's stance while a swing is set up or under way.
+              p.swing=t>=contactAt-st.hold-.25&&t<contactAt+.44?1:0;p.form=st.backhand?'backhand':'forehand';
               const contact=[p.x+st.contact[0],p.y+st.contact[1],st.contact[2]],left=contactAt-t;
               if(left>0){
                 const held=Math.max(0,st.hold-left);

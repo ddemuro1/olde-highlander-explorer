@@ -104,7 +104,7 @@ const Pickleball=(()=>{
       const x=side*4.5;
       Object.assign(state.players[0],{x,y:-22.5,vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0});
       Object.assign(state.players[1],{x:-x,y:22.5,vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0});
-      pointer=null;diveUntil=0;aimX=0;aimDepth=0;state.serveMeter=null;state.target=null;plan={net:false};
+      pointer=null;diveUntil=0;aimX=0;aimDepth=0;state.serveMeter=null;state.serveSwing=null;state.target=null;plan={net:false};
       // A breather between points gives back some stamina.
       for(const pl of state.players)pl.stamina=Math.min(1,pl.stamina+.22);
     }
@@ -221,6 +221,7 @@ const Pickleball=(()=>{
       if(state.phase!=='ready')return;
       const hitter=state.server,p=state.players[hitter],side=hitter===0?1:-1;
       const type=serveTypes[hitter===0?state.shot:'drive']??serveTypes.drive,grade=serveGrade(fill);
+      state.serveSwing=null;
       const from={x:p.x,y:p.y+side*.38,z:2.15};
       let [x,y]=serveTarget(p,fill);
       const safe=grade==='Safe serve',perfect=grade==='Perfect serve',over=grade==='Overcharged';
@@ -249,8 +250,16 @@ const Pickleball=(()=>{
       }
       state.serveMeter=null;state.target=null;aimX=0;aimDepth=0;
     }
+    // The serve is struck a moment after the release: the ball drops from the free hand while the paddle swings
+    // through low to high. Placement is fixed at the release; only the animation fills the gap.
+    const serveSwingTime=.16;
+    function queueServe(fill){
+      if(state.phase!=='ready'||state.serveSwing)return;
+      state.serveSwing={fill,start:state.clock,at:state.clock+serveSwingTime,load:.3+.7*clamp(fill/serveMax,0,1)};
+      if(state.serveMeter)state.serveMeter.released=true;
+    }
     function startServeCharge(){
-      if(state.phase!=='ready'||state.server!==0||state.serveMeter)return;
+      if(state.phase!=='ready'||state.server!==0||state.serveMeter||state.serveSwing)return;
       state.serveMeter={fill:0,ideal:serveIdeal,max:serveMax,rate:1/serveFillTime,grade:''};
       state.message='Release in the gold.';
     }
@@ -260,6 +269,7 @@ const Pickleball=(()=>{
         y=side*Math.max(side*y,kitchenStop);
       }
       const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);
+      if(state.clock-(p.getUpAt??-9)<.3)limit*=.6;
       const speed=Math.min(limit,d*5);
       const reversing=p.vx*dx+p.vy*dy<-.35;
       const blend=1-Math.exp(-dt*(reversing?4.85:10.5));
@@ -618,7 +628,8 @@ const Pickleball=(()=>{
       const speed=19*(dive.scale??1)*Math.max(0,1-dive.age/.49)**1.3;
       p.vx=dive.x*speed;p.vy=dive.y*speed;
       moveOnCourt(p,dt,side,p.volleyUntil>state.clock);
-      if(dive.age>=diveTime)p.dive=null;
+      // Getting up off the court takes a moment, with slower feet for it.
+      if(dive.age>=diveTime){p.dive=null;p.getUpAt=state.clock;}
     }
     function diveSave(p,b,side){
       const hitter=side===-1?0:1;
@@ -668,7 +679,7 @@ const Pickleball=(()=>{
       }
     }
     function hitUp(){
-      if(state.serveMeter&&state.phase==='ready'){serve(state.serveMeter.fill);return;}
+      if(state.serveMeter&&state.phase==='ready'){queueServe(state.serveMeter.fill);return;}
       if(intent&&intent.releasedAt===null){
         intent.releasePower=state.charge;
         intent.releasedAt=state.clock;
@@ -699,11 +710,14 @@ const Pickleball=(()=>{
       const cos=Math.cos(a.yaw),sin=Math.sin(a.yaw);
       // Where a foot sits under the body, plus a lead in seconds of the current velocity.
       // Braking shortens the lead (a stop plants the feet near the body, not where the run was heading).
+      // Setting up for a stroke steps into its stance: front foot forward (the left for a forehand), back foot
+      // back. When the swing is over the homes return under the body and the feet step back: recovery steps.
+      const hand=p.form==='backhand'?-1:1;
       const home=(s,lead=0)=>{
-        const u=s*(.5+(setting?.08:0));
+        const u=s*(.5+(setting?.12:0)),v=setting?(s===-hand?.7:-.42):0;
         let px=vx+a.ax*lead*.6,py=vy+a.ay*lead*.6;
         if(px*vx+py*vy<0){px=0;py=0;}
-        return [p.x+f*u*cos+px*lead,p.y-f*u*sin+py*lead];
+        return [p.x+f*(u*cos+v*sin)+px*lead,p.y+f*(v*cos-u*sin)+py*lead];
       };
       const local=foot=>[f*(foot.x-p.x),f*(foot.y-p.y)];
       if(p.dive){
@@ -762,6 +776,10 @@ const Pickleball=(()=>{
         return;
       }
       if(state.phase==='ready'){
+        if(state.serveSwing){
+          if(state.clock>=state.serveSwing.at)serve(state.serveSwing.fill);
+          return;
+        }
         if(state.server===1){
           state.after+=dt;
           if(state.after>1.25){
@@ -770,7 +788,7 @@ const Pickleball=(()=>{
             const [low,high]=levels[state.level].serve;
             // Rookies sometimes overcharge; everyone else stays inside their range.
             const fill=state.level==='rookie'&&random()<.06?1.05:low+random()*(high-low);
-            serve(state.mode==='practice'?serveTap*.5:fill);
+            queueServe(state.mode==='practice'?serveTap*.5:fill);
           }
         }else{
           const [ax,ay]=aimInput();
@@ -779,7 +797,7 @@ const Pickleball=(()=>{
           if(m){
             m.fill+=dt*m.rate;
             m.grade=serveGrade(m.fill);
-            if(m.fill>=serveMax){serve(m.fill);return;}
+            if(m.fill>=serveMax){queueServe(m.fill);return;}
           }
           state.target=serveTarget(p,m?.fill??.77);
         }
@@ -1107,7 +1125,11 @@ const PickleballPose=(()=>{
     const splitWide=splitting*.26*Math.sin(Math.PI*clamp(splitAge/.36));
     const settle=splitting*.32*Math.sin(Math.PI*clamp((splitAge-.16)/.2));
     const idle=speed<1.2&&!active&&!prep?.026*(1+Math.sin(clock*5.6)):0;
-    const bend=.18+idle+settle+lunge*.5+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
+    // Back on the feet after a dive: a deep crouch that straightens over 0.4 s.
+    const getUp=p.dive?0:(1-clamp((clock-(p.getUpAt??-9))/.4))**1.5;
+    // An Erne is a leap: the feet tuck up under the body in the air.
+    const tuck=p.dive?.erne?Math.sin(Math.PI*clamp(p.dive.age/.55)):0;
+    const bend=.18+idle+settle+lunge*.5+getUp*.75+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
     const stride=ph.step*weight;
     // The body rises as a foot swings through, more on a run.
     const feet=anim?.feet??[{x:p.x-side*.5,y:p.y,z:0},{x:p.x+side*.5,y:p.y,z:0}];
@@ -1119,7 +1141,7 @@ const PickleballPose=(()=>{
     const lean=[free*clamp(lu*.011+side*(anim?.ax??0)*.0022,-.2,.2),
       free*(clamp(lv*.018,-.06,.24)+clamp(side*(anim?.ay??0)*.0025,-.15,.15)-(anim?.back??0)*.05)];
     const upperCenter=[shift[0]+handSide*.10*weight+lean[0]+toBall[0]*.35*offBalance,
-      shift[1]+.09+bend*.26+lean[1]+toBall[1]*.35*offBalance,shift[2]+1.58-offBalance*.12];
+      shift[1]+.09+bend*.26+lean[1]+toBall[1]*.35*offBalance+getUp*.35,shift[2]+1.58-offBalance*.12];
     const hip=pivot(shift,.84);
     const shoulder=pivot(upperCenter,1);
     function pivot(center,factor){
@@ -1129,10 +1151,11 @@ const PickleballPose=(()=>{
     const legs=[-1,1].map((s,i)=>{
       const lead=s===-handSide?1:-.63;
       // Planted feet come from the court (footwork in the engine); a stroke draws them into its stance.
-      const planted=[side*(feet[i].x-p.x)+s*splitWide,side*(feet[i].y-p.y),.12+feet[i].z+splitHop*.85+air*.9];
+      const planted=[side*(feet[i].x-p.x)+s*(splitWide+tuck*.25),side*(feet[i].y-p.y)-tuck*.3,.12+feet[i].z+splitHop*.85+air*.9+tuck*1.1];
+      // The engine steps the feet into the stroke's stance, so a stroke only nudges them (more on a lunge).
       let stance=[s*(.47+ph.spread*.25*weight),lead*stride,.12+air*.9];
       if(lunge>0&&lead>0)stance=blend(stance,[toBall[0]*1.9+s*.2,toBall[1]*1.9,.12],lunge/Math.max(weight,.01));
-      const foot=blend(planted,stance,weight);
+      const foot=blend(planted,stance,weight*(lunge>0&&lead>0?1:.35));
       const knee=bendJoint(hip[i],foot,1.46,1.42,[s*.27,1,0]);
       return [hip[i],knee,foot];
     });
@@ -1161,8 +1184,10 @@ const PickleballPose=(()=>{
     palm=plus(shoulder[1],direction(towards),Math.min(magnitude(towards),2.49));
     // On a smash the free arm points up at the ball until the swing pulls it down.
     const pointAt=plus(shoulder[0],direction(plus(desiredBall,shoulder[0],-1)),2.3);
+    const serving=swing?.kind==='serve';
     const support=blend([-.76,.57,3.37],
-      swing?.kind==='smash'?blend(pointAt,[-.64,.73,3.4],follow):swing?.kind==='serve'?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],weight);
+      swing?.kind==='smash'?blend(pointAt,[-.64,.73,3.4],follow):serving?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],
+      serving&&!active?1:weight);
     const arms=[
       [shoulder[0],bendJoint(shoulder[0],support,1.28,1.25,[-1,.14,-.52]),support],
       [shoulder[1],bendJoint(shoulder[1],palm,1.28,1.25,[.71,-.26,-1]),palm]
@@ -1319,6 +1344,17 @@ function pickleballCourt(canvas,hill){
     const kit=near?['#eff7f0','#92cabc','#183e3a']:['#f0a282','#be624f','#452e31'];
     const skin=near?'#bf8761':'#98674e',skinShade=near?'#955f45':'#744c3d';
     ellipse(g,px+k*.57,py+k*.14,k*(1.08+lean*.7),k*.22,'#12363e55',-.14);
+    // Dust where a dive lands: a few puffs that spread and fade behind the sliding body.
+    if(dive){
+      const landed=dive.age-(dive.erne?.55:.42);
+      if(landed>0&&landed<.5){
+        const fade=1-landed/.5,grow=.4+landed*2.4;
+        for(const [i,[ox,oy]] of [[-.7,-.3],[.6,-.5],[-.2,-.9],[.9,.1]].entries()){
+          const [dx,dy,dk]=project(x-dive.x*(.6+i*.25)+ox*grow*.6,y-dive.y*(.6+i*.25)+oy*grow*.4,.1);
+          ellipse(g,dx,dy,dk*.32*grow,dk*.14*grow,'rgba(214,206,182,'+(.42*fade)+')');
+        }
+      }
+    }
     const limb=(a,b,width,color)=>{
       g.lineCap='round';
       line(g,a,b,'#24383a',width);
@@ -1443,8 +1479,12 @@ function pickleballCourt(canvas,hill){
       g.fillStyle=glow;g.beginPath();g.ellipse(x,y,k*1.6,k*.55,0,0,Math.PI*2);g.fill();
     }
     const prepFor=(p,player,side)=>{
-      if(state.phase==='ready'&&state.server===player)
-        return {kind:'serve',contact:[p.x,p.y+side*.38,2.15],load:.65};
+      if(state.phase==='ready'&&state.server===player){
+        // The serve: a pre-serve routine, the backswing growing with the charge, then the swing through.
+        const swing=state.serveSwing,meter=state.serveMeter;
+        const load=swing?swing.load:player===0?(meter?.3+.7*clamp(meter.fill/1.12,0,1):.15):.15+.6*clamp((state.after-.7)/.55,0,1);
+        return {kind:'serve',contact:[p.x,p.y+side*.38,2.15],load,secondsLeft:swing?Math.max(0,swing.at-state.clock):undefined};
+      }
       if(player===0)return state.preparePose;
       if(state.phase!=='rally'||!b||b.hitter!==0||b.stroke<2&&!b.bounces)return null;
       const distance=Math.hypot(b.x-p.x,b.y-p.y);
@@ -1460,8 +1500,19 @@ function pickleballCourt(canvas,hill){
     ];
     if(b)items.push({d:depth(b.x,b.y)-.3,draw:()=>ball(b)});
     if(state.phase==='ready'){
-      const p=state.players[state.server];
-      items.push({d:depth(p.x,p.y)-.5,draw:()=>ball({x:p.x,y:p.y+(state.server===0?.6:-.6),z:2.15,trail:[]})});
+      const p=state.players[state.server],f=state.server===0?1:-1,swing=state.serveSwing;
+      const charging=swing||(state.server===0?state.serveMeter:state.after>.7);
+      // In the free hand, bounced on the court while the server gets ready, then dropped into the swing.
+      const hand=[p.x-f*.42,p.y+f*1.08],held=2.52;
+      let at=[...hand,held];
+      if(swing){
+        const t=clamp((state.clock-swing.start)/(swing.at-swing.start),0,1);
+        at=[hand[0]+(p.x-hand[0])*t,hand[1]+(p.y+f*.38-hand[1])*t,held-(held-2.15)*t*t];
+      }else if(!charging){
+        const u=(state.clock%1.25)/1.25,w=u/.5;
+        if(u<.5)at[2]=.14+(held-.14)*(2*w-1)**2;
+      }
+      items.push({d:depth(p.x,p.y)-.5,draw:()=>ball({x:at[0],y:at[1],z:at[2],trail:[]})});
     }
     items.sort((a,c)=>c.d-a.d).forEach(item=>item.draw());
     if(b&&state.phase==='rally'&&b.hitter===1&&!view.replay)shotName(state,b);
