@@ -17,6 +17,7 @@
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
                              and cars stand in the same places every run (for screenshot comparisons)
+     &fov=natural            interior lens: natural | wide | max (default wide; not saved)
      &badge=0                hide the badge (for clean screenshots)
    The time and weather are not saved, so the visitor's own Display settings are untouched.
    window.OHCheck: { ready, errors, stats() } for automated checks. */
@@ -37,6 +38,7 @@
   const view=q.get('view')||'walk:home';
   const yaw=parseFloat(q.get('yaw'));
   const graphics=q.get('graphics');
+  const fovPref=q.get('fov');
   let frames=0,fps=0,lastCount=performance.now(),ready=false,setupDone=false;
 
   // Count rendered 3D frames and record shader compile failures (the app turns those into the Classic fallback).
@@ -63,11 +65,13 @@
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,
       interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
+      fov:typeof W==='number'&&typeof cameraFocal==='function'?{h:Math.round(360/Math.PI*Math.atan(W/(2*cameraFocal()))),v:Math.round(360/Math.PI*Math.atan(H/(2*cameraFocal()))),pref:interiorFovPref()}:null,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
   function setup(){
     if(graphics)document.getElementById('graphics').value=graphics;
+    if(fovPref&&typeof setInteriorFov==='function')setInteriorFov(fovPref);
     if(typeof gpuFailed!=='undefined')gpuFailed=false;
     WorldEnv.set({clock:'fixed',hour,weather},true);
     const pinned=parseFloat(q.get('t'));
@@ -150,6 +154,7 @@
     badge.innerHTML='<strong>'+(ok?'✓ Check: OK':'⚠ Check: problem')+(ready?'':' · settling')+'</strong>'+
       row('Renderer',s.renderer+(s.graphics?' · '+s.graphics:''))+
       row('Frames/s',s.fps)+
+      (s.fov?row('FOV h×v',s.fov.h+'°×'+s.fov.v+'° ('+s.fov.pref+')'):'')+
       row('Time',WorldEnv.clockText(s.hour??hour)+' · '+s.weather+(s.night!==undefined?' · night '+s.night:''))+
       row('Windows lit',(s.windowsLit??'–')+' of '+(s.windows??'–')+' homes’ panes')+
       row('Cars with lights',s.carsLit??'–')+

@@ -499,6 +499,7 @@ function openDisplay(back,focus){
     '<section id="settingsTime">'+WorldEnv.menuHtml()+'</section>'+
     '<h3>Graphics</h3><label for="settingsQuality">3D quality</label><select id="settingsQuality">'+
       '<option value="balanced">Balanced</option><option value="high">High detail</option><option value="light">Light (phones, saves memory)</option><option value="classic">Classic</option></select>'+
+    '<label for="settingsFov">Field of view inside the house</label><select id="settingsFov"><option value="wide">Wide (95°, default)</option><option value="max">Widest (100°)</option><option value="natural">Natural (82°, same as outdoors)</option></select>'+
     displayGraphicsKeys.map(option).join('')+
     '<h3>On screen</h3>'+displayScreenKeys.map(option).join('')+
     '<div class="row">'+btn('resetDisplay','Show everything')+'</div>'+
@@ -522,6 +523,8 @@ function openDisplay(back,focus){
     quality.value=$('graphics').value;write('fieldplan-game-graphics',$('graphics').value);
     if(typeof OHDevice!=='undefined')OHDevice.chose($('graphics').value);
   };
+  $('settingsFov').value=interiorFovPref();
+  $('settingsFov').onchange=()=>{$('settingsFov').value=setInteriorFov($('settingsFov').value);try{localStorage.setItem('fieldplan-interior-fov',interiorFovPref())}catch(e){}draw();};
   $('sceneDetail').value=routeLook.detail?'route':'original';
   $('routeSeason').value=routeLook.season;
   $('routeLight').value=routeLook.afternoon?'late':'day';

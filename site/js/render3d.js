@@ -163,6 +163,7 @@ function graphicsFrame(terrain,quick,display,visible){
     const {scene,sun,cam,hemisphere,ride,verge,activity,foliageClock}=gpuCache,d=camera.distance,a=camera.azimuth,p=camera.pitch;
     const x=camera.x-d*Math.cos(p)*Math.sin(a),y=camera.y-d*Math.cos(p)*Math.cos(a),z=camera.z+terrain(x,y);
     cam.position.set(x,z+d*Math.sin(p),y);cam.lookAt(camera.x,z,camera.y);
+    updateInteriorFov(performance.now());
     const aspect=W/H,fov=360/Math.PI*Math.atan(H/(2*cameraFocal()));
     const near=walkView.active?.22:Math.max(.35,d*.002);
     // Overview cameras see the distant haze out to the horizon; on foot the fog hides it sooner.
