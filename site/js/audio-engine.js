@@ -338,52 +338,102 @@
         return (lo*.26+pluck*.28+kick*.16)*Math.min(1,t*100,(duration-t)*100);
       });
     }
+    // Court music: a relaxed neo-soul groove at 94 bpm, 16 bars in stereo. Electric piano comps over a round
+    // bass, swung hats, a kick that gently ducks the keys, a soft pad under the second half and a sparse lead
+    // with an echo. Notes are rendered once per pitch and length, then placed, so building it stays quick.
     function courtMusicBuffer(){
-      const beat=60/112,rate=ctx.sampleRate,bars=8;
-      const track=ctx.createBuffer(1,Math.round(bars*4*beat*rate),rate);
-      const data=track.getChannelData(0),tau=2*Math.PI;
-      const chords=[[48,55,64,71],[45,55,60,64],[50,57,65,72],[43,53,59,69],
-        [52,59,67,74],[45,55,60,67],[41,53,60,64],[43,53,62,69]];
-      const melody=[
-        [[.76,76],[1.52,79],[2.73,83],[3.48,79]],[[.25,76],[1.48,72],[2.72,74]],
-        [[.76,77],[1.48,81],[2.48,84],[3.25,81]],[[.25,79],[1.72,81],[2.50,74],[3.72,76]],
-        [[.50,79],[1.48,83],[2.76,86],[3.48,83]],[[.25,79],[1.24,76],[2.48,72]],
-        [[.76,77],[1.49,81],[2.75,84],[3.48,81]],[[.25,79],[1.5,77],[2.71,74],[3.48,71]]
-      ];
-      const mix=(at,seconds,voice)=>{
-        const start=Math.round(at*beat*rate),length=Math.round(seconds*rate);
-        for(let i=0;i<length;i++){
-          const t=i/rate;
-          data[(start+i)%data.length]+=voice(t)*Math.min(1,t*150,(seconds-t)*32);
+      const beat=60/94,rate=ctx.sampleRate,bars=16,frames=Math.round(bars*4*beat*rate),tau=2*Math.PI;
+      const keys=[new Float32Array(frames),new Float32Array(frames)],drums=[new Float32Array(frames),new Float32Array(frames)];
+      const hz=midi=>440*2**((midi-69)/12),cache=new Map();
+      const render=(key,seconds,voice)=>{
+        if(cache.has(key))return cache.get(key);
+        const n=Math.round(seconds*rate),out=new Float32Array(n);
+        for(let i=0;i<n;i++){const t=i/rate;out[i]=voice(t)*Math.min(1,t*400,(seconds-t)*40);}
+        cache.set(key,out);return out;
+      };
+      // Place a rendered sound; seconds cuts it short with a quick release (a key let go).
+      const place=(bus,at,sound,level,pan=0,seconds=Infinity)=>{
+        const start=Math.round(at*beat*rate),l=Math.cos((pan+1)*Math.PI/4)*level,r=Math.sin((pan+1)*Math.PI/4)*level;
+        const stop=Math.min(sound.length,Math.round(seconds*rate)),fade=Math.round(.06*rate),n=Math.min(sound.length,stop+fade);
+        for(let i=0;i<n;i++){
+          const v=sound[i]*(i<stop?1:1-(i-stop)/fade),j=(start+i)%frames;
+          bus[0][j]+=v*l;bus[1][j]+=v*r;
         }
       };
-      const note=(at,midi,length,level,color)=>{
-        const omega=tau*440*2**((midi-69)/12);
-        mix(at,length,t=>{
-          const phase=omega*t;
-          const overtones=color*Math.exp(-t*8)*(.39*Math.sin(phase*2)+.16*Math.sin(phase*3.008));
-          return level*(Math.sin(phase)+overtones)*Math.exp(-t*(color>.5?8:4.4));
-        });
-      };
-      for(const [bar,chord] of chords.entries()){
-        const start=bar*4;
-        for(const [at,degree,level] of [[0,0,.15],[1.52,1,.11],[2.51,0,.14],[3.73,1,.077]])
-          note(start+at,chord[degree]-12,.32,level,.35);
-        for(const [at,level] of [[.52,.058],[1.75,.048],[2.52,.064],[3.52,.054]])
-          for(let i=1;i<chord.length;i++)note(start+at+(i-1)*.023,chord[i],.25,level,.83);
-        for(const [at,midi] of melody[bar])note(start+at,midi,.43,.083,.74);
-        for(const at of [0,2.51])
-          mix(start+at,.16,t=>.12*Math.sin(tau*(72*t-105*t*t))*Math.exp(-t*27));
-        for(const at of [.51,1,1.52,2.51,3,3.52]){
-          const accent=Number.isInteger(at),level=accent?.072:.035;
-          let previous=0;
-          mix(start+at,.09,t=>{
-            const white=random()*2-1,edge=white-previous*.65;
-            previous=white;
-            return level*edge*Math.exp(-t*(accent?37:66));
-          });
+      // Swing: off-beat eighths land a little late.
+      const swung=at=>{const f=at-Math.floor(at);return Math.floor(at)+(f===.5?.58:f===.25?.29:f===.75?.83:f);};
+      const piano=midi=>{const w=tau*hz(midi);return render('ep'+midi,1.36,t=>{
+        const env=Math.exp(-t*2.1);
+        return env*(1+.1*Math.sin(tau*4.6*t))*(Math.sin(w*t+.55*Math.sin(w*t)*Math.exp(-t*4))+.2*Math.sin(w*7.02*t)*Math.exp(-t*24));
+      });};
+      const bassNote=midi=>{const w=tau*hz(midi);return render('b'+midi,.85,t=>
+        Math.exp(-t*1.6)*(Math.sin(w*t)+.32*Math.sin(2*w*t)*Math.exp(-t*5)+.1*Math.sin(3*w*t)));};
+      const padNote=midi=>{const w=tau*hz(midi);return render('p'+midi,beat*8,t=>{
+        const swell=Math.min(1,t/.9)*Math.min(1,(beat*8-t)/1.2);
+        return swell*(.5*Math.sin(w*t)+.5*Math.sin(w*1.0045*t+1.3)+.12*Math.sin(2*w*t));
+      });};
+      const leadNote=midi=>{const f=hz(midi);return render('l'+midi,1.6,t=>{
+        const vibrato=f*.005/5.2*Math.min(1,t*2.2),phase=tau*f*t+vibrato*Math.sin(tau*5.2*t);
+        return Math.min(1,t*35)*Math.exp(-t*.8)*(Math.sin(phase)+.16*Math.sin(3*phase));
+      });};
+      const noisy=(key,seconds,shape)=>render(key,seconds,(()=>{let prev=0,low=0;return t=>{
+        const white=random()*2-1,high=white-prev;prev=white;low+=(white-low)*.35;return shape(t,high,low);};})());
+      const kick=render('kick',.38,t=>Math.sin(tau*(48*t+3.1*(1-Math.exp(-t*30))))*Math.exp(-t*8.5));
+      const snare=noisy('snare',.26,(t,high,low)=>.7*low*Math.exp(-t*15)+.4*high*Math.exp(-t*22)+.45*Math.sin(tau*188*t)*Math.exp(-t*20));
+      const hats=[0,1,2,3].map(v=>noisy('hat'+v,.07,(t,high)=>high*Math.exp(-t*60)));
+      const openHat=noisy('open',.32,(t,high)=>high*Math.exp(-t*9));
+      const shaker=noisy('shake',.08,(t,high)=>high*Math.min(1,t*90)*Math.exp(-t*45));
+      // Voicings (no roots; the bass has them) and bass roots, one or two chords a bar.
+      const C={F:[57,60,64,67],Em:[55,59,62,64],A7:[55,61,64,66],Dm:[53,57,60,64],Gm:[58,62,65,69],C9:[58,62,64,67],
+        Bb:[57,62,65,69],Am:[55,60,64,67],D9:[54,57,60,64],Csus:[58,60,65,67]};
+      const R={F:41,Em:40,A7:45,Dm:38,Gm:43,C9:48,Bb:46,Am:45,D9:50,Csus:48};
+      const song=[['F'],['Em','A7'],['Dm'],['Gm','C9'],['F'],['Em','A7'],['Dm'],['Gm','C9'],
+        ['Bb'],['Am'],['Gm'],['C9'],['Bb'],['Am','D9'],['Gm'],['Csus','C9']];
+      const lead=[[],[],[],[],
+        [[.5,72,.35],[1,74,.35],[1.5,76,1.1]],[[2.5,79,.35],[3,76,.35],[3.5,73,.7]],[[.5,74,.45],[1,77,.35],[1.5,76,.35],[2,74,1.3]],[[2.5,70,.35],[3,72,.6]],
+        [[0,74,.7],[1,77,.35],[1.5,81,1.1]],[[.5,79,.35],[1,76,.35],[1.5,72,1.3]],[[0,74,.35],[.5,77,.35],[1,81,.35],[1.5,79,.35],[2,77,1.1]],[[1,76,.35],[1.5,74,.35],[2,72,1.5]],
+        [[.5,77,.35],[1,81,.35],[1.5,84,.9],[3,81,.45]],[[0,79,.7],[1.5,76,.35],[2.5,78,.35],[3,81,.7]],[[.5,82,.35],[1,81,.35],[1.5,77,.35],[2,74,1.3]],[[1.5,72,.35],[2,74,.35],[2.5,76,1.1]]];
+      const kicks=[];
+      for(const [bar,chords] of song.entries()){
+        const at=bar*4,first=chords[0],second=chords[1]??first,next=song[(bar+1)%bars][0];
+        // Keys: a syncopated comp, voices rolled slightly and spread across the stereo field.
+        for(const [beatAt,length,level,name] of [[0,1.3,.07,first],[1.5,.4,.045,first],[2.5,.9,.06,second],[3.5,.35,.04,second]])
+          C[name].forEach((midi,i)=>place(keys,at+swung(beatAt)+i*.018,piano(midi),level,-.35+i*.23,length));
+        // Bass: root, fifth, the second root, and a pickup into the next bar.
+        place(keys,at,bassNote(R[first]),.2,0,.8);
+        place(keys,at+swung(1.5),bassNote(R[first]+7),.11,0,.3);
+        place(keys,at+2.5,bassNote(R[second]),.17,0,.75);
+        place(keys,at+swung(3.5),bassNote(R[next]+(R[next]>R[second]?-1:1)),.1,0,.25);
+        if(bar>=8&&bar%2===0)C[first].forEach((midi,i)=>place(keys,at,padNote(midi),.022,i%2?.45:-.45));
+        for(const [beatAt,midi,length] of lead[bar]){
+          place(keys,at+swung(beatAt),leadNote(midi),.05,.12,length);
+          place(keys,at+swung(beatAt)+.75,leadNote(midi),.018,-.4,length);
         }
+        // Drums: kick on one and the and of three (plus a push on even bars), snare on two and four.
+        for(const k of bar%2?[0,2.5]:[0,1.83,2.5]){place(drums,at+k,kick,.5);kicks.push(at+k);}
+        place(drums,at+1,snare,.2,.05);place(drums,at+3,snare,.2,.05);
+        place(drums,at+swung(2.75),snare,.045,.05);
+        if(bar%4===3){place(drums,at+swung(3.25),snare,.06,.05);place(drums,at+swung(3.75),snare,.09,.05);}
+        for(let e=0;e<8;e++){
+          const beatAt=e/2;
+          if(e===7&&bar%2)place(drums,at+swung(beatAt),openHat,.03,.3);
+          else place(drums,at+swung(beatAt),hats[(bar+e)%4],e%2?.065:.04,.3);
+        }
+        if(bar>=8)for(let e=0;e<16;e++)place(drums,at+swung(e/4),shaker,e%2?.022:.012,-.35);
       }
+      // The kick ducks the keys and bass a little, which keeps the groove breathing.
+      const duck=new Float32Array(frames).fill(1);
+      for(const k of kicks){
+        const start=Math.round(k*beat*rate);
+        for(let i=0;i<rate*.35;i++){const j=(start+i)%frames;duck[j]=Math.min(duck[j],1-.32*Math.exp(-i/rate*10));}
+      }
+      const track=ctx.createBuffer(2,frames,rate);
+      // Level matched to the earlier court track (RMS about .05), so the music sits under the game sounds.
+      let power=0;
+      const out=[track.getChannelData(0),track.getChannelData(1)];
+      for(let c=0;c<2;c++)for(let i=0;i<frames;i++){const v=keys[c][i]*duck[i]+drums[c][i];out[c][i]=v;power+=v*v;}
+      const gain=.05/(Math.sqrt(power/(2*frames))||1);
+      for(let c=0;c<2;c++)for(let i=0;i<frames;i++)out[c][i]*=gain;
       return track;
     }
     function loop(name,bus,type,frequency,Q=.35,track=false){
@@ -412,7 +462,8 @@
       if(on)precache('court-hit','court-bounce','court-serve','court-drive','court-dink','court-lob','court-slice',
         'court-swing','court-perfect','court-net','court-point','court-smash','court-dive','court-clap','court-crowd','court-cheer');
       if(!active||ctx?.state!=='running')return;
-      if(on)updateLoop('court-music','places','lowpass',2750,.28,0,1,'court');
+      // The track takes a few hundred milliseconds to build: do it just after the court has appeared.
+      if(on)setTimeout(()=>{if(courtMusic&&active&&ctx?.state==='running')updateLoop('court-music','places','lowpass',9000,.3,0,1,'court');},60);
       else if(loops.has('court-music'))stopLoop('court-music',loops.get('court-music'));
     }
     function scatter(name,kind,bus,pan,strength,interval,level,now){
@@ -475,7 +526,8 @@
       updateLoop('car','places','lowpass',360+level*1800,level,pan,.88+level*.8);
     }
     // Inside the house the outdoors drops to a faint, muffled bed: no cars, birds or crickets.
-    const shelter=state=>limit(state.sheltered??0,0,1);
+    // On the pickleball court the outdoors is muted too, so the music and the game are all that is heard.
+    const shelter=state=>courtMusic?1:limit(state.sheltered??0,0,1);
     function tick(){
       if(!active||ctx?.state!=='running'||!volume.master)return;
       const state=readScene();

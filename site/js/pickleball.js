@@ -30,7 +30,9 @@ const Pickleball=(()=>{
   const serveFillTime=.95,serveMax=1.12,serveIdeal=[.70,.84],serveTap=.1;
   // Footwork assistance once a shot is armed. Full walks you to the strike spot, partial helps part of the way,
   // off leaves all movement to you (then WASD keeps moving, and arrows, the right stick or dragging aim).
-  const assists={full:{reach:4.65,speed:15},partial:{reach:3.6,speed:10.5},off:null};
+  // Footwork assist: once a shot is held and the ball is within reach (feet) of a strike spot the player could get to
+  // in time, the game finishes the positioning at speed (ft/s) and movement input switches to aiming.
+  const assists={full:{reach:6.5,speed:16.5},partial:{reach:4.8,speed:12},off:null};
   // Opponent levels. react: seconds before it reads a shot; run: top speed (ft/s); reach: extra contact range;
   // spread: aim scatter (ft) at no pressure; width: how close to the sidelines it aims; error: base chance of
   // an outright miss per shot, raised by pressure; serve: range of its serve meter release.
@@ -330,7 +332,7 @@ const Pickleball=(()=>{
     // Standing outside the sideline with a drive chosen means waiting for the ball to run wide of the post.
     const wideIntent=p=>intent?.shot==='drive'&&Math.abs(p.x)>10.4;
     const widePoint=(p,b)=>Math.abs(b.x)>11.6&&Math.sign(b.x)===Math.sign(p.x)&&-b.y<12&&b.z<4.2;
-    function findStance(p,ball,{help=assists[state.assist]??assists.full,horizon=.72}={}){
+    function findStance(p,ball,{help=assists[state.assist]??assists.full,horizon=.95}={}){
       // Predict a legal strike within a few steps. Getting into range is still manual.
       const hand=ball.x<p.x?-1:1;
       const waitWide=wideIntent(p);
@@ -340,7 +342,9 @@ const Pickleball=(()=>{
       const b={...ball};
       let best=null,cost=Infinity,wide=null,wideCost=Infinity,last=-1;
       const step=1/60;
-      for(let t=0;t<=horizon;t+=step){
+      // Waiting for a ball to run wide of the post keeps the short look-ahead, so the wide contact is the one chosen.
+      const ahead=waitWide?Math.min(horizon,.72):horizon;
+      for(let t=0;t<=ahead;t+=step){
         const overhead=intent.shot==='drive'&&b.kind==='lob'&&b.vz<=.45&&b.z>=4.2&&b.z<=6.9;
         if((b.bounces||b.stroke>=2)&&b.y<-.65&&b.z>.38&&(b.z<4.85||overhead)){
           const x=clamp(b.x-hand*(overhead?.62:1.28),-13,13);
@@ -1322,7 +1326,7 @@ function pickleballCourt(canvas,hill){
     for(const p of state.players)if(p.stamina<.97)staminaBar(p);
     if(state.momentum!==undefined&&(state.momentum>0||state.zone))momentumBar(state);
     const meter=state.meter,serving=state.phase==='ready'&&state.server===0;
-    if(state.feedback&&!(meter?.grade&&state.feedback.startsWith(meter.grade))){
+    if(state.feedback){
       g.font='700 17px system-ui';g.textAlign='center';g.textBaseline='middle';
       const width=g.measureText(state.feedback).width+33;
       g.fillStyle='#172e2de6';g.beginPath();g.roundRect((W-width)/2,25,width,33,16);g.fill();
@@ -1405,18 +1409,16 @@ function pickleballCourt(canvas,hill){
   }
   // Shot and serve meters ride beside the near player, where the eye already is.
   // The meter eases after the player instead of jumping with every step, so it stays easy to read.
-  let hudAt=null;
+  let hudAt=null,hudSide=1,hudBall=null;
   function hud(state,meter,serving){
-    const p=state.players[0],[sx,sy]=project(p.x,p.y,6.5);
-    const width=244,height=serving?52:62;
-    const goal=[clamp(sx-width/2,8,W-width-8),clamp(sy-height,8,H-height-8)];
-    if(!hudAt||Math.hypot(goal[0]-hudAt[0],goal[1]-hudAt[1])>160)hudAt=goal;
-    else{hudAt[0]+=(goal[0]-hudAt[0])*.1;hudAt[1]+=(goal[1]-hudAt[1])*.1;}
-    const x=Math.round(hudAt[0]),y=Math.round(hudAt[1]);
-    const track=width-24,left=x+12;
-    g.fillStyle='#142c2def';g.beginPath();g.roundRect(x,y,width,height,10);g.fill();
-    g.font='700 14px system-ui';g.textAlign='center';g.textBaseline='middle';
+    const p=state.players[0];
     if(serving){
+      const [sx,sy]=project(p.x,p.y,6.5),width=244,height=52;
+      const x=Math.round(clamp(sx-width/2,8,W-width-8)),y=Math.round(clamp(sy-height,8,H-height-8));
+      const track=width-24,left=x+12;
+      hudAt=null;
+      g.fillStyle='#142c2def';g.beginPath();g.roundRect(x,y,width,height,10);g.fill();
+      g.font='700 14px system-ui';g.textAlign='center';g.textBaseline='middle';
       const m=state.serveMeter,scale=v=>left+track*v/1.12;
       const label=m?m.grade:(serveLabel(state.shot)+' · hold to charge');
       g.fillStyle=m?.grade==='Perfect serve'?'#ffe28a':m?.grade==='Overcharged'?'#ffb4a2':'#f2f7e9';
@@ -1431,43 +1433,57 @@ function pickleballCourt(canvas,hill){
       }
       return;
     }
+    shotMeter(state,meter,p);
+  }
+  // The shot meter: a slim vertical bar beside the player, on the side away from the ball, so it never
+  // covers the incoming shot. The marker climbs toward the contact line; green is perfect, pale green good.
+  // The gold notch is where to start holding for full power; the thin bar outside fills with power.
+  const gradeWords={'Perfect timing':'PERFECT','Good timing':'GOOD','Early release':'EARLY','Late release':'LATE','Overheld':'LATE'};
+  function shotMeter(state,meter,p){
+    const [px,py,k]=project(p.x,p.y,0);
+    if(state.ball!==hudBall){
+      hudBall=state.ball;
+      const contact=state.preparePose?.contact?.[0]??state.read?.land?.[0]??state.ball?.x??p.x;
+      hudSide=contact>p.x?-1:1;
+    }
+    const height=Math.round(clamp(k*4.6,76,120)),width=12;
+    const goal=[clamp(px+hudSide*(k*1.6+14)-width/2,10,W-width-26),clamp(py-k*.15-height,8,H-height-24)];
+    if(!hudAt||Math.hypot(goal[0]-hudAt[0],goal[1]-hudAt[1])>140)hudAt=goal;
+    else{hudAt[0]+=(goal[0]-hudAt[0])*.12;hudAt[1]+=(goal[1]-hudAt[1])*.12;}
+    const x=Math.round(hudAt[0]),top=Math.round(hudAt[1]),bottom=top+height;
+    const at=v=>bottom-height*clamp(v,0,1);
     const perfect=meter.grade==='Perfect timing'||meter.armed&&meter.perfect;
-    const read=state.read?.ball===state.ball?state.read:null;
-    const label=meter.grade?(state.feedback||meter.grade):
-      meter.ghost?(read?.out?'Looks out · you can let it go':meter.pressBy>meter.marker?'Hold a shot by the gold mark':'Hold a shot now'):
-      meter.waiting?'Charging · get to the ball':
-      meter.armed?(perfect?'Release now':'Release in the green'):'Shot queued';
-    if(meter.ghost)g.globalAlpha=.72;
-    g.fillStyle=perfect?'#dcffae':meter.grade==='Overheld'||/Off balance/.test(label)?'#ffbaa7':'#f2f7e9';
-    g.fillText(label,x+width/2,y+14);
-    // Timing: the marker runs toward contact (the center line); green is perfect, pale green is good.
-    g.fillStyle='#5d7474';g.beginPath();g.roundRect(left,y+26,track,10,5);g.fill();
-    if(meter.good){g.fillStyle='#7e9f78';g.fillRect(left+track*(meter.center-meter.good),y+26,track*meter.good*2,10);}
-    g.fillStyle='#a8dd7d';g.fillRect(left+track*(meter.center-meter.window),y+26,track*meter.window*2,10);
-    g.strokeStyle='#1f402f';g.lineWidth=1;
-    g.beginPath();g.moveTo(left+track*meter.center,y+26);g.lineTo(left+track*meter.center,y+36);g.stroke();
-    // Gold mark: start holding by here for full power when the ball arrives.
+    g.globalAlpha=meter.ghost?.55:1;
+    g.fillStyle='#0f2324d9';g.beginPath();g.roundRect(x-4,top-4,width+16,height+8,7);g.fill();
+    g.fillStyle='#4f6866';g.beginPath();g.roundRect(x,top,width,height,5);g.fill();
+    g.fillStyle='#7e9f78';g.fillRect(x,at(meter.center+meter.good),width,height*meter.good*2);
+    g.fillStyle=perfect?'#d4ff9a':'#a8dd7d';g.fillRect(x,at(meter.center+meter.window),width,height*meter.window*2);
+    g.fillStyle='#1f402f';g.fillRect(x,Math.round(at(meter.center))-.5,width,1);
     if(meter.pressBy>.01){
-      const at=left+track*meter.pressBy;
-      g.fillStyle='#f4cf5a';g.fillRect(at-1,y+25,2,12);
-      g.beginPath();g.moveTo(at,y+37);g.lineTo(at-4.5,y+42);g.lineTo(at+4.5,y+42);g.closePath();g.fill();
+      const y=at(meter.pressBy);
+      g.fillStyle='#f4cf5a';
+      g.beginPath();g.moveTo(x-1,y);g.lineTo(x-6,y-4);g.lineTo(x-6,y+4);g.closePath();g.fill();
     }
     if(!meter.waiting||meter.marker>0){
-      const marker=left+track*meter.marker;
-      g.fillStyle=perfect?'#fbffcc':meter.ghost?'#d6e4dc':'#fff';
-      g.beginPath();g.roundRect(marker-2.5,y+22,5,18,2.5);g.fill();
+      const y=at(meter.marker);
+      g.fillStyle=perfect?'#fbffcc':'#fff';
+      g.beginPath();g.roundRect(x-3,y-2,width+6,4,2);g.fill();
     }
-    // Power: builds while the shot is held, frozen at release.
-    g.font='700 10px system-ui';g.textAlign='left';g.fillStyle='#a9c4b8';g.fillText('POWER',left,y+51);
-    const powerLeft=left+44,powerWidth=track-44;
-    g.fillStyle='#34504d';g.beginPath();g.roundRect(powerLeft,y+47,powerWidth,7,3.5);g.fill();
-    const power=clamp(meter.power??0,0,1);
-    if(!meter.ghost){g.fillStyle=power>.92?'#ffd36e':'#e9f1c4';g.beginPath();g.roundRect(powerLeft,y+47,Math.max(4,powerWidth*power),7,3.5);g.fill();}
+    const power=meter.ghost?0:clamp(meter.power??0,0,1);
+    g.fillStyle='#2c4442';g.fillRect(x+width+3,top,4,height);
+    if(power>0){g.fillStyle=power>.92?'#ffd36e':'#e9f1c4';g.fillRect(x+width+3,at(power),4,height*power);}
     g.globalAlpha=1;
+    const word=gradeWords[meter.grade];
+    if(word){
+      g.font='800 12px system-ui';g.textAlign='center';g.textBaseline='middle';
+      const cx=x+width/2+2,w=g.measureText(word).width+12;
+      g.fillStyle='#0f2324e0';g.beginPath();g.roundRect(cx-w/2,top-24,w,17,6);g.fill();
+      g.fillStyle=word==='PERFECT'?'#dcffae':word==='GOOD'?'#eef5df':'#ffbaa7';g.fillText(word,cx,top-15);
+    }
   }
   return {draw,groundPoint,dispose:()=>resizeCourt.disconnect()};
 }
-let closePickleball=null,pickleExpanded=false;
+let closePickleball=null,pickleExpanded=true;
 // Pace slows the whole game clock (ball, players, timing windows and the opponent alike), so balance holds.
 const picklePaces={relaxed:{label:'Relaxed',scale:.75},standard:{label:'Standard',scale:.85},arcade:{label:'Arcade',scale:1}};
 const pickleAssistLabels={full:'Footwork: full assist',partial:'Footwork: partial',off:'Footwork: manual'};
@@ -1527,7 +1543,7 @@ function startPickleball(mode='match'){
     'or on a hard volley to reset. Stand outside the sideline with Drive to go around the post. At the kitchen line, '+
     'press '+dive+' as a volley flies wide to leap around the corner for an Erne. Perfect shots and won rallies build momentum: '+
     'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it.';
-  const readGuide=pause=>'The meter appears as soon as the opponent hits: start holding by the gold mark for full power, then let go in the green. '+
+  const readGuide=pause=>'The meter beside your player appears as soon as the opponent hits: start holding by the gold notch for full power, then let go as the marker reaches the green. '+
     'The ring shows where their shot will bounce, red when it is going out. '+pause+' pauses; Pace in Settings slows the whole game. ';
   function syncGuide(){
     const manual=state.assist==='off';
@@ -1879,7 +1895,8 @@ function startPickleball(mode='match'){
       gameText('pickleMessage',myServe?(serveMeter?'Release in the gold. '+serveMeter.grade+'.':
           serveLabel(state.shot)+'. Aim with '+(padConnected||onTouch?'the stick':'WASD or drag')+', then hold to charge.'):
         state.setup==='aim'?(releaseNow?'Release now.':'Feet set · Aim with '+aimWith+'.'):
-        state.setup==='approach'?(state.assist==='off'?'Charging · Move to the ball.':'Shot ready · Move into range.'):state.message);
+        state.setup==='approach'?(state.assist==='off'?'Charging · Move to the ball.':'Shot ready · Move into range.'):
+        state.meter?.ghost?(state.read?.out?'Looks out · you can let it go.':'Ball coming · hold a shot by the gold notch.'):state.message);
       gameText('pickleHit',state.phase==='done'?'Play again':state.phase==='point'?
         state.server===0?'Serve next':'Receive next':myServe?(serveMeter?'Release':'Serve'):state.phase==='ready'?'Receiving':
         state.setup==='aim'?(releaseNow?'Release now':'Aiming…'):state.setup==='approach'?'Shot ready':'Swing');
