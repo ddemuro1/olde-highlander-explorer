@@ -187,7 +187,7 @@ function interiorFovPref(){return interiorFov.pref;}
 function outdoorFocal(){return Math.max(W*.58,H*.66);}
 function interiorFocal(){
   const deg=INTERIOR_FOV[interiorFov.pref];if(!deg)return outdoorFocal();
-  // landscape: the requested horizontal angle; portrait: stop the vertical angle at ~100° (wide-angle stretch)
+  // landscape: the requested horizontal angle; portrait: let the vertical angle reach ~110° (about 70° across on a 390x844 phone, against 41° outdoors)
   const wanted=Math.max(W/2/Math.tan(deg*Math.PI/360),H*.354);
   return Math.min(outdoorFocal(),wanted);
 }
