@@ -102,6 +102,9 @@ estimated items in `site/js/sources.js` when it settles them.
   scripted movements and strokes (full and tapped drives, backhand, volley, dink, slice, lob, smash, stretched, late, early, recovery steps, the serve
   sequence, a dive with its get-up, the Erne, head tracking, reactions, walking back between points, the doubles woman, a lunge, a tweener and a flick)
   from two cameras to `shots/pickleball-frames.png`; look at it after changing either.
+  Drawing the figure is `athlete()` in the renderer: limbs are tapered `capsule()`s drawn by `chain()` in two passes (a dark outline, then
+  the fill with a highlight on the lit side) so joints never show seams; parts are ordered by depth (far leg, back arm and paddle, torso,
+  head, front arm). Shirt, shorts and accents come from the kit; `paddleColors` gives each player a paddle face.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.

@@ -1781,6 +1781,17 @@ function pickleballCourt(canvas,hill){
   // Kits by player: you, the opponent, your partner, the second opponent.
   const kits=[['#eff7f0','#92cabc','#183e3a'],['#f0a282','#be624f','#452e31'],['#b9d3f4','#5a8bd0','#1c3352'],['#f3cf86','#c9973f','#4a3523']];
   const hairs=['#3b2a20','#2a1d18','#6e3f22','#c49a52'];
+  const paddleColors=['#2f6a5f','#7a3b34','#2f4f86','#8a6a2a'];
+  // A colour mixed toward white (amount > 0) or black (amount < 0), cached.
+  const tints=new Map();
+  function tint(hex,amount){
+    const key=hex+amount;
+    if(!tints.has(key)){
+      const n=parseInt(hex.slice(1,7),16),c=[n>>16,n>>8&255,n&255].map(v=>Math.round(amount>0?v+(255-v)*amount:v*(1+amount)));
+      tints.set(key,'rgb('+c.join(',')+')');
+    }
+    return tints.get(key);
+  }
   const skins=[['#bf8761','#955f45'],['#98674e','#744c3d'],['#8a5a3c','#6b432c'],['#d3a07c','#a8775a']];
   function athlete(p,near,clock,prep){
     const {x,y,dive}=p,side=near?1:-1,index=p.index??(near?0:1);
@@ -1795,7 +1806,9 @@ function pickleballCourt(canvas,hill){
     }
     const [px,py,k]=project(x,y,0);
     const kit=kits[index],[skin,skinShade]=skins[index];
-    ellipse(g,px+k*.57,py+k*.14,k*(1.08+lean*.7),k*.22,'#12363e55',-.14);
+    // A soft shadow: a wide faint one and a darker core under the feet.
+    ellipse(g,px+k*.57,py+k*.14,k*(1.2+lean*.7),k*.27,'#12363e2e',-.14);
+    ellipse(g,px+k*.35,py+k*.08,k*(.78+lean*.6),k*.16,'#12363e4a',-.14);
     // Dust where a dive lands: a few puffs that spread and fade behind the sliding body.
     if(dive){
       const landed=dive.age-(dive.erne?.55:.42);
@@ -1807,76 +1820,162 @@ function pickleballCourt(canvas,hill){
         }
       }
     }
-    const limb=(a,b,width,color)=>{
-      g.lineCap='round';
-      line(g,a,b,'#24383a',width);
-      line(g,a,b,color,width*.83);
-    };
-    const woman=p.figure==='f';
-    for(const leg of pose.legs){
-      const [hip,knee,foot]=leg.map(point);
-      limb(hip,knee,(woman?.31:.39)*k,woman?skin:kit[2]);
-      limb(knee,foot,(woman?.24:.27)*k,skinShade);
-      line(g,foot,point(plus3(leg[2],pose.toe)),'#f1f1e7',.25*k);
-    }
-    const hips=pose.hip.map(point),shoulders=pose.shoulder.map(point);
-    if(woman){
-      // A skort: flared a little from the hips to the upper thigh.
-      const [h0,h1]=pose.hip,out=[(h1[0]-h0[0])*.32,(h1[1]-h0[1])*.32,0];
-      const hem=(h,sign)=>point([h[0]+out[0]*sign,h[1]+out[1]*sign+.05,h[2]-.78]);
-      shape(g,[point(plus3(h0,[0,0,.12])),point(plus3(h1,[0,0,.12])),hem(h1,1),hem(h0,-1)],kit[2]);
-    }
-    const cloth=g.createLinearGradient(shoulders[0][0],shoulders[0][1],hips[1][0],hips[1][1]);
-    cloth.addColorStop(0,kit[0]);cloth.addColorStop(1,kit[1]);
-    shape(g,[shoulders[0],shoulders[1],hips[1],hips[0]],cloth);
-    line(g,shoulders[0],shoulders[1],kit[2],.10*k);
-    for(const arm of pose.arms){
-      const [shoulder,elbow,hand]=arm.map(point);
-      limb(shoulder,elbow,.28*k,kit[1]);limb(elbow,hand,.17*k,skin);
-    }
-    const offset=(v,t,w,of=pose)=>v.map((n,i)=>n+of.shaft[i]*t+of.paddleWidth[i]*w);
-    const paddleFace=(scale,color,of=pose)=>shape(g,
-      [[-.43,-.23],[-.36,-.34],[.31,-.34],[.45,-.22],[.45,.22],[.31,.34],[-.36,.34],[-.43,.23]]
-      .map(([along,width])=>point(offset(of.paddle,along*scale,width*scale,of))),color);
-    // Swing trail: faint copies of the paddle a few hundredths of a second back on fast swings.
-    const stroke=p.strokePose,since=stroke?clock-stroke.at:Infinity;
-    const fast=stroke&&/drive|smash|serve/.test(stroke.kind)&&(stroke.power??0)>.5;
-    if(!dive&&(fast&&since>=0&&since<.16||prep?.secondsLeft!==undefined&&prep.secondsLeft<.09&&/drive|smash/.test(prep.kind))){
-      for(let i=3;i>=1;i--){
-        const back=clock-i*.018;
-        const earlier=back>=(stroke?.at??Infinity)?PickleballPose.sample(p,side,back,null):
-          prep?PickleballPose.sample(p,side,back,{...prep,secondsLeft:prep.secondsLeft+i*.018}):null;
-        if(earlier)paddleFace(1,'rgba(226,246,212,'+(.32-i*.08)+')',earlier);
+    const woman=p.figure==='f',hair=hairs[index]??'#2a1d18';
+    const ink='rgba(24,40,41,.72)',inkWidth=Math.max(.7,k*.045);
+    const mid3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
+    // How far a pose point is from the camera, for drawing the parts back to front.
+    const far=([u,v])=>depth(x+side*u,y+side*v);
+    // A tapered capsule between two pose points: outline, fill, and a soft highlight on the side facing the light
+    // (up and to the left on screen).
+    // mode 'ink' draws only the outline (a slightly larger dark shape), 'fill' only the fill, so a chain of capsules
+    // drawn ink first and fill second reads as one limb without lines across the joints.
+    function capsule(a3,b3,wa,wb,fill,light=.22,mode='both'){
+      const a=point(a3),b=point(b3),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1e-6;
+      const ra=wa*k/2,rb=wb*k/2,ang=Math.atan2(dx,-dy);
+      const path=(sa,sb,ox=0,oy=0)=>{g.beginPath();g.arc(a[0]+ox,a[1]+oy,sa,ang,ang+Math.PI);g.arc(b[0]+ox,b[1]+oy,sb,ang+Math.PI,ang+2*Math.PI);g.closePath();};
+      if(mode!=='fill'){path(ra+inkWidth*.6,rb+inkWidth*.6);g.fillStyle=ink;g.fill();}
+      if(mode==='ink')return;
+      path(ra,rb);g.fillStyle=fill;g.fill();
+      if(light&&len>1){
+        // The lit side: the normal that points most toward the light.
+        const nx=-dy/len,ny=dx/len,s=(nx*-.5+ny*-.85)>=0?1:-1;
+        path(ra*.34,rb*.34,nx*s*ra*.42,ny*s*rb*.42);g.fillStyle=tint(fill,light);g.fill();
       }
     }
-    line(g,point(pose.arms[1][2]),point(pose.paddle),'#243435',.10*k);
-    paddleFace(1,'#daf4cb');
-    paddleFace(.81,'#28554f');
-    line(g,point(offset(pose.paddle,.20,-.23)),point(offset(pose.paddle,.20,.23)),'#6ca797',.036*k);
-    // Head: the cap's brim points where the player looks, drawn behind the head when it faces away.
-    const head=point(pose.head),[lu,lv,lz]=pose.look,flat=Math.hypot(lu,lv)||1;
-    const brimAt=(along,across,up)=>point([pose.head[0]+lu/flat*along+lv/flat*across,pose.head[1]+lv/flat*along-lu/flat*across,pose.head[2]+.16+up]);
-    const tilt=lz*.14,brim=[brimAt(.05,-.26,0),brimAt(.46,-.18,tilt),brimAt(.54,0,tilt),brimAt(.46,.18,tilt),brimAt(.05,.26,0)];
-    const away=brimAt(.4,0,tilt)[2]<head[2];
-    // Hair at the back of the head: seen from behind it covers the face, from the side it shows the profile.
-    const hairAt=brimAt(-.15,0,-.24),hair=hairs[index]??'#2a1d18';
-    // Women wear a visor with a ponytail out the back, which swings a little as they move.
-    const swingTail=Math.sin(clock*9)*Math.min(1,(p.anim?.speed??0)/8)*.12;
-    const tail=[brimAt(-.4,swingTail,-.3),brimAt(-.52,swingTail*1.6,-.62)];
-    const drawHair=()=>{
-      ellipse(g,hairAt[0],hairAt[1],.22*k,.26*k,hair);
-      if(woman){line(g,hairAt,tail[0],hair,.2*k);ellipse(g,tail[0][0],tail[0][1],.13*k,.2*k,hair);ellipse(g,tail[1][0],tail[1][1],.09*k,.17*k,hair);}
-    };
-    if(away)shape(g,brim,kit[0]);
-    if(!away)drawHair();
-    ellipse(g,head[0],head[1],.28*k,.34*k,skin);
-    if(away)drawHair();
-    const crown=brimAt(-.06,0,.02);
-    if(woman){
-      ellipse(g,crown[0],crown[1],.3*k,.16*k,hair);
-      line(g,brimAt(.02,-.27,0),brimAt(.02,.27,0),kit[2],.09*k);
-    }else ellipse(g,crown[0],crown[1],.32*k,.17*k,kit[2]);
-    if(!away)shape(g,brim,kit[0]);
+    function dot(p3,r,fill){const [sx,sy]=point(p3);g.beginPath();g.arc(sx,sy,r*k,0,Math.PI*2);g.fillStyle=fill;g.fill();g.lineWidth=inkWidth;g.strokeStyle=ink;g.stroke();}
+    function outlined(ps3,fill){
+      const ps=ps3.map(point);g.beginPath();ps.forEach(([sx,sy],i)=>i?g.lineTo(sx,sy):g.moveTo(sx,sy));g.closePath();
+      g.fillStyle=fill;g.fill();g.lineWidth=inkWidth;g.strokeStyle=ink;g.lineJoin='round';g.stroke();
+    }
+    // Legs: thigh and calf with a knee between, shorts (men) over the thigh, a sock and a shoe with its sole.
+    const chain=parts=>{for(const c of parts)capsule(...c,'ink');for(const c of parts)capsule(...c,'fill');};
+    function drawLeg([hip,knee,foot]){
+      const calf=mid3(knee,foot,.3),ankle=plus3(foot,[0,0,.16]);
+      const toe=pose.toe,heel=plus3(foot,[-toe[0]*.5,-toe[1]*.5,-.04]),tip=plus3(foot,[toe[0]*1.05,toe[1]*1.05,-.06]);
+      chain([
+        [hip,knee,woman?.44:.5,woman?.32:.36,skin,.2],
+        [knee,calf,woman?.31:.35,woman?.34:.38,skinShade,.18],
+        [calf,ankle,woman?.34:.38,.2,skinShade,.18],
+        [ankle,mid3(ankle,knee,.2),.23,.24,'#f1f0e6',.1],
+        ...(woman?[]:[[hip,mid3(hip,knee,.55),.6,.52,kit[2],.14]]),
+        [plus3(heel,[0,0,-.06]),plus3(tip,[0,0,-.06]),.27,.23,'#5e6b67',0],
+        [heel,tip,.26,.22,'#f4f2ea',.1]
+      ]);
+      const [hs,ts]=[point(mid3(heel,tip,.2)),point(mid3(heel,tip,.75))];line(g,hs,ts,kit[1],Math.max(1,k*.055));
+    }
+    // Arms: a short sleeve, the forearm, a hand; a wristband on the paddle arm.
+    function drawArm([shoulder,elbow,hand],paddleArm){
+      chain([
+        [shoulder,elbow,.33,.26,skin,.2],
+        [elbow,hand,.26,.19,skin,.2],
+        [shoulder,mid3(shoulder,elbow,.45),.44,.37,kit[0],.16],
+        ...(paddleArm?[[mid3(elbow,hand,.74),mid3(elbow,hand,.88),.25,.23,kit[1],.15]]:[])
+      ]);
+      dot(hand,.11,skin);
+    }
+    const offset=(v,t,w,of=pose)=>v.map((n,i)=>n+of.shaft[i]*t+of.paddleWidth[i]*w);
+    const paddleOutline=[[-.43,-.23],[-.36,-.34],[.31,-.34],[.45,-.22],[.45,.22],[.31,.34],[-.36,.34],[-.43,.23]];
+    const paddleFace=(scale,color,of=pose)=>shape(g,paddleOutline.map(([along,width])=>point(offset(of.paddle,along*scale,width*scale,of))),color);
+    const stroke=p.strokePose,since=stroke?clock-stroke.at:Infinity;
+    const fast=stroke&&/drive|smash|serve/.test(stroke.kind)&&(stroke.power??0)>.5;
+    function drawPaddle(){
+      // Swing trail: faint copies of the paddle a few hundredths of a second back on fast swings.
+      if(!dive&&(fast&&since>=0&&since<.16||prep?.secondsLeft!==undefined&&prep.secondsLeft<.09&&/drive|smash/.test(prep.kind))){
+        for(let i=3;i>=1;i--){
+          const back=clock-i*.018;
+          const earlier=back>=(stroke?.at??Infinity)?PickleballPose.sample(p,side,back,null):
+            prep?PickleballPose.sample(p,side,back,{...prep,secondsLeft:prep.secondsLeft+i*.018}):null;
+          if(earlier)paddleFace(1,'rgba(226,246,212,'+(.32-i*.08)+')',earlier);
+        }
+      }
+      // The grip, wrapped in the team colour, then the face inside a dark edge guard with a lighter sweet spot.
+      capsule(pose.arms[1][2],offset(pose.paddle,-.46,0),.1,.09,kit[2],.2);
+      paddleFace(1.05,'#16252499');
+      paddleFace(1,'#1f2d2c');
+      paddleFace(.92,paddleColors[index]??'#2f6a5f');
+      const spot=point(offset(pose.paddle,.06,0)),[ex,ey]=point(offset(pose.paddle,.06,.2));
+      g.globalAlpha=.35;ellipse(g,spot[0],spot[1],Math.max(1.5,Math.hypot(ex-spot[0],ey-spot[1])),Math.max(1.2,Math.hypot(ex-spot[0],ey-spot[1])*.8),'#e9f4d6');g.globalAlpha=1;
+    }
+    // The torso: shoulders rounded off, a little narrower at the waist, the shirt lit from the left, with a collar.
+    const [s0,s1]=pose.shoulder,[h0,h1]=pose.hip;
+    const across=[(s1[0]-s0[0])/2,(s1[1]-s0[1])/2,0],neck=mid3(s0,s1,.5);
+    const torsoAt=(t,w,side3)=>{const c=mid3(mid3(s0,s1,.5),mid3(h0,h1,.5),t);return [c[0]+across[0]*w*side3,c[1]+across[1]*w*side3,c[2]];};
+    function drawTorso(){
+      if(woman){
+        // A skort: flared a little from the hips to the upper thigh.
+        const out=[(h1[0]-h0[0])*.32,(h1[1]-h0[1])*.32,0];
+        const hem=(h,sign)=>[h[0]+out[0]*sign,h[1]+out[1]*sign+.05,h[2]-.8];
+        outlined([plus3(h0,[0,0,.12]),plus3(h1,[0,0,.12]),hem(h1,1),hem(h0,-1)],kit[2]);
+      }else outlined([plus3(h0,[0,0,.1]),plus3(h1,[0,0,.1]),plus3(h1,[0,0,-.42]),mid3(plus3(h0,[0,0,-.3]),plus3(h1,[0,0,-.3]),.5),plus3(h0,[0,0,-.42])],kit[2]);
+      const narrow=woman?.82:.9;
+      const outline=[torsoAt(0,1.12,-1),torsoAt(-.04,.42,-1),torsoAt(-.04,.42,1),torsoAt(0,1.12,1),torsoAt(.3,1.02,1),torsoAt(.66,narrow,1),
+        plus3(h1,[0,0,-.04]),plus3(h0,[0,0,-.04]),torsoAt(.66,narrow,-1),torsoAt(.3,1.02,-1)];
+      const ps=outline.map(point),top=point(neck),bottom=point(mid3(h0,h1,.5));
+      const cloth=g.createLinearGradient(ps[0][0],top[1],ps[3][0],bottom[1]);
+      cloth.addColorStop(0,tint(kit[0],.12));cloth.addColorStop(.55,kit[0]);cloth.addColorStop(1,kit[1]);
+      g.beginPath();ps.forEach(([sx,sy],i)=>i?g.lineTo(sx,sy):g.moveTo(sx,sy));g.closePath();
+      g.fillStyle=cloth;g.fill();g.lineWidth=inkWidth;g.strokeStyle=ink;g.lineJoin='round';g.stroke();
+      // A side panel in the team's second colour and the collar.
+      line(g,point(torsoAt(.32,.98,1)),point(torsoAt(.95,.86,1)),tint(kit[1],-.05),Math.max(1,k*.07));
+      line(g,point(torsoAt(.32,.98,-1)),point(torsoAt(.95,.86,-1)),tint(kit[1],-.05),Math.max(1,k*.07));
+      const c0=point(torsoAt(-.03,.42,-1)),c1=point(torsoAt(-.03,.42,1)),cv=point(torsoAt(.13,0,1));
+      g.beginPath();g.moveTo(c0[0],c0[1]);g.lineTo(cv[0],cv[1]);g.lineTo(c1[0],c1[1]);g.strokeStyle=kit[2];g.lineWidth=Math.max(1,k*.06);g.stroke();
+    }
+    // Head: neck, a shaded head, a face that shows which way it looks, and a domed cap (men) or a visor (women).
+    const headC=pose.head,[lu,lv,lz]=pose.look,flat=Math.hypot(lu,lv)||1;
+    const headAt=(along,acr,up)=>[headC[0]+lu/flat*along+lv/flat*acr,headC[1]+lv/flat*along-lu/flat*acr,headC[2]+up];
+    const brimAt=(along,acr,up)=>point(headAt(along,acr,.16+up));
+    function drawHead(){
+      capsule(plus3(neck,[0,0,-.05]),plus3(headC,[0,0,-.22]),.2,.19,skinShade,.12);
+      const head=point(headC),tilt=lz*.14;
+      const brim=[brimAt(.05,-.27,0),brimAt(.47,-.19,tilt),brimAt(.56,0,tilt),brimAt(.47,.19,tilt),brimAt(.05,.27,0)];
+      const away=brimAt(.4,0,tilt)[2]<head[2];
+      // Seen from in front the face is toward the camera: depth of a point ahead of the face vs the head.
+      const faceOut=far(headAt(.3,0,0))<far(headC);
+      const hairAt=brimAt(-.15,0,-.24);
+      const swingTail=Math.sin(clock*9)*Math.min(1,(p.anim?.speed??0)/8)*.12;
+      const tail=[brimAt(-.4,swingTail,-.3),brimAt(-.52,swingTail*1.6,-.62)];
+      const drawHair=()=>{
+        ellipse(g,hairAt[0],hairAt[1],.23*k,.27*k,hair);
+        if(woman){line(g,hairAt,tail[0],hair,.2*k);ellipse(g,tail[0][0],tail[0][1],.13*k,.2*k,hair);ellipse(g,tail[1][0],tail[1][1],.09*k,.17*k,hair);
+          ellipse(g,tail[0][0],tail[0][1],.05*k,.06*k,kit[1]);}
+      };
+      if(away)shape(g,brim,tint(kit[woman?1:0],-.08));
+      if(!away)drawHair();
+      // Ears on either side, then the head with a soft shade away from the light.
+      for(const s of [-1,1]){const e=point(headAt(-.02,s*.27,-.05));ellipse(g,e[0],e[1],.07*k,.1*k,skinShade);}
+      const shade=g.createRadialGradient(head[0]-k*.1,head[1]-k*.12,k*.05,head[0],head[1],k*.38);
+      shade.addColorStop(0,tint(skin,.1));shade.addColorStop(.7,skin);shade.addColorStop(1,skinShade);
+      g.beginPath();g.ellipse(head[0],head[1],.28*k,.34*k,0,0,Math.PI*2);g.fillStyle=shade;g.fill();g.lineWidth=inkWidth;g.strokeStyle=ink;g.stroke();
+      if(away)drawHair();
+      if(faceOut&&k>14){
+        // Eyes, the brows' shadow under the brim and a nose, only where they face the camera.
+        for(const s of [-1,1]){const e=point(headAt(.25,s*.1,-.02));ellipse(g,e[0],e[1],.032*k,.038*k,'#1d1714');}
+        const n=point(headAt(.3,0,-.12));ellipse(g,n[0],n[1],.035*k,.03*k,skinShade);
+        const m=point(headAt(.26,0,-.22));line(g,[m[0]-k*.05,m[1]],[m[0]+k*.05,m[1]],tint(skinShade,-.15),Math.max(.8,k*.025));
+      }
+      const crown=brimAt(-.04,0,.03);
+      if(woman){
+        ellipse(g,crown[0],crown[1],.3*k,.17*k,hair);
+        line(g,brimAt(.02,-.28,0),brimAt(.02,.28,0),kit[1],.1*k);
+      }else{
+        // A domed cap: the crown, a lighter top and the button.
+        g.beginPath();g.ellipse(crown[0],crown[1]-k*.03,.32*k,.2*k,0,0,Math.PI*2);g.fillStyle=kit[2];g.fill();g.lineWidth=inkWidth;g.strokeStyle=ink;g.stroke();
+        ellipse(g,crown[0]-k*.07,crown[1]-k*.08,.15*k,.07*k,tint(kit[2],.18));
+        ellipse(g,crown[0],crown[1]-k*.18,.035*k,.03*k,tint(kit[2],.3));
+      }
+      if(!away){shape(g,brim,woman?kit[1]:tint(kit[0],-.05));g.beginPath();brim.forEach(([sx,sy],i)=>i?g.lineTo(sx,sy):g.moveTo(sx,sy));g.lineWidth=inkWidth;g.strokeStyle=ink;g.stroke();}
+    }
+    // Back to front: the legs, the arms behind the body (with the paddle), the torso and head, the arms in front.
+    const body=far(mid3(neck,mid3(h0,h1,.5),.5));
+    const legs=pose.legs.map(leg=>({d:far(mid3(leg[0],leg[2],.5)),draw:()=>drawLeg(leg)})).sort((a,c)=>c.d-a.d);
+    for(const l of legs)l.draw();
+    const arms=pose.arms.map((arm,i)=>({d:Math.min(far(arm[1]),far(arm[2]),i===1?far(pose.paddle):Infinity),i,arm}));
+    const behind=a=>a.d>body+.12;
+    for(const a of arms)if(behind(a)){drawArm(a.arm,a.i===1);if(a.i===1)drawPaddle();}
+    drawTorso();
+    drawHead();
+    for(const a of arms.filter(a=>!behind(a)).sort((a,c)=>c.d-a.d)){drawArm(a.arm,a.i===1);if(a.i===1)drawPaddle();}
   }
   function ball(b){
     if(!b)return;
