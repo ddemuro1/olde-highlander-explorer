@@ -2,7 +2,7 @@
 // Usually run through tools/check.sh, which serves site/ first. Direct use:
 //   CHECK_URL=http://127.0.0.1:8765/index.html node tools/check.js <name> "<query>"
 // Optional: CHECK_DIR (where PNGs go, default shots/), CHECK_WAIT (ms after ready, default 3000),
-// CHECK_BEFORE / CHECK_EVAL (a JS expression to run in the page before / after the screenshot).
+// CHECK_VIEWPORT (e.g. 390x844, default 1280x800), CHECK_BEFORE / CHECK_EVAL (a JS expression to run in the page before / after the screenshot).
 // Baselines: when tools/baselines/<name>.png exists, the screenshot is compared with it (shrunk to 80x50
 // grey blocks, header and badge masked): baseline.score is the mean difference (0-255) and
 // baseline.changedBlocks counts blocks that changed by more than 12, which catches a small object (one
@@ -26,7 +26,8 @@ const {chromium}=require('playwright');
   try{
     // SwiftShader gives real WebGL without a GPU; the app then picks Light graphics unless graphics= is set.
     browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-    const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1});
+    const [vw,vh]=(process.env.CHECK_VIEWPORT||'1280x800').split('x').map(Number);
+    const page=await browser.newPage({viewport:{width:vw||1280,height:vh||800},deviceScaleFactor:1});
     page.setDefaultTimeout(limit);page.setDefaultNavigationTimeout(limit);
     page.on('pageerror',e=>logs.push('pageerror: '+e.message));
     page.on('console',m=>{if(m.type()==='error')logs.push('console: '+m.text().slice(0,300))});

@@ -32,6 +32,15 @@ baseline differences show as warnings, and the screenshots are attached to the r
 
 The same badge works for a person: open the artifact URL with `?check&hour=21&view=car`.
 
+## Primary source
+
+`sources/OH251_CD.pdf` (gitignored: builder-copyrighted and personal, so it stays out of the public repo; copy it back
+into `sources/` in a fresh checkout) is the Tim O'Brien Homes **construction set** for Lot 251 Birchwood, 11/19/2026,
+19 sheets: G-0.00 cover, G-0.10 schedules, A-1.00 foundation, A-2.00 first floor, A-2.50 second floor, A-3.00 roof,
+A-4.00/4.50 elevations, E-1.00 to E-2.50 electrical, D-* details. It supersedes the 8/12/2026 builder set the interior was
+traced from. Check ceilings, vaults, roof shapes and dimensions against it before guessing, and update the
+estimated items in `site/js/sources.js` when it settles them.
+
 ## Notes
 - Night lighting lives in `site/js/world-env3d.js` (windows schedule, headlights, spotlights, spills);
   time and weather in `site/js/world-env.js`.
@@ -43,6 +52,12 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
   Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
   `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).
+- The clubhouse interior is `site/js/clubhouse-interior.js` (`ClubhouseInterior`): estimated from seven interior photos, no floor
+  plan, so the restrooms, hall, utility closet and all depths are inferred. It is laid out in the exterior's own (u,v) feet (the
+  frame `drawAmenityStructures` in `site/js/amenities.js` uses), on the same footprint. The exterior's walls, roofs and glass are
+  flagged `clubShell` there and hidden by `ClubhouseInterior.sync` while the visitor is inside; the entry portico, terrace canopy
+  and fixtures stay. Window positions in `amenities.js` follow the interior's. Spots for check mode are `ClubhouseInterior.spots`
+  (`view=inside:club-entry`, `club-fire`, `club-kitchen`, `club-pool`, `club-golf`, ...).
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.

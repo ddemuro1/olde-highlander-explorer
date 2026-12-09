@@ -176,8 +176,37 @@ function toggle3D(on,redraw=true) {
   else{C.style.cursor='';status();}
   if(redraw)draw();
 }
+// Inside the Lot 251 house the lens opens up (~95° across on a landscape screen) because rooms are seen from
+// 3-10 ft and the outdoor lens (~82°) makes them feel like corridors. The blend eases over ~0.4 s and follows
+// the same "inside" flag as the see-through shell, so stepping through a door does not pop.
+const INTERIOR_FOV={natural:0,wide:95,max:100};
+let interiorFov={pref:'wide',blend:0,stamp:0};
+try{const v=localStorage.getItem('fieldplan-interior-fov');if(v in INTERIOR_FOV)interiorFov.pref=v;}catch(e){}
+function setInteriorFov(v){if(!(v in INTERIOR_FOV))return interiorFov.pref;interiorFov.pref=v;return v;}
+function interiorFovPref(){return interiorFov.pref;}
+function outdoorFocal(){return Math.max(W*.58,H*.66);}
+function interiorFocal(){
+  const deg=INTERIOR_FOV[interiorFov.pref];if(!deg)return outdoorFocal();
+  // landscape: the requested horizontal angle; portrait: let the vertical angle reach ~110° (about 70° across on a 390x844 phone, against 41° outdoors)
+  const wanted=Math.max(W/2/Math.tan(deg*Math.PI/360),H*.354);
+  return Math.min(outdoorFocal(),wanted);
+}
+// Called once per frame from the 3D renderer.
+function updateInteriorFov(now){
+  const inside=walkView.active&&walkView.mode!=='bike'&&typeof HouseInterior!=='undefined'&&HouseInterior.state().active;
+  const dt=interiorFov.stamp?Math.min(1,(now-interiorFov.stamp)/1000):0;
+  interiorFov.stamp=now;
+  const step=reducedMotion.matches?1:dt/.4;
+  interiorFov.blend=Math.max(0,Math.min(1,interiorFov.blend+(inside?step:-step)));
+  return interiorFov.blend;
+}
 function cameraFocal(){
-  if(walkView.active)return Math.max(W*.58,H*.66);
+  if(walkView.active){
+    const b=interiorFov.blend,o=outdoorFocal();
+    if(b<=0)return o;
+    const e=b*b*(3-2*b);
+    return o*Math.pow(interiorFocal()/o,e);
+  }
   return Math.max(1,Math.min(W*.97,H*1.03));
 }
 function groundAnchor3D([x,y]){

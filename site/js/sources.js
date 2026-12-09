@@ -33,7 +33,7 @@ const SRC_FEATURES=[
   ['Surroundings: building heights and roofs, trees, crops','illus',''],
   ['Lot 251 interior (Birchwood): walls, rooms, doors and windows on all three floors','traced','Builder set 8/12/2026: plans A-101 (first floor), A-102 (second floor) and A-100 (basement), traced from the PDF and registered to the house footprint'],
   ['Lot 251 interior: finishes, cabinet runs, vanities, closets, light fixtures','traced','Your 11/5/26 selections and combo report, 12/3/26 cabinet drawings, Tailored Closet drawings and the lighting brochure; fitted to the traced walls'],
-  ['Lot 251 interior: stair geometry, ceiling heights, vaults, recessed lights, basement framing','est','Stairs and ceilings from the elevations and notes; recessed cans and basement lamp holders placed as builder standard'],
+  ['Lot 251 interior: stair geometry, recessed lights, basement framing','est','Stairs and ceilings from the elevations and notes; recessed cans and basement lamp holders placed as builder standard'],
   ['Lot 251 interior: furniture, rugs, art and plants','illus','A proposed furnishing plan, not builder scope'],
   ['Traffic and walker volumes and speeds','est','Not counts'],
   ['Stop-sign locations','illus','']
