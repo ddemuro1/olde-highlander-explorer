@@ -96,14 +96,18 @@ const Pickleball=(()=>{
     }
     const down=new Set();
     function signal(type){state.events.push(type);}
+    // The server stands in their right-hand court on an even score and their left on an odd one. The near
+    // player faces +y, so their right is +x; the far player faces -y, so theirs is -x. The receiver is
+    // diagonally across, which puts both players on the same world side.
+    function servePositions(){
+      const x=(state.score[state.server]%2?-1:1)*4.5;
+      return [[x,-22.5],[-x,22.5]];
+    }
     function placePlayers(){
-      // The server stands in their right-hand court on an even score and their left on an odd one. The near
-      // player faces +y, so their right is +x; the far player faces -y, so theirs is -x. The receiver is
-      // diagonally across, which puts both players on the same world side.
-      const side=state.score[state.server]%2?-1:1;
-      const x=side*4.5;
-      Object.assign(state.players[0],{x,y:-22.5,vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0});
-      Object.assign(state.players[1],{x:-x,y:22.5,vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0});
+      const [[x0,y0],[x1,y1]]=servePositions();
+      const reset={vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0,walking:false,react:null};
+      Object.assign(state.players[0],{x:x0,y:y0,...reset});
+      Object.assign(state.players[1],{x:x1,y:y1,...reset});
       pointer=null;diveUntil=0;aimX=0;aimDepth=0;state.serveMeter=null;state.serveSwing=null;state.target=null;plan={net:false};
       // A breather between points gives back some stamina.
       for(const pl of state.players)pl.stamina=Math.min(1,pl.stamina+.22);
@@ -138,6 +142,10 @@ const Pickleball=(()=>{
       state.lastRally=state.ball?state.ball.stroke+1:0;
       state.phase='point';state.streak=0;state.after=0;
       clearShot();
+      // Reactions (drawing only): the winner pumps a fist, the loser drops the head.
+      state.players[winner].react={kind:'win',at:state.clock};
+      state.players[1-winner].react={kind:'lose',at:state.clock};
+
       const playerWon=winner===0,format=scorings[state.scoring];
       // Momentum: winning rallies builds it, losing one costs a lot. The opponent's run counts rallies won.
       let enteredZone=false;
@@ -170,6 +178,7 @@ const Pickleball=(()=>{
         state.feedback=playerWon?'Rally won':'Rally lost';
       }
       if(enteredZone)state.feedback+=' · In the zone';
+      if(state.phase==='done')state.players[winner].react.final=true;
       const next=state.phase==='done'?'':state.mode==='practice'?' Serve again when ready.':
         (gameOver?' Game '+(state.games[0]+state.games[1]+1)+'.':'')+(state.server===0?' Your serve.':' Opponent serves next.');
       state.message=state.feedback+'. '+reason+'.'+next+(state.cpuRun===3&&state.mode==='match'&&!gameOver?' The opponent is on a run.':'');
@@ -689,11 +698,11 @@ const Pickleball=(()=>{
     // then steps to a spot ahead of the movement. Short sideways moves are a shuffle (the feet never cross),
     // fast runs turn the hips toward the run, and moving back is a quicker, shorter backpedal. Only drawing
     // reads this; it never changes play. side is the engine's (-1 near); f is the way the player faces.
-    function footwork(p,side,dt,setting){
+    function footwork(p,side,dt,setting,opponent){
       const f=-side;
       let a=p.anim;
       if(!a||Math.hypot(p.x-a.x,p.y-a.y)>3){
-        a=p.anim={x:p.x,y:p.y,vx:0,vy:0,ax:0,ay:0,yaw:0,speed:0,back:0,
+        a=p.anim={x:p.x,y:p.y,vx:0,vy:0,ax:0,ay:0,yaw:0,turn:0,relax:0,gaze:[p.x,p.y+f*20,3],speed:0,back:0,
           feet:[-1,1].map(s=>({x:p.x+f*s*.5,y:p.y,z:0,t:-1,sx:0,sy:0,tx:0,ty:0,vx:0,vy:0,dur:.2,lift:.2}))};
       }
       const rawX=(p.x-a.x)/dt,rawY=(p.y-a.y)/dt;a.x=p.x;a.y=p.y;
@@ -707,7 +716,21 @@ const Pickleball=(()=>{
       // Hips turn toward a fast run; strokes, shuffles and backpedals keep facing the net.
       const turn=!setting&&!p.dive&&speed>9.5&&!backpedal?clamp(Math.atan2(lu,Math.max(.5,lv)),-1.15,1.15):0;
       a.yaw+=(turn-a.yaw)*(1-Math.exp(-dt*7));
-      const cos=Math.cos(a.yaw),sin=Math.sin(a.yaw);
+      // Walking between points the whole body turns to face the way it walks, and back to the net on arrival.
+      const walk=p.walking&&speed>1.2?Math.atan2(lu,lv):0;
+      let spin=walk-a.turn;spin=Math.atan2(Math.sin(spin),Math.cos(spin));
+      a.turn+=spin*(1-Math.exp(-dt*6));
+      const between=(state.phase==='point'||state.phase==='done')&&Boolean(p.react);
+      a.relax+=((between&&!p.dive?1:0)-a.relax)*(1-Math.exp(-dt*4));
+      // The eyes follow the ball in play; between points they look where the player walks, at the opponent,
+      // or down after losing the point. state.lookAt (set only by tools) overrides it.
+      const b=state.ball,react=p.react,age=state.clock-(react?.at??-9);
+      const look=state.lookAt?state.lookAt:state.phase==='rally'&&b?[b.x,b.y,b.z]:
+        react?.kind==='lose'&&age<1.5?[p.x+Math.sin(a.turn)*f*2.5,p.y+Math.cos(a.turn)*f*2.5,0]:
+        p.walking&&speed>1.2?[p.x+vx*3,p.y+vy*3,4.5]:[opponent.x,opponent.y,4.8];
+      const kg=1-Math.exp(-dt*(state.phase==='rally'?16:5));
+      for(let j=0;j<3;j++)a.gaze[j]+=(look[j]-a.gaze[j])*kg;
+      const cos=Math.cos(a.yaw+a.turn),sin=Math.sin(a.yaw+a.turn);
       // Where a foot sits under the body, plus a lead in seconds of the current velocity.
       // Braking shortens the lead (a stop plants the feet near the body, not where the run was heading).
       // Setting up for a stroke steps into its stance: front foot forward (the left for a forehand), back foot
@@ -755,16 +778,27 @@ const Pickleball=(()=>{
       let [tx,ty]=home(s,dur*1.5);
       // Shuffle: the stepping foot never crosses over the planted one (unless the hips have turned to run, or
       // the player has stopped and the feet are just settling).
-      if(Math.abs(a.yaw)<.5&&speed>2&&speed<8.5){
+      if(Math.abs(a.yaw)<.5&&Math.abs(a.turn)<.3&&speed>2&&speed<8.5){
         const [ou]=local(other),tu=f*(tx-p.x),gap=.42;
         if(s*(tu-ou)<gap)tx=p.x+f*(ou+s*gap);
       }
       Object.assign(foot,{t:0,sx:foot.x,sy:foot.y,tx,ty,dur,vx,vy,lift:clamp(.16+speed*.016,.16,.46)*(backpedal?.7:1)});
     }
+    // Between points both players walk to where the next point starts, so it does not begin with a jump.
+    // Only drawing sees this: the next point places them exactly.
+    function walkBack(dt){
+      for(const [i,[x,y]] of servePositions().entries()){
+        const pl=state.players[i];
+        if(!pl.react||pl.dive||state.clock-(pl.getUpAt??-9)<.4)continue;
+        if(Math.hypot(x-pl.x,y-pl.y)>.25){move(pl,x,y,dt,4.6,i?1:-1);pl.walking=true;}
+        else{pl.vx=pl.vy=0;pl.walking=false;}
+      }
+    }
     function tick(dt){
       update(dt);
-      footwork(state.players[0],-1,dt,Boolean(stance)||state.players[0].swing>0);
-      footwork(state.players[1],1,dt,state.players[1].swing>0);
+      const [p,cpu]=state.players;
+      footwork(p,-1,dt,Boolean(stance)||p.swing>0,cpu);
+      footwork(cpu,1,dt,cpu.swing>0,p);
     }
     function update(dt){
       state.clock+=dt;
@@ -773,6 +807,7 @@ const Pickleball=(()=>{
         if(p.dive)diveStep(p,dt,-1);
         if(cpu.dive)diveStep(cpu,dt,1);
         state.after+=dt;
+        if(state.phase==='point'&&state.after>1.1)walkBack(dt);
         return;
       }
       if(state.phase==='ready'){
@@ -895,7 +930,15 @@ const Pickleball=(()=>{
       // Between shots the opponent recovers to the baseline area, or to the kitchen line when its plan says so.
       const recoveryDepth=practice?14.5:plan.net?7.75:clamp(cpu.y,11.5,17);
       const incomingDepth=reacting?clamp(b.land[1]+1.55,3.2,25):recoveryDepth;
-      const incomingX=reacting?clamp(b.land[0]+b.vx*.09,-11.8,11.8):clamp(p.x*.23,-2.4,2.4);
+      // Anticipation: as the player winds up, the opponent leans and steps toward the side it reads from the
+      // aim. Better players read it right more often; a wrong guess leaves the other side open.
+      if(!practice&&b.hitter===1&&stance&&state.target&&stance.contactAt-state.clock<.42&&plan.guessFor!==b){
+        plan.guessFor=b;
+        const toward=Math.sign(state.target[0]-clamp(p.x*.23,-2.4,2.4))||1;
+        plan.guess=(random()<.35+level.read*.55?toward:-toward)*(.55+.75*level.read);
+      }
+      if(reacting)plan.guess=0;
+      const incomingX=reacting?clamp(b.land[0]+b.vx*.09,-11.8,11.8):clamp(p.x*.23+(plan.guess||0),-3.6,3.6);
       const runLimit=(practice?15.4:level.run)*(.85+.15*cpu.stamina);
       if(!practice)tire(cpu,dt,false);
       if(!cpu.dive&&reacting&&!b.overheld&&!contact(cpu,b,1,.12))
@@ -1125,33 +1168,49 @@ const PickleballPose=(()=>{
     const splitWide=splitting*.26*Math.sin(Math.PI*clamp(splitAge/.36));
     const settle=splitting*.32*Math.sin(Math.PI*clamp((splitAge-.16)/.2));
     const idle=speed<1.2&&!active&&!prep?.026*(1+Math.sin(clock*5.6)):0;
+    // Whole-body turn (walking between points), how relaxed the carry is, and the reaction to the last point.
+    const T=p.dive?0:anim?.turn??0,cosT=Math.cos(T),sinT=Math.sin(T);
+    const rot=(v,s=1)=>[v[0]*cosT+s*v[1]*sinT,v[1]*cosT-s*v[0]*sinT,v[2]];
+    const calm=active||prep?0:anim?.relax??0;
+    const react=p.react,reactAge=clock-(react?.at??-9);
+    const envelope=(age,hold)=>age<0?0:ease(age/.12)*(1-ease((age-hold)/.35));
+    const won=!active&&!prep&&react?.kind==='win'?envelope(reactAge,react.final?3:1):0;
+    const lost=!active&&!prep&&react?.kind==='lose'?envelope(reactAge,1.5):0;
+    const hop=won*.32*Math.sin(Math.PI*clamp((reactAge-.04)/.3));
     // Back on the feet after a dive: a deep crouch that straightens over 0.4 s.
     const getUp=p.dive?0:(1-clamp((clock-(p.getUpAt??-9))/.4))**1.5;
     // An Erne is a leap: the feet tuck up under the body in the air.
     const tuck=p.dive?.erne?Math.sin(Math.PI*clamp(p.dive.age/.55)):0;
-    const bend=.18+idle+settle+lunge*.5+getUp*.75+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
+    const bend=.18+idle*(1-calm)+settle+lunge*.5+getUp*.75+lost*.14-calm*.08+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
     const stride=ph.step*weight;
     // The body rises as a foot swings through, more on a run.
     const feet=anim?.feet??[{x:p.x-side*.5,y:p.y,z:0},{x:p.x+side*.5,y:p.y,z:0}];
     const bob=Math.max(feet[0].z,feet[1].z)*.32;
     const shift=[handSide*stride*(active?mix(.13,-.22,follow):mix(.20,.13,accelerate))+toBall[0]*.45*lunge,
-      stride*(active?mix(.12,.85,follow):mix(-.16,.12,accelerate))+toBall[1]*.45*lunge,2.84-bend+bob+splitHop+air];
-    // Lean: into the run, and against hard starts and stops.
-    const free=1-weight,lu=side*(anim?.vx??0),lv=side*(anim?.vy??0);
-    const lean=[free*clamp(lu*.011+side*(anim?.ax??0)*.0022,-.2,.2),
-      free*(clamp(lv*.018,-.06,.24)+clamp(side*(anim?.ay??0)*.0025,-.15,.15)-(anim?.back??0)*.05)];
+      stride*(active?mix(.12,.85,follow):mix(-.16,.12,accelerate))+toBall[1]*.45*lunge,2.84-bend+bob+splitHop+air+hop];
+    // Lean: into the run, and against hard starts and stops (in the body's own frame).
+    const free=1-weight,[lu,lv]=rot([side*(anim?.vx??0),side*(anim?.vy??0),0],-1),[au,av]=rot([side*(anim?.ax??0),side*(anim?.ay??0),0],-1);
+    const lean=[free*clamp(lu*.011+au*.0022,-.2,.2),
+      free*(clamp(lv*.018,-.06,.24)+clamp(av*.0025,-.15,.15)-(anim?.back??0)*.05)];
     const upperCenter=[shift[0]+handSide*.10*weight+lean[0]+toBall[0]*.35*offBalance,
-      shift[1]+.09+bend*.26+lean[1]+toBall[1]*.35*offBalance+getUp*.35,shift[2]+1.58-offBalance*.12];
+      shift[1]+.09+bend*.26+lean[1]+toBall[1]*.35*offBalance+getUp*.35+lost*.1,shift[2]+1.58-offBalance*.12-lost*.05];
+    // The head turns toward what the eyes follow (the ball in play), up to a little past the shoulder; free
+    // shoulders turn a little with it.
+    const headAt=plus(upperCenter,[0,.035,.72]);
+    const gaze=anim?.gaze?rot([side*(anim.gaze[0]-p.x)-headAt[0],side*(anim.gaze[1]-p.y)-headAt[1],anim.gaze[2]-headAt[2]],-1):[0,1,0];
+    const headTurn=p.dive?0:clamp(Math.atan2(gaze[0],gaze[1]),-1.35,1.35);
+    const headPitch=p.dive?0:clamp(Math.atan2(gaze[2],Math.hypot(gaze[0],gaze[1])),-.9,.75);
     const hip=pivot(shift,.84);
     const shoulder=pivot(upperCenter,1);
     function pivot(center,factor){
-      const w=factor===1?.63:.41,turn=coil*factor-(anim?.yaw??0)*free*(factor===1?.8:1);
+      const w=factor===1?.63:.41,turn=coil*factor-(anim?.yaw??0)*free*(factor===1?.8:1)-(factor===1?headTurn*.2*free:0);
       return [-1,1].map(s=>[center[0]+s*w*Math.cos(turn),center[1]+s*w*Math.sin(turn),center[2]]);
     }
     const legs=[-1,1].map((s,i)=>{
       const lead=s===-handSide?1:-.63;
       // Planted feet come from the court (footwork in the engine); a stroke draws them into its stance.
-      const planted=[side*(feet[i].x-p.x)+s*(splitWide+tuck*.25),side*(feet[i].y-p.y)-tuck*.3,.12+feet[i].z+splitHop*.85+air*.9+tuck*1.1];
+      const ground=rot([side*(feet[i].x-p.x),side*(feet[i].y-p.y),0],-1);
+      const planted=[ground[0]+s*(splitWide+tuck*.25),ground[1]-tuck*.3,.12+feet[i].z+splitHop*.85+air*.9+tuck*1.1+hop*.85];
       // The engine steps the feet into the stroke's stance, so a stroke only nudges them (more on a lunge).
       let stance=[s*(.47+ph.spread*.25*weight),lead*stride,.12+air*.9];
       if(lunge>0&&lead>0)stance=blend(stance,[toBall[0]*1.9+s*.2,toBall[1]*1.9,.12],lunge/Math.max(weight,.01));
@@ -1175,6 +1234,14 @@ const PickleballPose=(()=>{
       // Jammed: a late ball is met with the elbow tucked, the hand pulled in toward the shoulder.
       if(timing==='late')palm=blend(palm,plus(shoulder[1],[handSide*.2,.6,-.9]),.3*timed);
     }
+    // Between points: the paddle carried low; after the point a fist pump, or the paddle hanging after a loss.
+    if(calm||won||lost){
+      shaft=blend(shaft,[.12,.35,-.93],calm*(1-won));
+      palm=blend(palm,[.62,.15,2.35],calm*(1-won));
+      const pump=react?.final?5.55:4.55+.32*Math.sin(clamp(reactAge,0,.8)*13);
+      shaft=blend(shaft,[.1,.15,1],won);palm=blend(palm,[.48,.42,pump],won);
+      shaft=blend(shaft,[.05,.15,-1],lost);palm=blend(palm,[.52,.05,2.2],lost);
+    }
     if(p.dive){
       const dot=[side*p.dive.x,side*p.dive.y];
       palm=[dot[0]*1.65,dot[1]*1.39,3.65];
@@ -1185,9 +1252,14 @@ const PickleballPose=(()=>{
     // On a smash the free arm points up at the ball until the swing pulls it down.
     const pointAt=plus(shoulder[0],direction(plus(desiredBall,shoulder[0],-1)),2.3);
     const serving=swing?.kind==='serve';
-    const support=blend([-.76,.57,3.37],
+    let support=blend([-.76,.57,3.37],
       swing?.kind==='smash'?blend(pointAt,[-.64,.73,3.4],follow):serving?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],
       serving&&!active?1:weight);
+    if(calm||won||lost){
+      support=blend(support,[-.66,.05,2.45],calm*(1-won)*(1-lost));
+      support=blend(support,react?.final?[-.55,.3,5.5]:[-.82,.45,3.2],won);
+      support=blend(support,[-.68,-.1,2.95],lost);
+    }
     const arms=[
       [shoulder[0],bendJoint(shoulder[0],support,1.28,1.25,[-1,.14,-.52]),support],
       [shoulder[1],bendJoint(shoulder[1],palm,1.28,1.25,[.71,-.26,-1]),palm]
@@ -1195,7 +1267,11 @@ const PickleballPose=(()=>{
     shaft=direction(shaft);
     const paddle=plus(palm,shaft,.76);
     const paddleWidth=across(shaft,[shaft[1]+(open?.32:.64),-shaft[0],open?.52:.10]);
-    return {legs,arms,hip,shoulder,head:plus(upperCenter,[0,.035,.72]),paddle,shaft,paddleWidth};
+    const look=[Math.sin(headTurn)*Math.cos(headPitch),Math.cos(headTurn)*Math.cos(headPitch),Math.sin(headPitch)];
+    if(!T)return {legs,arms,hip,shoulder,head:headAt,look,toe:[0,.29,0],paddle,shaft,paddleWidth};
+    const all=list=>list.map(v=>rot(v));
+    return {legs:legs.map(all),arms:arms.map(all),hip:all(hip),shoulder:all(shoulder),head:rot(headAt),look:rot(look),
+      toe:rot([0,.29,0]),paddle:rot(paddle),shaft:rot(shaft),paddleWidth:rot(paddleWidth)};
   }
   return {sample};
 })();
@@ -1329,6 +1405,7 @@ function pickleballCourt(canvas,hill){
       line(g,at(x+.06,.06),at(x+.06,3.12),'#9cb4a7',1);
     }
   }
+  const plus3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
   function athlete(p,near,clock,prep){
     const {x,y,dive}=p,side=near?1:-1;
     const pose=PickleballPose.sample(p,side,clock,prep);
@@ -1364,8 +1441,7 @@ function pickleballCourt(canvas,hill){
       const [hip,knee,foot]=leg.map(point);
       limb(hip,knee,.39*k,kit[2]);
       limb(knee,foot,.27*k,skinShade);
-      const [u,v,z]=leg[2];
-      line(g,foot,point([u,v+.29,z]),'#f1f1e7',.25*k);
+      line(g,foot,point(plus3(leg[2],pose.toe)),'#f1f1e7',.25*k);
     }
     const hips=pose.hip.map(point),shoulders=pose.shoulder.map(point);
     const cloth=g.createLinearGradient(shoulders[0][0],shoulders[0][1],hips[1][0],hips[1][1]);
@@ -1395,10 +1471,21 @@ function pickleballCourt(canvas,hill){
     paddleFace(1,'#daf4cb');
     paddleFace(.81,'#28554f');
     line(g,point(offset(pose.paddle,.20,-.23)),point(offset(pose.paddle,.20,.23)),'#6ca797',.036*k);
-    const head=point(pose.head);
+    // Head: the cap's brim points where the player looks, drawn behind the head when it faces away.
+    const head=point(pose.head),[lu,lv,lz]=pose.look,flat=Math.hypot(lu,lv)||1;
+    const brimAt=(along,across,up)=>point([pose.head[0]+lu/flat*along+lv/flat*across,pose.head[1]+lv/flat*along-lu/flat*across,pose.head[2]+.16+up]);
+    const tilt=lz*.14,brim=[brimAt(.05,-.26,0),brimAt(.46,-.18,tilt),brimAt(.54,0,tilt),brimAt(.46,.18,tilt),brimAt(.05,.26,0)];
+    const away=brimAt(.4,0,tilt)[2]<head[2];
+    // Hair at the back of the head: seen from behind it covers the face, from the side it shows the profile.
+    const hairAt=brimAt(-.15,0,-.24),hair=near?'#3b2a20':'#2a1d18';
+    const drawHair=()=>ellipse(g,hairAt[0],hairAt[1],.22*k,.26*k,hair);
+    if(away)shape(g,brim,kit[0]);
+    if(!away)drawHair();
     ellipse(g,head[0],head[1],.28*k,.34*k,skin);
-    ellipse(g,head[0],head[1]-.21*k,.32*k,.17*k,kit[2]);
-    line(g,[head[0]-k*.3,head[1]-.15*k],[head[0]+k*.34,head[1]-.15*k],kit[0],.065*k);
+    if(away)drawHair();
+    const crown=brimAt(-.06,0,.02);
+    ellipse(g,crown[0],crown[1],.32*k,.17*k,kit[2]);
+    if(!away)shape(g,brim,kit[0]);
   }
   function ball(b){
     if(!b)return;

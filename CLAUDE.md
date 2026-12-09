@@ -73,9 +73,10 @@ estimated items in `site/js/sources.js` when it settles them.
   momentum, the early read (meter before a key, full power from its gold mark) and the footwork animation (planted feet,
   no crossing on a shuffle, split-step); run it after touching the physics, the rules or the animation.
   Player animation: `footwork()` in the engine plants and steps the feet (`p.anim`, drawing only, never affects play) and
-  `PickleballPose` builds the rig from it. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of
+  `PickleballPose` builds the rig from it. `p.anim.gaze` is what the head follows (the ball in play), `p.anim.turn` turns
+  the whole body (walking back between points, `walkBack()`), and `p.react` is the reaction to the last point. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of
   scripted movements and strokes (full and tapped drives, backhand, volley, dink, slice, lob, smash, stretched, late, early, recovery steps, the serve
-  sequence, a dive with its get-up, the Erne)
+  sequence, a dive with its get-up, the Erne, head tracking, reactions, walking back between points)
   from two cameras to `shots/pickleball-frames.png`; look at it after changing either.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
