@@ -221,5 +221,42 @@ check('the server always starts from the correct side (right on even scores)',se
   check('the bounce ring is on the near court',ringLand&&ringLand[1]<-12&&ringLand[1]>-22.5,ringLand&&ringLand.map(v=>v.toFixed(1)).join(','));
   check('holding from the gold mark gives full power',power!==null&&power>.97,`power ${power?.toFixed(2)}`);
 }
+// 10. Footwork for the animation: planted feet stay put, feet keep up on a sprint, a shuffle never crosses
+// the feet, and the receiver split-steps when the ball is struck.
+{
+  const run=(path,seconds)=>{
+    const engine=engineAt(5),{state}=engine,p=state.players[0];
+    Object.assign(state,{phase:'point',ball:null});state.players[1].x=40;
+    [p.x,p.y]=path(0);p.anim=null;
+    for(let i=0;i<30;i++)engine.tick(step);
+    const r={slide:0,far:0,steps:0,crossed:0};
+    let before=p.anim.feet.map(f=>({...f}));
+    for(let t=0;t<=seconds;t+=step){
+      [p.x,p.y]=path(t);engine.tick(step);
+      const feet=p.anim.feet;
+      for(const [i,f] of feet.entries()){
+        const was=before[i];
+        if(was.t<0&&f.t<0)r.slide=Math.max(r.slide,Math.hypot(f.x-was.x,f.y-was.y));
+        if(was.t<0&&f.t>=0)r.steps++;
+        r.far=Math.max(r.far,Math.hypot(f.x-p.x,f.y-p.y));
+      }
+      if(feet[0].x>feet[1].x+.01)r.crossed++;
+      before=feet.map(f=>({...f}));
+    }
+    return r;
+  };
+  const sprint=run(t=>[6-14*Math.min(1,t/.9),-21],1.2);
+  check('planted feet do not slide on a sprint',sprint.slide<.02,`max slide ${sprint.slide.toFixed(3)} ft`);
+  check('the feet keep up with a sprint (steps, legs within reach)',sprint.steps>=6&&sprint.far<=2.21,`${sprint.steps} steps, farthest foot ${sprint.far.toFixed(2)} ft`);
+  const shuffle=run(t=>[-3+6*Math.min(1,t/.8),-20],1);
+  check('a sideways shuffle steps without crossing the feet',shuffle.steps>=3&&shuffle.crossed===0&&shuffle.slide<.02,
+    `${shuffle.steps} steps, crossed ${shuffle.crossed} ticks`);
+  const still=run(()=>[1,-9],1);
+  check('standing still takes no steps',still.steps===0,`${still.steps} steps`);
+  const engine=engineAt(5),{state}=engine;
+  Object.assign(state.players[0],{x:0,y:-20});
+  engine.physics.launch(1,{x:0,y:20,z:2.4},[0,18],{label:'Drive',speed:37,depth:18,flight:.78,spin:.36},.6,3,1.1);
+  check('the receiver split-steps as the opponent strikes',state.players[0].splitAt===state.clock);
+}
 console.log(failures?`\n${failures} failed`:'\nall passed');
 process.exit(failures?1:0);

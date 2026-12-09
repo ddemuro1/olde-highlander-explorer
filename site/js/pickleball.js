@@ -186,6 +186,8 @@ const Pickleball=(()=>{
         vz:(radius-from.z+.5*g*t*t)/t,hitter,stroke,bounces:0,land:[x,y],rot:0,
         spin:shot.spin,kind:shot.label.toLowerCase(),serveSide:Math.sign(from.x),trail:[]};
       const player=state.players[hitter];
+      // The other player split-steps as the ball is struck: a small hop that lands balanced and ready.
+      state.players[1-hitter].splitAt=state.clock;
       if(stroke>1&&!from.bounces)player.volleyUntil=state.clock+swingTime;
       player.swing=swingTime;
       player.form=stroke===0?'serve':(from.x-player.x)*side<0?'backhand':'forehand';
@@ -669,7 +671,85 @@ const Pickleball=(()=>{
         intent.releasedAt=state.clock;
       }
     }
+    // Footwork for the animation: each foot stays planted on the court until the body has moved a stride away,
+    // then steps to a spot ahead of the movement. Short sideways moves are a shuffle (the feet never cross),
+    // fast runs turn the hips toward the run, and moving back is a quicker, shorter backpedal. Only drawing
+    // reads this; it never changes play. side is the engine's (-1 near); f is the way the player faces.
+    function footwork(p,side,dt,setting){
+      const f=-side;
+      let a=p.anim;
+      if(!a||Math.hypot(p.x-a.x,p.y-a.y)>3){
+        a=p.anim={x:p.x,y:p.y,vx:0,vy:0,ax:0,ay:0,yaw:0,speed:0,back:0,
+          feet:[-1,1].map(s=>({x:p.x+f*s*.5,y:p.y,z:0,t:-1,sx:0,sy:0,tx:0,ty:0,vx:0,vy:0,dur:.2,lift:.2}))};
+      }
+      const rawX=(p.x-a.x)/dt,rawY=(p.y-a.y)/dt;a.x=p.x;a.y=p.y;
+      const k=1-Math.exp(-dt*32),vx=a.vx+(rawX-a.vx)*k,vy=a.vy+(rawY-a.vy)*k;
+      const ka=1-Math.exp(-dt*9);
+      a.ax+=((vx-a.vx)/dt-a.ax)*ka;a.ay+=((vy-a.vy)/dt-a.ay)*ka;
+      a.vx=vx;a.vy=vy;
+      const speed=Math.hypot(vx,vy),lu=f*vx,lv=f*vy;a.speed=speed;
+      const backpedal=lv<-2&&Math.abs(lv)>Math.abs(lu)*.8;
+      a.back+=((backpedal?1:0)-a.back)*k;
+      // Hips turn toward a fast run; strokes, shuffles and backpedals keep facing the net.
+      const turn=!setting&&!p.dive&&speed>9.5&&!backpedal?clamp(Math.atan2(lu,Math.max(.5,lv)),-1.15,1.15):0;
+      a.yaw+=(turn-a.yaw)*(1-Math.exp(-dt*7));
+      const cos=Math.cos(a.yaw),sin=Math.sin(a.yaw);
+      // Where a foot sits under the body, plus a lead in seconds of the current velocity.
+      // Braking shortens the lead (a stop plants the feet near the body, not where the run was heading).
+      const home=(s,lead=0)=>{
+        const u=s*(.5+(setting?.08:0));
+        let px=vx+a.ax*lead*.6,py=vy+a.ay*lead*.6;
+        if(px*vx+py*vy<0){px=0;py=0;}
+        return [p.x+f*u*cos+px*lead,p.y-f*u*sin+py*lead];
+      };
+      const local=foot=>[f*(foot.x-p.x),f*(foot.y-p.y)];
+      if(p.dive){
+        // Mid-dive the feet travel with the body; they plant again when the player is up.
+        for(const [i,foot] of a.feet.entries()){[foot.x,foot.y]=home(i?1:-1);foot.z=0;foot.t=-1;}
+        return;
+      }
+      for(const [i,foot] of a.feet.entries()){
+        if(foot.t<0)continue;
+        // A foot in the air corrects its landing as the body speeds up or slows down.
+        const left=(1-foot.t)*foot.dur+foot.dur*.5;
+        foot.tx+=(vx-foot.vx)*left;foot.ty+=(vy-foot.vy)*left;foot.vx=vx;foot.vy=vy;
+        foot.t=Math.min(1,foot.t+dt/foot.dur);
+        const e=foot.t*foot.t*(3-2*foot.t);
+        foot.x=foot.sx+(foot.tx-foot.sx)*e;foot.y=foot.sy+(foot.ty-foot.sy)*e;foot.z=Math.sin(Math.PI*foot.t)*foot.lift;
+        if(foot.t>=1){foot.t=-1;foot.z=0;}
+      }
+      // A foot left far behind (a sudden burst) is dragged along rather than stretching the leg.
+      for(const [i,foot] of a.feet.entries()){
+        const dx=foot.x-p.x,dy=foot.y-p.y,d=Math.hypot(dx,dy);
+        if(d>2.2){foot.x=p.x+dx*2.2/d;foot.y=p.y+dy*2.2/d;if(foot.t>=0){foot.sx=foot.x;foot.sy=foot.y;}}
+      }
+      // The next step may start once the other foot is most of the way down, which keeps a run's cadence up.
+      if(a.feet.some(foot=>foot.t>=0&&foot.t<.7))return;
+      // Step with whichever foot is furthest from where it belongs, once it is a stride out.
+      const errors=a.feet.map((foot,i)=>{const [hx,hy]=home(i?1:-1,.05);return Math.hypot(foot.x-hx,foot.y-hy);});
+      const i=errors[0]>errors[1]?0:1,s=i?1:-1;
+      const stride=speed<1.5?.42:.3+Math.min(.5,speed*.03)*(backpedal?.6:1);
+      if(errors[i]<stride)return;
+      const foot=a.feet[i],other=a.feet[1-i];
+      if(foot.t>=0)return;
+      const dur=clamp(.25-speed*.0085,.12,.25)*(backpedal?.85:1);
+      // Land half a stride ahead of where the body will be when the foot comes down, so a planted foot passes
+      // from in front of the body to behind it evenly.
+      let [tx,ty]=home(s,dur*1.5);
+      // Shuffle: the stepping foot never crosses over the planted one (unless the hips have turned to run, or
+      // the player has stopped and the feet are just settling).
+      if(Math.abs(a.yaw)<.5&&speed>2&&speed<8.5){
+        const [ou]=local(other),tu=f*(tx-p.x),gap=.42;
+        if(s*(tu-ou)<gap)tx=p.x+f*(ou+s*gap);
+      }
+      Object.assign(foot,{t:0,sx:foot.x,sy:foot.y,tx,ty,dur,vx,vy,lift:clamp(.16+speed*.016,.16,.46)*(backpedal?.7:1)});
+    }
     function tick(dt){
+      update(dt);
+      footwork(state.players[0],-1,dt,Boolean(stance)||state.players[0].swing>0);
+      footwork(state.players[1],1,dt,state.players[1].swing>0);
+    }
+    function update(dt){
       state.clock+=dt;
       const [p,cpu]=state.players;
       if(state.phase==='point'||state.phase==='done'){
@@ -983,8 +1063,10 @@ const PickleballPose=(()=>{
     return plus(plus(a,axis,along),bend,Math.sqrt(Math.max(0,upper*upper-along*along)));
   }
   function sample(p,side,clock,prep){
-    const readyHand=[.49,.82,3.13],readyPaddle=[.47,.28,.84];
-    const moving=clamp(Math.hypot(p.vx,p.vy)/10),gait=Math.sin(p.step)*moving;
+    // Ready position: paddle up in front at the kitchen line, a little lower from the back of the court.
+    const kitchen=Math.abs(p.y)<11.5;
+    const readyHand=kitchen?[.46,.9,3.5]:[.49,.82,3.13],readyPaddle=kitchen?[.36,.3,.9]:[.47,.28,.84];
+    const anim=p.anim,speed=anim?.speed??0;
     const stroke=p.strokePose,elapsed=stroke?clock-stroke.at:Infinity;
     const active=elapsed>=0&&elapsed<Pickleball.swingTime;
     const swing=active?stroke:prep;
@@ -999,21 +1081,36 @@ const PickleballPose=(()=>{
     const recover=active?ease((elapsed-ph.follow)/(Pickleball.swingTime-ph.follow)):0;
     const weight=active?1-recover:Math.max(wind,accelerate);
     const coil=ph.turn*handSide*(active?mix(-.32,.73,follow)*(1-recover):mix(-wind,-.32,accelerate));
-    const bend=.18+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
+    // Split-step: a hop as the opponent strikes, landing wide with the knees bent.
+    const splitAge=clock-(p.splitAt??-9),splitting=splitAge>0&&splitAge<.36&&!p.dive?1-weight:0;
+    const splitHop=splitting*.42*Math.sin(Math.PI*clamp(splitAge/.22));
+    const splitWide=splitting*.26*Math.sin(Math.PI*clamp(splitAge/.36));
+    const settle=splitting*.32*Math.sin(Math.PI*clamp((splitAge-.16)/.2));
+    const idle=speed<1.2&&!active&&!prep?.026*(1+Math.sin(clock*5.6)):0;
+    const bend=.18+idle+settle+(ph.sink+low*.85)*weight*(active?1-follow*(swing.kind==='dink'?.19:.69):1);
     const stride=ph.step*weight;
-    const hop=.082*Math.abs(gait)*(1-weight);
-    const shift=[side*p.vx*.016+handSide*stride*(active?mix(.13,-.22,follow):mix(.20,.13,accelerate)),
-      stride*(active?mix(.12,.85,follow):mix(-.16,.12,accelerate)),2.84-bend+hop];
-    const upperCenter=[shift[0]+handSide*.10*weight,shift[1]+.09+bend*.26,shift[2]+1.58];
+    // The body rises as a foot swings through, more on a run.
+    const feet=anim?.feet??[{x:p.x-side*.5,y:p.y,z:0},{x:p.x+side*.5,y:p.y,z:0}];
+    const bob=Math.max(feet[0].z,feet[1].z)*.32;
+    const shift=[handSide*stride*(active?mix(.13,-.22,follow):mix(.20,.13,accelerate)),
+      stride*(active?mix(.12,.85,follow):mix(-.16,.12,accelerate)),2.84-bend+bob+splitHop];
+    // Lean: into the run, and against hard starts and stops.
+    const free=1-weight,lu=side*(anim?.vx??0),lv=side*(anim?.vy??0);
+    const lean=[free*clamp(lu*.011+side*(anim?.ax??0)*.0022,-.2,.2),
+      free*(clamp(lv*.018,-.06,.24)+clamp(side*(anim?.ay??0)*.0025,-.15,.15)-(anim?.back??0)*.05)];
+    const upperCenter=[shift[0]+handSide*.10*weight+lean[0],shift[1]+.09+bend*.26+lean[1],shift[2]+1.58];
     const hip=pivot(shift,.84);
     const shoulder=pivot(upperCenter,1);
     function pivot(center,factor){
-      const w=factor===1?.63:.41,turn=coil*factor;
+      const w=factor===1?.63:.41,turn=coil*factor-(anim?.yaw??0)*free*(factor===1?.8:1);
       return [-1,1].map(s=>[center[0]+s*w*Math.cos(turn),center[1]+s*w*Math.sin(turn),center[2]]);
     }
     const legs=[-1,1].map((s,i)=>{
       const lead=s===-handSide?1:-.63;
-      const foot=[s*(.47+ph.spread*.25*weight),lead*stride+s*.64*gait*(1-weight),.12+Math.max(0,-s*gait)*.29*(1-weight)];
+      // Planted feet come from the court (footwork in the engine); a stroke draws them into its stance.
+      const planted=[side*(feet[i].x-p.x)+s*splitWide,side*(feet[i].y-p.y),.12+feet[i].z+splitHop*.85];
+      const stance=[s*(.47+ph.spread*.25*weight),lead*stride,.12];
+      const foot=blend(planted,stance,weight);
       const knee=bendJoint(hip[i],foot,1.46,1.42,[s*.27,1,0]);
       return [hip[i],knee,foot];
     });
@@ -1490,7 +1587,7 @@ function pickleballCourt(canvas,hill){
       g.fillStyle=word==='PERFECT'?'#dcffae':word==='GOOD'?'#eef5df':'#ffbaa7';g.fillText(word,cx,top-15);
     }
   }
-  return {draw,groundPoint,dispose:()=>resizeCourt.disconnect()};
+  return {draw,groundPoint,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
 }
 let closePickleball=null,pickleExpanded=true;
 // Pace slows the whole game clock (ball, players, timing windows and the opponent alike), so balance holds.
@@ -1815,7 +1912,7 @@ function startPickleball(mode='match'){
     if(state.phase!=='rally'&&state.phase!=='point')return;
     if(frames.length&&state.clock-frames.at(-1).clock<1/70)return;
     frames.push({clock:state.clock,ball:copyBall(state.ball),landing:state.landing,preparePose:state.preparePose&&{...state.preparePose},
-      players:state.players.map(p=>({...p,dive:p.dive&&{...p.dive}}))});
+      players:state.players.map(p=>({...p,dive:p.dive&&{...p.dive},anim:p.anim&&{...p.anim,feet:p.anim.feet.map(f=>({...f}))}}))});
     while(frames.length&&frames[0].clock<state.clock-replaySpan-1.2)frames.shift();
   }
   function startReplay(label,end){
@@ -1933,7 +2030,8 @@ function startPickleball(mode='match'){
     frame=requestAnimationFrame(render);
   }
   syncPrompts();
-  if(window.OHDebug)OHDebug.pickleball={engine,state,court};
+  // ?debug=1: the engine, state and court, plus pause (tools/pickleball-frames.js freezes play and draws frames itself).
+  if(window.OHDebug)OHDebug.pickleball={engine,state,court,pause:setPaused};
   frame=requestAnimationFrame(render);
 }
 /* Small, replayable games with their own coordinates. Site geometry stays in feet. */

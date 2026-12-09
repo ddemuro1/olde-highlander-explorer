@@ -70,7 +70,11 @@ estimated items in `site/js/sources.js` when it settles them.
   The Pace setting (`picklePaces`) only scales the renderer's clock, so the engine and these tools are unaffected.
   `node tools/pickleball-shots.js` checks the flight model (spin lands on target, bounces, net clearance) and
   the special shots (third-shot drop, reset, around the post, Erne), plus scoring formats, serve sides and
-  momentum, and the early read (meter before a key, full power from its gold mark); run it after touching the physics or the rules.
+  momentum, the early read (meter before a key, full power from its gold mark) and the footwork animation (planted feet,
+  no crossing on a shuffle, split-step); run it after touching the physics, the rules or the animation.
+  Player animation: `footwork()` in the engine plants and steps the feet (`p.anim`, drawing only, never affects play) and
+  `PickleballPose` builds the rig from it. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of
+  scripted movements from two cameras to `shots/pickleball-frames.png`; look at it after changing either.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
