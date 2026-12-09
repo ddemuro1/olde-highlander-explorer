@@ -9,10 +9,12 @@
      again      opening lines when the visitor has talked to them before
      topics     [label the visitor taps, what they answer] for the scripted conversation
      invite     an activity they can start with you: kind for startActivity(), label, their line
-     bye        goodbyes */
+     bye        goodbyes
+     voices     read-aloud voice per speaker (buttery, airy, glassy, rounded) and `default`; rate 0.7-1.5 */
 'use strict';
 const neighborPersonas={
   brennans:{
+    voices:{Kate:'airy',Luis:'rounded',Maddie:'glassy',default:'airy'},kidSpeakers:['Maddie'],
     name:'The Brennans',role:'Kate, Luis & Maddie (8)',pair:true,
     bio:'A family who moved in last spring from Milwaukee. Kate is a nurse who works nights, Luis teaches middle-school '+
       'band and is always humming, and their daughter Maddie is eight, fearless and obsessed with the slide at The Social.',
@@ -30,6 +32,7 @@ const neighborPersonas={
     bye:['Kate: Enjoy your walk! — Maddie: Bye! Get a dog!','Luis: Catch you later. Or should I say… trail-ter.']
   },
   dev:{
+    voices:{default:'glassy'},rate:1.18,
     name:'Dev',role:'Training for a half marathon',
     bio:'Thirty-something accountant training for his first half marathon. Runs the basin loop every day, counts everything, '+
       'and treats each loop as a split time. Friendly but out of breath, jogging in place while he talks.',
@@ -44,6 +47,7 @@ const neighborPersonas={
     bye:['Gotta go — losing my pace — see ya!','Back to it — five more laps — wish me luck!']
   },
   harriet:{
+    voices:{default:'airy'},rate:.94,
     name:'Harriet',role:'Retired teacher · birdwatcher',
     bio:'Retired high-school biology teacher who walks the pond loop with binoculars every day. Keeps a notebook of every bird '+
       'she has seen around the pond: great blue herons, sandhill cranes, red-winged blackbirds, the odd kingfisher. Gently '+
@@ -60,6 +64,7 @@ const neighborPersonas={
     bye:['Off you go. Keep your eyes on the cattails!','Lovely to chat. Come back at dawn; that’s when it gets busy.']
   },
   gus:{
+    voices:{default:'rounded'},rate:.88,
     name:'Gus',role:'Retired · tells fish stories',
     bio:'Retired snowplow driver, seventy-ish, who walks down to the pond to “check on the fish” and tells tall tales about a '+
       'legendary bluegill he calls Big Lorraine. Everyone knows the stories are exaggerated, Gus included, and he winks about it.',
@@ -74,6 +79,7 @@ const neighborPersonas={
     bye:['Well, I’ll let ya go. Watch out for Lorraine.','You have a good one now. Stay warm.']
   },
   priya:{
+    voices:{default:'glassy'},rate:1.08,
     name:'Priya',role:'Remote worker · pickleball fiend',
     bio:'Software tester who works from home and takes walking breaks between meetings. Completely obsessed with pickleball, '+
       'competitive in a friendly way, and always looking for a rally partner at the community courts by the pool.',
@@ -90,6 +96,7 @@ const neighborPersonas={
     bye:['Meeting time. Wish me luck. Bring your paddle next time!','Gotta run, my laptop is making the angry sound.']
   },
   walt:{
+    voices:{default:'buttery'},
     name:'Walt',role:'Self-appointed welcome committee',
     bio:'Cheerful retiree who has appointed himself the neighborhood’s unofficial welcome committee. Big Packers fan, loves the '+
       'Scottish street names (Olde Highlander, Alasdair, Aberdeen, MacGregor, Glencoe) and invents lore about them that he '+
@@ -106,6 +113,7 @@ const neighborPersonas={
     bye:['Welcome to the neighborhood! Officially. Unofficially.','Go Pack Go! Holler if you need anything.']
   },
   'jen-tasha':{
+    voices:{Jen:'airy',Tasha:'glassy',default:'airy'},
     name:'Jen & Tasha',role:'Pool regulars · mini golf rivals',pair:true,
     bio:'Two best friends, sisters-in-law, who are at the pool and splash pad nearly every day with their kids, and have a '+
       'fierce running mini golf rivalry at The Social. Jen is dramatic, Tasha is dry and keeps the score in her phone.',
@@ -122,6 +130,7 @@ const neighborPersonas={
     bye:['Jen: Bye! Come swim! — Tasha: Wear sunscreen.','Tasha: See you at the course. Bring your A game.']
   },
   'ron-mo':{
+    voices:{Ron:'rounded',Mo:'buttery',default:'rounded'},
     name:'Ron & Mo',role:'Run the clubhouse social calendar',pair:true,
     bio:'Retired couple who volunteer to organize everything at The Social, the planned gathering place on the hill: potlucks, '+
       'a summer brat fry, Friday fish fry outings, movie nights. Ron loves a clipboard, Mo loves a party and teases Ron.',

@@ -75,6 +75,9 @@ estimated items in `site/js/sources.js` when it settles them.
   `view=talk:<persona>` opens a conversation in check mode. The artifact must declare `{sample:{}}` for AI replies.
   Every other walker on foot is talkable too: `makeNeighbor()` in `site/data/neighbor-traits.js` builds a persona from
   a hash of its walker group (`seed`, or the group id), so each person stays the same between visits. Cyclists only wave.
+  Voices: the talk panel's Voice switch (off until the visitor turns it on) reads lines aloud with the `tts` capability
+  (declare `{sample:{},tts:{}}`); each persona's `voices`/`rate` pick the voice, generated ones by hash. `tts` is offered
+  only to viewers inside the owner's organization on desktop Chrome-type browsers; everyone else reads the text.
 - What neighbors know about the time of year and Oconomowoc is `site/data/local-calendar.js`: seasons and recurring
   events by month (worded "usually", so they stay true), plus dated news items that show only near their dates. Dated
   items need refreshing every month or two (sources are listed at the top of the file); past ones can be deleted.

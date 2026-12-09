@@ -387,6 +387,7 @@ body.game-welcome .mapwrap{height:100%;background:#789081}
 #npcTalk .npc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}
 #npcTalk .npc-head strong{display:block;font-size:16px}
 #npcTalk .npc-head small{display:block;opacity:.68;font-weight:600;font-size:12px}
+#npcTalk .npc-buttons{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 #npcTalk .npc-head button{min-height:34px;border-radius:10px;padding:4px 10px;font-weight:700}
 #npcTalk kbd{font:700 .72em system-ui;border:1px solid #24453346;border-radius:4px;padding:0 4px;margin-left:3px}
 #npcTalkHeard{margin:0 0 6px;font-size:13px;opacity:.65;font-style:italic}
@@ -407,6 +408,8 @@ body.game-welcome .mapwrap{height:100%;background:#789081}
 #npcTalkForm button{min-height:38px;border-radius:12px;padding:6px 14px;font-weight:700;background:var(--game-green);color:#fff;border:0}
 #npcTalkNote{margin:7px 0 0;font-size:11px;opacity:.55}
 #npcTalk.busy #npcTalkForm button{opacity:.5}
+#npcTalkVoice[aria-pressed=true]{background:#e6efe0}
+#npcTalkStop{background:var(--game-green);color:#fff;border:0}
 /* Wide screens: beside the neighbor rather than over them. */
 @media(min-width:900px){#npcTalk{left:auto;right:18px;transform:none;width:400px;bottom:clamp(16px,4vh,44px)}}
 @media(pointer:coarse){#npcTalk{bottom:126px}#npcTalk kbd{display:none}}
