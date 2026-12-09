@@ -30,18 +30,25 @@ const Neighbors=(()=>{
   function countMeeting(id){
     const m=memory(),first=!m.met[id];
     m.met[id]=(m.met[id]|0)+1;write(saveKey,m);
-    return {first,times:m.met[id],known:Object.keys(m.met).filter(k=>neighborPersonas[k]).length};
+    return {first,times:m.met[id],known:Object.keys(m.met).length};
   }
 
   // ---- who is who ----
   function personaOf(actor){
     if(!actor||typeof neighborhoodWorld==='undefined')return null;
-    if(lookupWorld!==neighborhoodWorld){
-      lookupWorld=neighborhoodWorld;
-      lookup=new Map(neighborhoodWorld.groups.filter(g=>g.persona&&neighborPersonas[g.persona]).map(g=>[g.id,g.persona]));
+    if(lookupWorld!==neighborhoodWorld){lookupWorld=neighborhoodWorld;lookup=new Map();}
+    if(lookup.has(actor.group))return lookup.get(actor.group);
+    const g=neighborhoodWorld.groups.find(g=>g.id===actor.group);
+    let persona=null;
+    if(g?.persona&&neighborPersonas[g.persona])persona={id:g.persona,...neighborPersonas[g.persona]};
+    else if(g&&g.kind==='walk'&&typeof makeNeighbor==='function'){
+      // Everyone else on foot: made up from their walker group, the same person every visit.
+      const seed=g.seed||g.id,adults=g.people.filter(p=>(p.scale??1)>=.8).length||1;
+      const setting=g.homeRest?'home':{trail:'trail',amenities:'amenities',social:'social'}[g.layer]||'walk';
+      persona={id:'gen-'+seed,...makeNeighbor(seed,{adults,kids:g.people.length-Math.min(adults,g.people.length),running:g.speed>7,setting})};
     }
-    const id=lookup.get(actor.group);
-    return id?{id,...neighborPersonas[id]}:null;
+    lookup.set(actor.group,persona);
+    return persona;
   }
   const pick=list=>list[checking?0:Math.floor(Math.random()*list.length)];
   function hello(){
@@ -98,7 +105,7 @@ const Neighbors=(()=>{
     build();
     say(opener);
     offer(starterChips());
-    if(meeting.first)gameToast('You met '+persona.name+' · '+meeting.known+' of '+Object.keys(neighborPersonas).length+' neighbors');
+    if(meeting.first)gameToast('You met '+persona.name+' · '+meeting.known+(meeting.known===1?' neighbor':' neighbors')+' met so far');
     clearInterval(watch);watch=setInterval(check,300);
     draw();
     return true;

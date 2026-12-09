@@ -203,7 +203,7 @@ function householdWalker(entry){
   const person=(k,scale=1)=>({scale,color:pickBy(shirtColors,id+':c'+k),pants:pickBy(['#3f4647','#384550','#49577e','#3d4c62'],id+':p'+k),
     skin:pickBy(skinTones,id+':s'+k),hair:pickBy(hairTones,id+':h'+k)});
   const people=r('pair')<.22?[{...person(0),offset:-.8},{...person(1,.7),offset:.8,along:-.6}]:[person(0)];
-  return {kind:'walk',layer:'walk',path,speed:3.9+.9*r('speed'),rest:6+12*r('rest'),homeRest:240+900*r('home'),
+  return {seed:id,kind:'walk',layer:'walk',path,speed:3.9+.9*r('speed'),rest:6+12*r('rest'),homeRest:240+900*r('home'),
     phase:r('phase')*4000,half:2.2,offset:.5,people,rank:.45+.55*r('rank')};
 }
 /* One entry per home with a mapped driveway: its garage door, the street end of the driveway and the
