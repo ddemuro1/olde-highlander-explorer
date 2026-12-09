@@ -16,6 +16,14 @@ const Pickleball=(()=>{
   const kitchenLine=7,kitchenStop=7.38,kitchenFaultDepth=6.72;
   const smash={label:'Smash',speed:54,depth:17.5,flight:.53,spin:.39};
   const meterLead=.50,meterTail=.16,perfectWindow=.049,goodWindow=.132,overholdWindow=.147;
+  // The timing meter shows the whole approach from the opponent's hit: the first meterSplit of the track covers
+  // the flight up to meterLead before contact, the rest covers the last meterLead and meterTail at a fixed scale.
+  const meterSplit=.3,meterScale=(1-meterSplit)/(meterLead+meterTail);
+  const meterAt=(time,contactAt,start)=>{
+    const t=time-contactAt;
+    if(t>=-meterLead)return meterSplit+meterScale*Math.min(t+meterLead,meterLead+meterTail);
+    return meterSplit*clamp((time-start)/Math.max(.05,contactAt-meterLead-start),0,1);
+  };
   // Holding a shot builds power for chargeTime seconds from the press; the release is judged against contact.
   const chargeTime=.8,powerOf=charge=>.41+.59*clamp(charge/chargeTime,0,1);
   // Serve meter: the fill runs 0 to 1 in serveFillTime seconds and keeps going into overcharge until serveMax.
@@ -322,9 +330,9 @@ const Pickleball=(()=>{
     // Standing outside the sideline with a drive chosen means waiting for the ball to run wide of the post.
     const wideIntent=p=>intent?.shot==='drive'&&Math.abs(p.x)>10.4;
     const widePoint=(p,b)=>Math.abs(b.x)>11.6&&Math.sign(b.x)===Math.sign(p.x)&&-b.y<12&&b.z<4.2;
-    function findStance(p,ball){
+    function findStance(p,ball,{help=assists[state.assist]??assists.full,horizon=.72}={}){
       // Predict a legal strike within a few steps. Getting into range is still manual.
-      const hand=ball.x<p.x?-1:1,help=assists[state.assist]??assists.full;
+      const hand=ball.x<p.x?-1:1;
       const waitWide=wideIntent(p);
       const immediate=shotContact(p,ball,-1,intent.shot);
       if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
@@ -332,7 +340,7 @@ const Pickleball=(()=>{
       const b={...ball};
       let best=null,cost=Infinity,wide=null,wideCost=Infinity,last=-1;
       const step=1/60;
-      for(let t=0;t<=.72;t+=step){
+      for(let t=0;t<=horizon;t+=step){
         const overhead=intent.shot==='drive'&&b.kind==='lob'&&b.vz<=.45&&b.z>=4.2&&b.z<=6.9;
         if((b.bounces||b.stroke>=2)&&b.y<-.65&&b.z>.38&&(b.z<4.85||overhead)){
           const x=clamp(b.x-hand*(overhead?.62:1.28),-13,13);
@@ -357,10 +365,10 @@ const Pickleball=(()=>{
       if(waitWide)return wide??(last<.3?best:null);
       return best;
     }
-    function strikeTime(player,ball,position,speed=15){
+    function strikeTime(player,ball,position,speed=15,horizon=.84){
       const p={...player},b={...ball},step=1/120;
       let best=-Infinity,when=0,last=0,contactPosition=[ball.x,ball.y,ball.z],volley=!ball.bounces,overhead=false;
-      for(let t=0;t<.84;t+=step){
+      for(let t=0;t<horizon;t+=step){
         const hit=(b.bounces||b.stroke>=2)&&(!position.wide||widePoint(player,b))&&shotContact(p,b,-1,intent.shot);
         if(hit){
           if(b.bounces&&volley&&best>-Infinity)break; // An available volley takes priority over waiting for a bounce.
@@ -379,6 +387,38 @@ const Pickleball=(()=>{
         }
       }
       return {at:state.clock+when,last:state.clock+last,contact:contactPosition,volley,overhead,found:best>-Infinity};
+    }
+    // The read: from the opponent's hit, predict where the ball bounces and when the player can meet it,
+    // so the timing meter and a bounce ring show the whole approach before a shot key is pressed.
+    function readIncoming(){
+      const p=state.players[0],b=state.ball;
+      if(!b||b.hitter!==1)return;
+      const saved=intent;
+      intent=intent??{shot:state.shot};
+      try{
+        const run={reach:40,speed:12.55};
+        const spot=findStance(p,b,{help:run,horizon:2.4})??{x:p.x,y:p.y,hand:b.x<p.x?-1:1};
+        const strike=strikeTime(p,b,spot,run.speed,2.4);
+        const read=state.read?.ball===b?state.read:{ball:b,start:state.clock};
+        if(!read.land&&!b.bounces){
+          const c={...b,trail:[]},step=1/120;
+          for(let t=0;t<3;t+=step){
+            advance(c,step);
+            if(c.z<=radius&&c.vz<0){read.land=[c.x,c.y];read.landAt=state.clock+t;read.out=!isLegalLanding(c);break;}
+          }
+        }
+        Object.assign(read,{contactAt:strike.found?strike.at:read.contactAt,found:strike.found||read.found,
+          volley:strike.volley,checked:state.clock});
+        state.read=read;
+      }finally{intent=saved;}
+    }
+    // Meter fields for the incoming ball at a given clock; power is 0 to 1.
+    function meterFields(contactAt,time,power,extra){
+      const start=state.read?.ball===state.ball?state.read.start:Math.min(state.clock,contactAt-meterLead);
+      const pressBy=contactAt-chargeTime>start+.02?meterAt(contactAt-chargeTime,contactAt,start):0;
+      return {marker:meterAt(time,contactAt,start),center:meterSplit+meterScale*meterLead,
+        window:perfectNow()*meterScale,good:goodWindow*meterScale,pressBy,power,
+        perfect:Math.abs(time-contactAt)<=perfectNow(),grade:'',until:Infinity,...extra};
     }
     function shotTarget(p,shot,power){
       const x=aimX*8.75;
@@ -635,7 +675,7 @@ const Pickleball=(()=>{
       if(state.phase==='ready'){
         if(state.server===1){
           state.after+=dt;
-          if(state.after>.68){
+          if(state.after>1.25){
             // The opponent varies placement and pace but stays out of overcharge.
             aimX=(random()-.5)*1.5;aimDepth=(random()-.35)*1.1;
             const [low,high]=levels[state.level].serve;
@@ -659,6 +699,8 @@ const Pickleball=(()=>{
       if(state.feedback&&state.clock>=state.feedbackTime)state.feedback='';
       if(state.meter?.until<=state.clock)state.meter=null;
       const b=state.ball,receiving=b.hitter===0,help=assists[state.assist];
+      if(b.hitter===1&&!stance&&(state.read?.ball!==b||state.clock-state.read.checked>.09)&&state.clock<(state.read?.contactAt??Infinity)-.04)readIncoming();
+      if(b.hitter===0&&state.read){state.read=null;if(state.meter?.ghost)state.meter=null;}
       const [dx,dy]=moveInput(),[ax,ay]=aimInput();
       const volleyApproach=!receiving&&Boolean(intent)&&!b.bounces&&b.stroke>=2&&b.y<3;
       if(!p.dive&&!receiving&&diveUntil>state.clock&&!startErne(p,b))startDive(p,b,-1,true);
@@ -713,22 +755,24 @@ const Pickleball=(()=>{
         state.target=shotTarget(p,shots[intent.shot],power);
         const release=intent.releasedAt;
         const time=(release??state.clock)-stance.contactAt;
-        const marker=clamp((time+meterLead)/(meterLead+meterTail),0,1);
-        state.meter={marker,center:meterLead/(meterLead+meterTail),window:perfectNow()/(meterLead+meterTail),
-          good:goodWindow/(meterLead+meterTail),power:(power-.41)/.59,
-          armed:release===null,perfect:Math.abs(time)<=perfectNow(),grade:'',until:Infinity};
+        if(state.read?.ball===b)state.read.contactAt=stance.contactAt;
+        state.meter=meterFields(stance.contactAt,release??state.clock,(power-.41)/.59,{armed:release===null});
         const hit=(b.bounces||b.stroke>=2)&&shotContact(p,b,-1,intent.shot);
         const lastChance=Math.max(stance.contactAt,stance.lastAt-2*dt);
         const due=release===null?Math.min(stance.contactAt+overholdWindow,lastChance):stance.contactAt-.023;
         if(hit&&(state.clock>=due||release!==null&&!b.bounces&&state.clock+dt>=lastChance)&&respond())return;
       }else{
+        const read=state.read?.ball===b&&state.read.found?state.read:null;
         if(intent){
-          // Charging before the feet are set: show power building so the meter is never silent.
+          // Charging before the feet are set: power builds and the marker follows the read of the ball.
           const power=powerOf(intent.releasePower??state.charge);
-          state.meter={marker:0,center:meterLead/(meterLead+meterTail),window:perfectNow()/(meterLead+meterTail),
-            good:goodWindow/(meterLead+meterTail),power:(power-.41)/.59,armed:intent.releasedAt===null,waiting:true,
-            perfect:false,grade:'',until:Infinity};
-        }
+          state.meter=read?meterFields(read.contactAt,state.clock,(power-.41)/.59,{armed:intent.releasedAt===null,waiting:true,perfect:false}):
+            {marker:0,center:meterSplit+meterScale*meterLead,window:perfectNow()*meterScale,good:goodWindow*meterScale,
+              power:(power-.41)/.59,armed:intent.releasedAt===null,waiting:true,perfect:false,grade:'',until:Infinity};
+        }else if(read&&!b.overheld&&!p.dive&&!state.meter?.grade&&state.clock<read.contactAt+meterTail){
+          // Before any key is pressed: a faint meter that already runs toward contact.
+          state.meter=meterFields(read.contactAt,state.clock,0,{armed:false,ghost:true,perfect:false});
+        }else if(state.meter?.ghost)state.meter=null;
         move(p,manualX,manualY,dt,runSpeed,-1,volleyApproach);
       }
       const practice=state.mode==='practice',level=levels[state.level],style=styles[state.style];
@@ -1231,10 +1275,16 @@ function pickleballCourt(canvas,hill){
     if(b&&state.phase==='rally'){
       const [x,y,k]=project(b.x+.14,b.y+.2,0);
       ellipse(g,x,y,.19*k,.052*k,'#132d3b5e');
-      if(b.hitter===1&&b.bounces===0&&!view.replay){
-        const [bx,by,br]=project(...b.land);
-        g.strokeStyle='#f3efbcbd';g.lineWidth=1.5;
-        g.beginPath();g.ellipse(bx,by,Math.max(3,br*.3),Math.max(2,br*.105),0,0,Math.PI*2);g.stroke();
+      const read=state.read?.ball===b?state.read:null;
+      if(b.hitter===1&&b.bounces===0&&!view.replay&&read?.land){
+        // Where the incoming ball will bounce: the ring fills as the bounce nears, and turns red when it is going out.
+        const [bx,by,br]=project(...read.land),left=Math.max(0,read.landAt-state.clock);
+        const fill=clamp(1-left/Math.max(.3,read.landAt-read.start),0,1),rgb=read.out?'255,150,128':'243,239,188';
+        const rx=Math.max(6,br*.62),ry=Math.max(3,br*.22);
+        g.fillStyle='rgba('+rgb+','+(.1+.3*fill)+')';
+        g.beginPath();g.ellipse(bx,by,rx*(.35+.65*fill),ry*(.35+.65*fill),0,0,Math.PI*2);g.fill();
+        g.strokeStyle='rgba('+rgb+',.9)';g.lineWidth=2;
+        g.beginPath();g.ellipse(bx,by,rx,ry,0,0,Math.PI*2);g.stroke();
       }
     }
     landingMark(state);
@@ -1266,6 +1316,7 @@ function pickleballCourt(canvas,hill){
       items.push({d:depth(p.x,p.y)-.5,draw:()=>ball({x:p.x,y:p.y+(state.server===0?.6:-.6),z:2.15,trail:[]})});
     }
     items.sort((a,c)=>c.d-a.d).forEach(item=>item.draw());
+    if(b&&state.phase==='rally'&&b.hitter===1&&!view.replay)shotName(state,b);
     g.setTransform(scale,0,0,scale,0,0);
     if(view.replay){replayBadge(view.replay);return;}
     for(const p of state.players)if(p.stamina<.97)staminaBar(p);
@@ -1278,6 +1329,31 @@ function pickleballCourt(canvas,hill){
       g.fillStyle='#f6f3db';g.fillText(state.feedback,W/2,42);
     }
     if(meter||serving)hud(state,meter,serving);
+    if(view.paused)pausedBanner(view.paused);
+  }
+  // The opponent's shot, named beside the ball for a moment after their hit.
+  const shotNames={drive:'Topspin drive',slice:'Slice',dink:'Dink',lob:'Lob',smash:'Smash',serve:'Serve'};
+  function shotName(state,b){
+    const hitter=state.players[1],age=state.clock-(hitter.strokePose?.at??-9);
+    if(age<0||age>.95)return;
+    const read=state.read?.ball===b?state.read:null;
+    let name=shotNames[b.kind]??'';
+    if(b.kind==='dink'&&read?.land&&read.land[1]<-12)name='Drop shot';
+    if(b.kind==='serve')name=b.spin>.2?'Flat serve':b.spin<-.2?'Spin serve':'Serve';
+    if(!name)return;
+    const [x,y,k]=project(b.x,b.y,b.z);
+    g.globalAlpha=Math.min(1,(.95-age)/.25);
+    g.font='800 '+Math.round(clamp(k*.4,12,16))+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+    const w=g.measureText(name).width+16;
+    g.fillStyle='#132a2bd0';g.beginPath();g.roundRect(x-w/2,y-k*.5-24,w,21,7);g.fill();
+    g.fillStyle=b.spin>.15?'#ffd2a2':b.spin<-.15?'#bfe4ff':'#f2f0d8';g.fillText(name,x,y-k*.5-13);
+    g.globalAlpha=1;
+  }
+  function pausedBanner(hint){
+    g.fillStyle='#0b1c1d8c';g.fillRect(0,0,W,H);
+    g.textAlign='center';g.textBaseline='middle';
+    g.font='800 30px system-ui';g.fillStyle='#f6f3db';g.fillText('Paused',W/2,H/2-12);
+    g.font='600 15px system-ui';g.fillStyle='#cfe0d4';g.fillText(hint,W/2,H/2+20);
   }
   // Where the ball landed: a ring that pops outward, and an IN or OUT call when it was close to a line.
   function landingMark(state){
@@ -1328,10 +1404,15 @@ function pickleballCourt(canvas,hill){
     g.beginPath();g.roundRect(x-width/2,y+k*.42,Math.max(2,width*p.stamina),height,2);g.fill();
   }
   // Shot and serve meters ride beside the near player, where the eye already is.
+  // The meter eases after the player instead of jumping with every step, so it stays easy to read.
+  let hudAt=null;
   function hud(state,meter,serving){
     const p=state.players[0],[sx,sy]=project(p.x,p.y,6.5);
-    const width=228,height=serving?52:60;
-    const x=Math.round(clamp(sx-width/2,8,W-width-8)),y=Math.round(clamp(sy-height,8,H-height-8));
+    const width=244,height=serving?52:62;
+    const goal=[clamp(sx-width/2,8,W-width-8),clamp(sy-height,8,H-height-8)];
+    if(!hudAt||Math.hypot(goal[0]-hudAt[0],goal[1]-hudAt[1])>160)hudAt=goal;
+    else{hudAt[0]+=(goal[0]-hudAt[0])*.1;hudAt[1]+=(goal[1]-hudAt[1])*.1;}
+    const x=Math.round(hudAt[0]),y=Math.round(hudAt[1]);
     const track=width-24,left=x+12;
     g.fillStyle='#142c2def';g.beginPath();g.roundRect(x,y,width,height,10);g.fill();
     g.font='700 14px system-ui';g.textAlign='center';g.textBaseline='middle';
@@ -1351,8 +1432,12 @@ function pickleballCourt(canvas,hill){
       return;
     }
     const perfect=meter.grade==='Perfect timing'||meter.armed&&meter.perfect;
-    const label=meter.grade?(state.feedback||meter.grade):meter.waiting?'Charging · get to the ball':
+    const read=state.read?.ball===state.ball?state.read:null;
+    const label=meter.grade?(state.feedback||meter.grade):
+      meter.ghost?(read?.out?'Looks out · you can let it go':meter.pressBy>meter.marker?'Hold a shot by the gold mark':'Hold a shot now'):
+      meter.waiting?'Charging · get to the ball':
       meter.armed?(perfect?'Release now':'Release in the green'):'Shot queued';
+    if(meter.ghost)g.globalAlpha=.72;
     g.fillStyle=perfect?'#dcffae':meter.grade==='Overheld'||/Off balance/.test(label)?'#ffbaa7':'#f2f7e9';
     g.fillText(label,x+width/2,y+14);
     // Timing: the marker runs toward contact (the center line); green is perfect, pale green is good.
@@ -1361,21 +1446,30 @@ function pickleballCourt(canvas,hill){
     g.fillStyle='#a8dd7d';g.fillRect(left+track*(meter.center-meter.window),y+26,track*meter.window*2,10);
     g.strokeStyle='#1f402f';g.lineWidth=1;
     g.beginPath();g.moveTo(left+track*meter.center,y+26);g.lineTo(left+track*meter.center,y+36);g.stroke();
-    if(!meter.waiting){
+    // Gold mark: start holding by here for full power when the ball arrives.
+    if(meter.pressBy>.01){
+      const at=left+track*meter.pressBy;
+      g.fillStyle='#f4cf5a';g.fillRect(at-1,y+25,2,12);
+      g.beginPath();g.moveTo(at,y+37);g.lineTo(at-4.5,y+42);g.lineTo(at+4.5,y+42);g.closePath();g.fill();
+    }
+    if(!meter.waiting||meter.marker>0){
       const marker=left+track*meter.marker;
-      g.fillStyle=perfect?'#fbffcc':'#fff';
+      g.fillStyle=perfect?'#fbffcc':meter.ghost?'#d6e4dc':'#fff';
       g.beginPath();g.roundRect(marker-2.5,y+22,5,18,2.5);g.fill();
     }
     // Power: builds while the shot is held, frozen at release.
-    g.font='700 10px system-ui';g.textAlign='left';g.fillStyle='#a9c4b8';g.fillText('POWER',left,y+49);
+    g.font='700 10px system-ui';g.textAlign='left';g.fillStyle='#a9c4b8';g.fillText('POWER',left,y+51);
     const powerLeft=left+44,powerWidth=track-44;
-    g.fillStyle='#34504d';g.beginPath();g.roundRect(powerLeft,y+45,powerWidth,7,3.5);g.fill();
+    g.fillStyle='#34504d';g.beginPath();g.roundRect(powerLeft,y+47,powerWidth,7,3.5);g.fill();
     const power=clamp(meter.power??0,0,1);
-    g.fillStyle=power>.92?'#ffd36e':'#e9f1c4';g.beginPath();g.roundRect(powerLeft,y+45,Math.max(4,powerWidth*power),7,3.5);g.fill();
+    if(!meter.ghost){g.fillStyle=power>.92?'#ffd36e':'#e9f1c4';g.beginPath();g.roundRect(powerLeft,y+47,Math.max(4,powerWidth*power),7,3.5);g.fill();}
+    g.globalAlpha=1;
   }
   return {draw,groundPoint,dispose:()=>resizeCourt.disconnect()};
 }
 let closePickleball=null,pickleExpanded=false;
+// Pace slows the whole game clock (ball, players, timing windows and the opponent alike), so balance holds.
+const picklePaces={relaxed:{label:'Relaxed',scale:.75},standard:{label:'Standard',scale:.85},arcade:{label:'Arcade',scale:1}};
 const pickleAssistLabels={full:'Footwork: full assist',partial:'Footwork: partial',off:'Footwork: manual'};
 // Standard-mapping gamepad: A drive, B slice, X dink, Y lob, LB dive, RT sprint, Start plays again.
 const picklePadShots={0:'drive',1:'slice',2:'dink',3:'lob'},picklePadNames={drive:'A',slice:'B',dink:'X',lob:'Y'};
@@ -1393,20 +1487,21 @@ function startPickleball(mode='match'){
     '<div class="pickle-settings" id="pickleSettingsPanel" hidden aria-label="Game settings"><button id="pickleLevel" title="Opponent level"></button>'+
     '<button id="pickleStyle" title="Opponent play style"></button><button id="pickleAssist" title="How much the game moves your player once a shot is set"></button>'+
     '<button id="pickleCamera" title="Camera view"></button><button id="pickleScoring" title="Scoring (starts a new match)"></button>'+
-    '<button id="pickleLength" title="Match length (starts a new match)"></button></div>'+
+    '<button id="pickleLength" title="Match length (starts a new match)"></button><button id="picklePace" title="Game speed"></button></div>'+
     '<div class="pickle-board" id="pickleScore" aria-label="Score"></div>'+
     '<div class="pickle-stage">'+
     '<canvas id="pickleCourt" tabindex="0" aria-label="Pickleball court. Move with WASD, arrow keys, a gamepad or by dragging. Hold J to drive, K to dink, L to lob, I to slice, or Space for the selected shot, and release as the ball reaches you. While a shot is set, movement controls aim it. Hold to charge a serve and release in the gold. Press Q to dive."></canvas>'+
     '<div class="pickle-touch" id="pickleTouch" hidden><div class="pickle-stick-zone" id="pickleStickZone" aria-hidden="true">'+
     '<div class="pickle-stick" id="pickleStick"><span></span></div></div><div class="pickle-touch-shots">'+
     ['drive','dink','lob','slice'].map(name=>'<button data-touch-shot="'+name+'">'+engine.shots[name].label+'</button>').join('')+
-    '<button data-touch-dive>Dive</button></div></div></div>'+
+    '<button data-touch-dive>Dive</button></div><button class="pickle-touch-pause" data-touch-pause aria-label="Pause">II</button></div></div>'+
 
     '<p id="pickleMessage" class="pickle-message" role="status"></p>'+
     '<div class="pickle-inputs"><div class="pickle-shots" aria-label="Shot selection">'+
     Object.entries(shotKeys).map(([key,name],i)=>'<button data-shot="'+name+'" aria-keyshortcuts="'+key.toUpperCase()+' '+(i+1)+'">'+
       engine.shots[name].label+' <kbd data-key="'+key.toUpperCase()+'">'+key.toUpperCase()+'</kbd></button>').join('')+
     '</div><div class="pickle-shots"><button id="pickleDive" aria-keyshortcuts="Q">Dive <kbd data-key="Q">Q</kbd></button>'+
+    '<button id="picklePause" aria-keyshortcuts="P">Pause <kbd data-key="P">P</kbd></button>'+
     '<button id="pickleHit" class="primary">Serve</button></div></div>'+
     '<details class="pickle-guide" id="pickleGuideBox"><summary>How to play</summary><p id="pickleGuide"></p></details>'+
     '<footer class="pickle-footer"><button id="pickleBack">All activities</button>'+
@@ -1432,15 +1527,17 @@ function startPickleball(mode='match'){
     'or on a hard volley to reset. Stand outside the sideline with Drive to go around the post. At the kitchen line, '+
     'press '+dive+' as a volley flies wide to leap around the corner for an Erne. Perfect shots and won rallies build momentum: '+
     'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it.';
+  const readGuide=pause=>'The meter appears as soon as the opponent hits: start holding by the gold mark for full power, then let go in the green. '+
+    'The ring shows where their shot will bounce, red when it is going out. '+pause+' pauses; Pace in Settings slows the whole game. ';
   function syncGuide(){
     const manual=state.assist==='off';
     gameText('pickleGuide',padConnected?
       'Left stick moves. Hold A (drive), X (dink), Y (lob) or B (slice) and let go as the ball reaches you: green is perfect, and holding longer builds power. '+
       (manual?'Footwork is manual: keep moving with the left stick and aim with the right stick. ':'Once your feet are set, the left stick aims. ')+
-      'To serve, aim with the stick, hold a shot button and let go in the gold. LB dives, RT sprints. '+tricks('LB'):
+      'To serve, aim with the stick, hold a shot button and let go in the gold. LB dives, RT sprints. '+readGuide('Start')+tricks('LB'):
       'Move with WASD or drag. Hold a shot key (J drive, K dink, L lob, I slice, Space for the selected one) and let go as the ball reaches you: green is perfect, and holding longer builds power. '+
       (manual?'Footwork is manual: WASD keeps moving you, and the arrow keys or dragging aim. ':'Once your feet are set, WASD or dragging aims. ')+
-      'To serve, aim with WASD, hold a shot key and let go in the gold; a quick tap is a safe serve. Volley only from outside the kitchen. Q dives, Shift sprints, but sprinting tires you: a tired player is slower and has a smaller green window. '+tricks('Q'));
+      'To serve, aim with WASD, hold a shot key and let go in the gold; a quick tap is a safe serve. Volley only from outside the kitchen. Q dives, Shift sprints, but sprinting tires you: a tired player is slower and has a smaller green window. '+readGuide('P')+tricks('Q'));
   }
   function syncAssist(){
     assistButton.textContent=pickleAssistLabels[state.assist];
@@ -1494,6 +1591,27 @@ function startPickleball(mode='match'){
     write('oh-pickle-camera',camera);syncCamera();court.draw(state,{camera,snap:true});field.focus({preventScroll:true});
   };
   syncCamera();
+  let pace=Object.hasOwn(picklePaces,read('oh-pickle-pace','relaxed'))?read('oh-pickle-pace','relaxed'):'relaxed';
+  const paceButton=$('picklePace'),syncPace=()=>{paceButton.textContent='Pace: '+picklePaces[pace].label;};
+  paceButton.onclick=()=>{
+    const names=Object.keys(picklePaces);pace=names[(names.indexOf(pace)+1)%names.length];
+    write('oh-pickle-pace',pace);syncPace();field.focus({preventScroll:true});
+  };
+  syncPace();
+  // Pause: P, the pause button, Start or Back on a gamepad, or leaving the window mid-point. Any shot resumes.
+  let paused=false;
+  const pauseButton=$('picklePause');
+  function setPaused(on){
+    if(on&&(state.phase==='done'||paused))return;
+    if(!on&&!paused)return;
+    paused=on;
+    pauseButton.firstChild.textContent=on?'Resume ':'Pause ';
+    pauseButton.setAttribute('aria-pressed',String(on));
+    if(on){heldShot=null;engine.release();}
+    court.draw(state,{camera,paused:on?(padConnected?'Press Start or a shot button to play on':
+      !touch.hidden?'Tap a shot or II to play on':'Press P or a shot key to play on'):null});
+  }
+  pauseButton.onclick=()=>{setPaused(!paused);field.focus({preventScroll:true});};
   dialog.classList.add('activity-dialog','pickleball-dialog');
   const expand=$('pickleExpand');
   function syncCourtSize(){
@@ -1529,6 +1647,7 @@ function startPickleball(mode='match'){
   field.onpointermove=event=>{if(field.hasPointerCapture(event.pointerId))move(event);};
   // Keys, gamepad buttons and the on-screen button share one press: the first source to press owns the swing.
   function pressShot(source,name){
+    if(paused){setPaused(false);return;}
     if(replay){stopReplay();return;}
     pendingReplay=null;
     if(heldShot)return;
@@ -1555,7 +1674,8 @@ function startPickleball(mode='match'){
     const key=event.key.toLowerCase();
     if(key===' '&&event.target.closest('button'))return;
     if(movement.has(key)){event.preventDefault();engine.down.add(key);}
-    else if(key==='q'){event.preventDefault();if(!event.repeat)engine.dive();}
+    else if(key==='q'){event.preventDefault();if(!event.repeat&&!paused)engine.dive();}
+    else if(key==='p'){event.preventDefault();if(!event.repeat)setPaused(!paused);}
     else if(key===' '||Object.hasOwn(shotKeys,key)){
       event.preventDefault();
       if(event.repeat)return;
@@ -1567,7 +1687,7 @@ function startPickleball(mode='match'){
     engine.down.delete(key);
     if(heldShot==='key:'+key){event.preventDefault();releaseShot(heldShot);}
   }
-  function releaseKeys(){heldShot=null;engine.release();}
+  function releaseKeys(){heldShot=null;engine.release();if(state.phase==='rally'||state.phase==='ready')setPaused(true);}
   // Gamepad: polled each frame. Sticks get a radial dead zone; y is flipped so up is toward the net.
   let padButtons=[],rumbleUntil=0;
   const deadZone=(x,y)=>{
@@ -1593,8 +1713,9 @@ function startPickleball(mode='match'){
       if(edge(i))pressShot('pad:'+i,name);
       if(lift(i))releaseShot('pad:'+i);
     }
-    if(edge(4)||edge(5))engine.dive();
+    if((edge(4)||edge(5))&&!paused)engine.dive();
     if(edge(9)&&state.phase==='done')startPickleball(mode);
+    else if(edge(9)||edge(8))setPaused(!paused);
     padButtons=now;
     return pad;
   }
@@ -1658,7 +1779,8 @@ function startPickleball(mode='match'){
     button.onpointerup=up;button.onpointercancel=up;
     button.oncontextmenu=event=>event.preventDefault();
   }
-  touch.querySelector('[data-touch-dive]').onpointerdown=event=>{event.preventDefault();if(replay)stopReplay();else engine.dive();};
+  touch.querySelector('[data-touch-dive]').onpointerdown=event=>{event.preventDefault();if(paused)setPaused(false);else if(replay)stopReplay();else engine.dive();};
+  touch.querySelector('[data-touch-pause]').onpointerdown=event=>{event.preventDefault();setPaused(!paused);};
   // Replays: the last few seconds of every rally are kept; a highlight point is replayed in slow motion
   // from the sideline camera. Any shot input skips it.
   const frames=[],replaySpan=3.4,replaySpeed=.45;
@@ -1713,8 +1835,9 @@ function startPickleball(mode='match'){
       const pad=readPad();
       if(!dialog.open||closePickleball!==cleanup)return; // Start on the pad restarted the game.
       const elapsed=last===null?0:Math.min(.11,Math.max(0,(now-last)/1000));
+      if(paused){last=now;frame=requestAnimationFrame(render);return;}
       if(hitStop>0)hitStop=Math.max(0,hitStop-elapsed);
-      else carry+=elapsed;
+      else carry+=elapsed*picklePaces[pace].scale;
       const step=1/120;
       while(carry>=step){engine.tick(step);carry-=step;}
       if(!replay)record();

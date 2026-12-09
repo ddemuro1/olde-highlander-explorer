@@ -29,7 +29,8 @@ function run(Pickleball,assist,level){
   const engine=Pickleball.match(mode,engineRandom,{assist,level,style,scoring,length});
   const {state}=engine,step=1/120;
   const stats={assist,level,matches:0,matchesWon:0,points:0,won:0,rallies:[],grades:{},endings:{},serves:{attempts:0,faults:0},serveGrades:{},
-    footwork:{sum:0,count:0},ticks:0};
+    footwork:{sum:0,count:0},ticks:0,reads:[]};
+  let readBall=null,readFirst=null;
   let rallyStrokes=0,pressed=false,releaseAt=null,shot='drive',lastStroke=-1,phaseTime=0,lastPhase=state.phase;
   const count=(table,key)=>{table[key]=(table[key]||0)+1;};
   const setStick=(x,y)=>{if(engine.stick){engine.stick.move[0]=x;engine.stick.move[1]=y;}};
@@ -60,11 +61,15 @@ function run(Pickleball,assist,level){
       if(b.stroke!==lastStroke){
         lastStroke=b.stroke;rallyStrokes=Math.max(rallyStrokes,b.stroke+1);
         if(b.hitter===0&&state.meter?.grade)count(stats.grades,state.meter.grade);
+        // How well the early read (shown on the meter from the opponent's hit) predicted this contact.
+        if(b.hitter===0&&b.stroke>=2&&readFirst)stats.reads.push({error:state.clock-readFirst.contactAt,lead:state.clock-readFirst.start});
+        readFirst=null;
         if(b.hitter===0){stats.shots=(stats.shots||0)+1;if(state.zone)stats.zoneShots=(stats.zoneShots||0)+1;}
         if(b.hitter===0&&state.lastFootwork!==undefined){stats.footwork.sum+=state.lastFootwork;stats.footwork.count++;}
         if(b.hitter===0&&b.stroke===0&&state.serveGrade)count(stats.serveGrades,state.serveGrade);
         pressed=false;releaseAt=null;
       }
+      if(b.hitter===1&&readBall!==b&&state.read?.ball===b&&state.read.found){readBall=b;readFirst={...state.read};}
       if(b.hitter===1){
         // Move behind and beside where the ball will land, or meet it in the air near the kitchen.
         const [lx,ly]=b.land,forehand=lx<p.x?-1:1;
@@ -109,6 +114,12 @@ for(const r of results){
   console.log(`points won ${pct(r.won,r.points)} · rally strokes mean ${mean.toFixed(2)}, median ${rallies[rallies.length>>1]??0}, max ${rallies.at(-1)??0}`);
   if(r.matches)console.log(`matches won ${r.matchesWon} of ${r.matches} (${scoring}, ${length==='three'?'best of 3':'one game'})`);
   if(r.shots)console.log(`in the zone for ${(100*(r.zoneShots||0)/r.shots).toFixed(1)}% of shots`);
+  if(r.reads.length){
+    const errors=r.reads.map(x=>Math.abs(x.error)).sort((a,b)=>a-b),leads=r.reads.map(x=>x.lead).sort((a,b)=>a-b);
+    const q=(a,f)=>a[Math.floor(a.length*f)].toFixed(2);
+    console.log(`read: contact predicted at the opponent's hit within ${q(errors,.5)} s (median), ${q(errors,.9)} s (90%); `+
+      `time from their hit to contact ${q(leads,.1)}-${q(leads,.9)} s game time, median ${q(leads,.5)}`);
+  }
   if(r.footwork.count)console.log(`footwork at contact ${(r.footwork.sum/r.footwork.count).toFixed(2)}`);
   const gradeTotal=Object.values(r.grades).reduce((n,v)=>n+v,0);
   console.log('timing: '+Object.entries(r.grades).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+pct(v,gradeTotal)).join(', '));

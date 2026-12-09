@@ -198,5 +198,28 @@ check('the server always starts from the correct side (right on even scores)',se
   decide(engine,1);decide(engine,1);
   check('losing rallies ends the zone',!state.zone&&state.momentum<.55,`momentum ${state.momentum.toFixed(2)}`);
 }
+// 9. The early read: the meter runs from the opponent's hit, before any key, and holding from its gold mark
+// gives full power at contact.
+{
+  const engine=engineAt(5),{state}=engine;
+  Object.assign(state.players[0],{x:1,y:-23,vx:0,vy:0});
+  engine.physics.launch(1,{x:0,y:20,z:2.4},[2,19],{label:'Drive',speed:37,depth:19,flight:.78,spin:.36},.6,3,1.15);
+  state.shot='drive';
+  let ghost=null,pressedAt=null,power=null,ringLand=null;
+  for(let i=0;i<400;i++){
+    const m=state.meter;
+    if(m?.ghost&&!ghost){ghost={...m};ringLand=state.read?.land;}
+    if(!pressedAt&&m?.ghost&&m.marker>=m.pressBy){engine.hitDown();pressedAt=state.clock;}
+    if(pressedAt&&state.preparePose&&state.meter?.armed&&state.preparePose.secondsLeft<=0)engine.hitUp();
+    const before=state.ball.hitter;
+    engine.tick(step);
+    if(before===1&&state.ball.hitter===0){power=state.power;break;}
+    if(state.phase!=='rally')break;
+  }
+  check('the meter shows the incoming ball before a key is pressed',Boolean(ghost)&&ghost.marker<.1&&ghost.pressBy>0,
+    ghost?`marker ${ghost.marker.toFixed(2)}, gold mark ${ghost.pressBy.toFixed(2)}`:'no meter');
+  check('the bounce ring is on the near court',ringLand&&ringLand[1]<-12&&ringLand[1]>-22.5,ringLand&&ringLand.map(v=>v.toFixed(1)).join(','));
+  check('holding from the gold mark gives full power',power!==null&&power>.97,`power ${power?.toFixed(2)}`);
+}
 console.log(failures?`\n${failures} failed`:'\nall passed');
 process.exit(failures?1:0);

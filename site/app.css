@@ -101,6 +101,7 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog{width:min(940px,96vw
 .pickle-stick span{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:#e9f4dfd9;box-shadow:0 2px 6px #0006}
 .pickle-touch-shots{position:absolute;right:8px;bottom:8px;display:grid;grid-template-columns:repeat(2,minmax(58px,auto));gap:6px;pointer-events:auto}
 .pickle-touch-shots button{min-height:42px;min-width:54px;padding:3px 8px;border-radius:12px;font-size:14px;background:#1836348c;color:#eef7e8;border:1px solid #9cc4a466;font-weight:750;touch-action:none}
+.pickle-touch-pause{position:absolute;right:8px;top:8px;pointer-events:auto;min-width:38px;min-height:34px;padding:2px 8px;border-radius:10px;background:#1836348c;color:#eef7e8;border:1px solid #9cc4a466;font-weight:800;touch-action:none}
 .pickle-touch-shots button.held{background:#d9e7a2;color:#213528}
 .pickle-touch-shots button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #d6edce}
 #pickleCourt:focus-visible{outline:2px solid #d5e6b3;outline-offset:2px}
@@ -130,6 +131,7 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog{width:min(940px,96vw
   .pickle-stage{grid-column:1;grid-row:1/span 7;width:min(100%,125dvh);align-self:start;position:sticky;top:0}
   .pickle-touch-shots{gap:4px;right:5px;bottom:5px}
   .pickle-touch-shots button{min-height:34px;min-width:46px;font-size:12px;padding:2px 6px}
+  .pickle-touch-pause{min-height:28px;min-width:32px;font-size:12px;right:5px;top:5px}
   .pickle-stick{width:78px;height:78px;margin:-39px 0 0 -39px}
   .pickle-stick span{width:34px;height:34px;margin:-17px 0 0 -17px}
   .pickle-title,.pickle-settings,.pickle-board,.pickle-message,.pickle-inputs,.pickle-guide,.pickle-footer{grid-column:2}
