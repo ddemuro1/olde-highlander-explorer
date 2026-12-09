@@ -355,7 +355,7 @@ function gameBell(){
 function gameKeys(event){
   if(game.screen!=='explore')return false;
   const key=event.key.toLowerCase();
-  if(key==='escape'&&Neighbors.active){event.preventDefault();Neighbors.bye();return true;}
+  if(key==='escape'&&Neighbors.active){if(!Neighbors.escape())event.preventDefault();return true;}
   if(key==='escape'){
     if(!document.pointerLockElement)gameMenu();
     return true;

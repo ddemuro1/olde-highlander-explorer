@@ -17,6 +17,49 @@ const Neighbors=(()=>{
     window.claude.use('sample').then(s=>{sampler=s||null}).catch(()=>{sampler=null});
   const aiReady=()=>!aiOff&&typeof sampler==='function';
 
+  // ---- voices (tts): read aloud only when the visitor turns it on; the text always stays on screen ----
+  const voiceKey='fieldplan-neighbors-voices',voiceNames=['buttery','airy','glassy','rounded'];
+  let tts=null,voicesOn=read(voiceKey,false)===true,speaking=false;
+  if(!checking&&typeof window.claude?.use==='function')
+    window.claude.use('tts').then(t=>{
+      tts=t||null;
+      tts?.onState(({state,reason})=>{
+        speaking=state!=='idle';
+        if(reason==='not_granted'||reason==='unavailable')tts=null;
+        voiceUi();
+      });
+      voiceUi();
+    }).catch(()=>{tts=null;});
+  function voiceFor(p,who){
+    if(!p.pair)who=null;  // a solo neighbor has one voice, however the line is labelled
+    const named=p.voices?.[who]||(!who||who===p.speakers?.[0]?p.voices?.default:null);
+    if(named)return named;
+    let h=0;for(const c of String(p.id))h=(h*31+c.charCodeAt(0))>>>0;
+    const first=h%4;
+    return voiceNames[!who||who===(p.speakers?.[0]??who)?first:(first+1+(h>>3)%3)%4];
+  }
+  function voice(text){
+    if(!tts||!voicesOn||!talk)return;
+    const p=talk.persona,lines=rowsOf(text).map(({who,words})=>({
+      text:words.replace(/\*[^*]+\*/g,'').trim(),voice:voiceFor(p,who),language:'en',
+      rate:p.kidSpeakers?.includes(who)?1.1:p.running?1.15:p.rate||1})).filter(l=>l.text);
+    if(lines.length)tts.speak(lines).catch(e=>{if(e?.code==='not_granted'||e?.code==='unavailable'){tts=null;voiceUi();}});
+  }
+  function hush(){if(tts&&speaking)tts.stop().catch(()=>{});}
+  function voiceUi(){
+    if(!panel)return;
+    const b=$('npcTalkVoice');
+    b.hidden=!tts;
+    b.textContent=voicesOn?'🔊 Voice on':'🔈 Voice off';
+    b.setAttribute('aria-pressed',String(voicesOn));
+    $('npcTalkStop').hidden=!(tts&&speaking);
+  }
+  function toggleVoices(){
+    voicesOn=!voicesOn;write(voiceKey,voicesOn);
+    if(voicesOn&&talk?.lastLine)voice(talk.lastLine);else hush();
+    voiceUi();
+  }
+
   // ---- saved acquaintance (this browser only) ----
   function memory(){
     const m=read(saveKey,null);
@@ -97,7 +140,9 @@ const Neighbors=(()=>{
     if(!persona)return false;
     close(true);
     const meeting=countMeeting(persona.id);
-    const opener=(meeting.first?pick(persona.greet):pick(persona.again||persona.greet)).replace('{hello}',hello());
+    // "{hello} Kate: …" becomes "Kate: Evening! …", so the speaker label stays at the start of the line.
+    const opener=(meeting.first?pick(persona.greet):pick(persona.again||persona.greet))
+      .replace(/^\{hello\}\s*([A-Z][\w’']{1,14}:)\s*/,'$1 {hello} ').replace('{hello}',hello());
     talk={persona,group:actor.group,actor:actor.id,turns:[{role:'assistant',content:opener}],asked:0,
       used:new Set(),busy:null,meeting,started:performance.now(),place:gamePlaceName(walkView.point)};
     game.greeting={id:actor.id,time:performance.now(),reply:performance.now()+250};
@@ -222,6 +267,7 @@ const Neighbors=(()=>{
     clearInterval(watch);
     if(!talk)return;
     talk.busy?.abort();
+    if(!talk.ended)hush();
     talk=null;
     if(panel)panel.hidden=true;
     if(!quiet){C.focus({preventScroll:true});draw();}
@@ -245,7 +291,9 @@ const Neighbors=(()=>{
       panel=document.createElement('section');
       panel.id='npcTalk';panel.setAttribute('aria-label','Conversation');
       panel.innerHTML='<div class="npc-head"><div><strong id="npcTalkName"></strong><small id="npcTalkRole"></small></div>'+
-        '<button id="npcTalkBye" type="button">Bye <kbd>Esc</kbd></button></div>'+
+        '<div class="npc-buttons"><button id="npcTalkStop" type="button" hidden>■ Stop</button>'+
+        '<button id="npcTalkVoice" type="button" aria-pressed="false" hidden></button>'+
+        '<button id="npcTalkBye" type="button">Bye <kbd>Esc</kbd></button></div></div>'+
         '<p id="npcTalkHeard" hidden></p><div id="npcTalkLine" aria-live="polite"></div>'+
         '<div id="npcTalkChips"></div>'+
         '<form id="npcTalkForm" autocomplete="off"><input id="npcTalkInput" maxlength="160" placeholder="Say something…" '+
@@ -253,6 +301,8 @@ const Neighbors=(()=>{
         '<p id="npcTalkNote"></p>';
       $('gameHud').append(panel);
       $('npcTalkBye').onclick=bye;
+      $('npcTalkVoice').onclick=toggleVoices;
+      $('npcTalkStop').onclick=hush;
       $('npcTalkChips').onclick=event=>{
         const b=event.target.closest('button');
         if(b&&b.chip)choose(b.chip);
@@ -265,7 +315,8 @@ const Neighbors=(()=>{
         choose({label:text,text});
       };
       panel.addEventListener('keydown',event=>{
-        if(event.key==='Escape'){event.preventDefault();event.stopPropagation();bye();}
+        // Escape while a neighbor is speaking is left to the page's reader, which stops it; otherwise it says goodbye.
+        if(event.key==='Escape'){event.stopPropagation();if(!escape())event.preventDefault();}
         else event.stopPropagation();
       });
     }
@@ -277,21 +328,30 @@ const Neighbors=(()=>{
     $('npcTalkHeard').hidden=true;
     $('npcTalkForm').hidden=!ai;
     $('npcTalkInput').disabled=false;
+    voiceUi();
     $('npcTalkNote').textContent=ai?'Replies written by Claude, in character. Neighbors are fictional.':
       'Neighbors are fictional.'+(checking?'':' Open this on claude.ai to chat freely.');
   }
   // A pair's lines ("Kate: … — Maddie: …") show one speaker per row.
+  function rowsOf(text){
+    const rows=talk?.persona.pair?String(text).split(/\s+—\s+|\n+/):String(text).split(/\n+/);
+    return rows.filter(r=>r.trim()).map(r=>{
+      const m=r.match(/^\s*([A-Z][\w’']{1,14}):\s*(.*)$/);
+      return m?{who:m[1],words:m[2]}:{who:null,words:r.trim()};
+    });
+  }
+  // Streaming text is shown as it comes; a finished line is also read aloud when voices are on.
   function say(text,streaming){
     if(!panel)return;
     const box=$('npcTalkLine');
-    const rows=talk?.persona.pair?String(text).split(/\s+—\s+|\n+/):String(text).split(/\n+/);
-    box.replaceChildren(...rows.filter(r=>r.trim()).map(r=>{
-      const row=document.createElement('p'),m=r.match(/^\s*([A-Z][\w’']{1,14}):\s*(.*)$/);
-      if(m){const who=document.createElement('b');who.textContent=m[1]+': ';row.append(who,m[2]);}
-      else row.textContent=r.trim();
+    box.replaceChildren(...rowsOf(text).map(({who,words})=>{
+      const row=document.createElement('p');
+      if(who){const b=document.createElement('b');b.textContent=who+': ';row.append(b,words);}
+      else row.textContent=words;
       return row;
     }));
     box.classList.toggle('streaming',Boolean(streaming));
+    if(!streaming&&talk){talk.lastLine=text;voice(text);}
   }
   function heard(text){
     const el=$('npcTalkHeard');el.textContent='You: '+text;el.hidden=false;
@@ -311,9 +371,15 @@ const Neighbors=(()=>{
       if(!box.textContent.trim()||!box.classList.contains('streaming'))box.innerHTML='<p class="thinking">…</p>';}
   }
 
+  // True when a reading was under way: it is stopped and the key is left alone; otherwise the neighbor says goodbye.
+  function escape(){
+    if(speaking){hush();return true;}
+    bye();return false;
+  }
+
   // ---- hooks used by cozy-game.js and residents.js ----
   return {
-    personaOf,open,close,bye,
+    personaOf,open,close,bye,escape,
     action(actor,distance){
       const p=personaOf(actor);
       return p&&!talk?{type:'talk',label:'Talk to '+p.name,distance,range:talkRange,actor}:null;

@@ -122,6 +122,7 @@ function makeNeighbor(seed,{adults=1,kids=0,running=false,setting='walk'}={}){
     hobby[0]==='golf'?{kind:'putting',label:'Play mini golf',line:tag('There’s a nine-hole mini golf course at The Social. My handicap is… emotional.')}:
     kid?{kind:'slide',label:'Race '+kid+' down the slide',line:kid+': Race me down the blue slide! I always win!'}:null;
   return {
+    speakers:[name,...(other?[other]:[])],kidSpeakers:kid?[kid]:[],running,
     name:display,role:job[0][0].toUpperCase()+job[0].slice(1)+' · into '+hobby[0],pair,generated:true,bio,voice,
     doing:running?'out for a run':pick(doingList),
     greet:[pair&&kid?tag(greet)+' — '+kid+': Hi! Who are you?':tag(greet)],
