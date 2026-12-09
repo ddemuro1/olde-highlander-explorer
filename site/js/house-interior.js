@@ -1153,8 +1153,15 @@ const HouseInterior=(()=>{
     if(state.badge)return state.badge;
     const el=document.createElement('div');
     el.id='interiorBadge';el.className='interior-badge';el.hidden=true;el.setAttribute('role','status');
-    el.innerHTML='<strong class="ib-room"></strong><span class="ib-level"></span><span class="ib-note"></span><span class="ib-prov"></span>';
-    document.body.appendChild(el);state.badge=el;return el;
+    el.innerHTML='<button type="button" class="ib-head" aria-expanded="false" title="Show room details"><strong class="ib-room"></strong><span class="ib-level"></span><span class="ib-more" aria-hidden="true">i</span></button><div class="ib-detail"><span class="ib-note"></span><span class="ib-prov"></span></div>';
+    // compact by default: just the room name; tap it for finishes and sources (remembered between visits)
+    let open=false;try{open=localStorage.getItem('ohInteriorBadgeOpen')==='1';}catch(e){}
+    const head=el.querySelector('.ib-head');
+    const setOpen=v=>{open=v;el.classList.toggle('open',v);head.setAttribute('aria-expanded',String(v));head.title=v?'Hide room details':'Show room details';try{localStorage.setItem('ohInteriorBadgeOpen',v?'1':'0');}catch(e){}};
+    setOpen(open);
+    head.addEventListener('click',e=>{e.stopPropagation();setOpen(!open);});
+    for(const t of ['pointerdown','mousedown','touchstart'])el.addEventListener(t,e=>e.stopPropagation());
+    (document.getElementById('walkCrosshair')?.parentElement||document.body).appendChild(el);state.badge=el;return el;
   }
   const levelLabel={main:'First floor',upper:'Second floor',basement:'Basement'};
   // Parts of the first floor's open traced records, named as the plan names them.
