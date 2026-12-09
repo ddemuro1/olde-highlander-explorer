@@ -43,3 +43,7 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
   Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
   `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).
+- Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
+  by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
+  capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
+  `view=talk:<persona>` opens a conversation in check mode. The artifact must declare `{sample:{}}` for AI replies.
