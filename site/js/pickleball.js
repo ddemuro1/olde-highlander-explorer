@@ -32,7 +32,10 @@ const Pickleball=(()=>{
   // off leaves all movement to you (then WASD keeps moving, and arrows, the right stick or dragging aim).
   // Footwork assist: once a shot is held and the ball is within reach (feet) of a strike spot the player could get to
   // in time, the game finishes the positioning at speed (ft/s) and movement input switches to aiming.
-  const assists={full:{reach:6.5,speed:16.5},partial:{reach:4.8,speed:12},off:null};
+  const assists={full:{reach:6.5,speed:16.5,lunge:1.6},partial:{reach:4.8,speed:12,lunge:.9},off:null};
+  // How much further a lunge reaches than a set stance (feet): a long last step and the arm out.
+  // lungeArm is the extra contact reach of the stretch itself.
+  const lungeReach=1.6,lungeArm=.6;
   // Opponent levels. react: seconds before it reads a shot; run: top speed (ft/s); reach: extra contact range;
   // spread: aim scatter (ft) at no pressure; width: how close to the sidelines it aims; error: base chance of
   // an outright miss per shot, raised by pressure; serve: range of its serve meter release.
@@ -79,7 +82,7 @@ const Pickleball=(()=>{
       serverPlayer:0,serverNumber:doubles?2:1,right:[0,1],
       players:doubles?[player(4,-23,0),player(-4,23,1),player(-4,-23,2),player(4,23,3)]:[player(4,-23,0),player(-4,23,1)],
       ball:null,shot:'drive',power:0,charge:0,returns:0,streak:0,after:0,feedback:'',feedbackTime:0,
-      message:'Serve to begin.',clock:0,events:[],calls:[],teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
+      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
       assist:assists[options.assist]!==undefined?options.assist:'full',serveMeter:null,serveGrade:'',lastFootwork:1,
       level:levels[options.level]?options.level:'club',style:styles[options.style]?options.style:'allcourt',
       scoring:scorings[options.scoring]?options.scoring:'sideout11',length:lengths[options.length]?options.length:'one',
@@ -119,6 +122,8 @@ const Pickleball=(()=>{
     const perfectNow=()=>perfectWindow*(.8+.2*state.players[0].stamina)*(state.zone?1.18:1)*quick();
     const goodNow=()=>goodWindow*quick(),overholdNow=()=>overholdWindow*quick();
     function clearShot(){
+      const person=state.players[0];
+      if(person.chaseUntil===Infinity)person.chaseUntil=state.clock+.25;
       intent=null;stance=null;aimX=0;aimDepth=0;
       state.charge=0;state.setup='';state.target=null;state.meter=null;state.preparePose=null;
     }
@@ -144,7 +149,7 @@ const Pickleball=(()=>{
     }
     function placePlayers(){
       const spots=servePositions();
-      const reset={vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0,walking:false,react:null};
+      const reset={vx:0,vy:0,swing:0,dive:null,strokePose:null,volleyUntil:0,walking:false,react:null,chaseUntil:-9,lungeUntil:-9};
       for(const pl of state.players){
         Object.assign(pl,{x:spots[pl.index][0],y:spots[pl.index][1],...reset});
         // The animation starts the point standing square to the net with both feet planted under the body, so a
@@ -159,6 +164,8 @@ const Pickleball=(()=>{
         // The opponent's plan for the point: whether it is heading to the kitchen line.
         pl.plan={net:Math.abs(pl.y)<11};
       }
+      // The last point's ball is picked up.
+      state.ball=null;state.netHit=null;
       pointer=null;diveUntil=0;aimX=0;aimDepth=0;state.serveMeter=null;state.serveSwing=null;state.target=null;state.calls=[];
       // A breather between points gives back some stamina.
       for(const pl of state.players)pl.stamina=Math.min(1,pl.stamina+.22);
@@ -181,7 +188,7 @@ const Pickleball=(()=>{
     function highlightOf(playerWon){
       const b=state.ball,shots=b?b.stroke+1:0;
       if(!b)return null;
-      const label=playerWon?(b.hitter===0&&b.special==='erne'?'Erne':b.hitter===0&&b.special==='atp'?'Around the post':
+      const label=playerWon?(b.hitter===0&&b.special==='erne'?'Erne':state.rallyTrick==='tweener'?'Tweener':state.rallyTrick==='flick'?'Squash flick':b.hitter===0&&b.special==='atp'?'Around the post':
           b.hitter===0&&b.kind==='smash'?'Smash winner':b.battle>=2?'Hands battle':state.rallyDive==='player'?'Diving save':shots>=12?'Long rally':
           b.hitter===0&&state.landing?.close&&state.landing.in?'On the line':''):
         state.rallyDive==='cpu'?'Opponent diving save':shots>=14?'Long rally':b.hitter===1&&b.special==='erne'?'Opponent Erne':'';
@@ -266,6 +273,8 @@ const Pickleball=(()=>{
       // (the forehand down the middle when it is close), otherwise whoever covers where it lands.
       state.ball.owner=stroke===0||state.players.length===2?ownerOf(1-hitter,stroke===0?-from.x:x):firstToBall(1-hitter,state.ball);
       if(stroke>0)announce(state.ball);
+      // A lob that lands well behind the person: one they would have to turn and run down.
+      if(hitter===1&&shot.label==='Lob'&&y<state.players[0].y-3)state.ball.over=true;
       // Doubles hand battle: a hard ball struck from the kitchen line at a player who is also up at the net, and
       // every hard volley back. battle counts the hard shots in the exchange; the timing windows shrink while it lasts.
       const receiver=state.players[state.ball.owner];
@@ -284,7 +293,7 @@ const Pickleball=(()=>{
       state.ball.hitAt=state.clock;
       state.phase='rally';
       shotClock=0;
-      if(stroke===0){state.rallyDive='';state.landing=null;}
+      if(stroke===0){state.rallyDive='';state.rallyTrick='';state.landing=null;}
       signal(stroke===0?'serve':player.style);
     }
     // Serve types follow the selected shot: drive is a flat serve, slice a low skidding spin serve,
@@ -357,6 +366,7 @@ const Pickleball=(()=>{
       }
       const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy);
       if(state.clock-(p.getUpAt??-9)<.3)limit*=.6;
+      if(state.clock<(p.lungeUntil??-9))limit*=.45;
       const speed=Math.min(limit,d*5);
       const reversing=p.vx*dx+p.vy*dy<-.35;
       const blend=1-Math.exp(-dt*(reversing?4.85:10.5));
@@ -440,7 +450,8 @@ const Pickleball=(()=>{
       if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
         return {x:p.x,y:p.y,hand,wide:waitWide};
       const b={...ball};
-      let best=null,cost=Infinity,wide=null,wideCost=Infinity,last=-1;
+      let best=null,cost=Infinity,wide=null,wideCost=Infinity,last=-1,chase=null,chaseCost=Infinity;
+      const lunges=[];
       const step=1/60;
       // Waiting for a ball to run wide of the post keeps the short look-ahead, so the wide contact is the one chosen.
       const ahead=waitWide?Math.min(horizon,.72):horizon;
@@ -457,7 +468,21 @@ const Pickleball=(()=>{
             last=t;
             if(value<cost){best={x,y,hand};cost=value;}
             if(waitWide&&!overhead&&widePoint(p,b)&&value<wideCost){wide={x,y,hand,wide:true};wideCost=value;}
+          }else if(!overhead&&b.z<3.4){
+            // A lunge: a ball a stride too far (a short angle, a low ball out wide) is reached by stopping short and
+            // stretching for it, a long last step with the paddle out.
+            const short=d-(help.lunge??lungeReach);
+            // At the player's own running pace: the assist does not carry a player into a lunge.
+            if(short>0&&short<=help.reach+.5&&short<=(t+.09)*Math.min(help.speed,12.55))
+              lunges.push({t,value,spot:{x:p.x+(x-p.x)*short/d,y:p.y+(y-p.y)*short/d,hand,lunge:true}});
           }
+        }
+        // Chasing a lob that has bounced behind the player: run back with the ball, net behind you, and play it
+        // facing the back fence. Low, it goes between the legs (a tweener); higher, a wrist flick over the shoulder.
+        if(!waitWide&&b.kind==='lob'&&b.bounces&&b.vy<-2&&b.y<-13&&b.z>.5&&b.z<4.3){
+          const flick=b.z>=2.3,x=clamp(b.x+(flick?hand*1.15:0),-13,13),y=clamp(b.y+(flick?.45:.6),-26.5,-2);
+          const d=Math.hypot(x-p.x,y-p.y),value=d+t*2;
+          if(d<=help.reach+3&&d<=(t+.09)*help.speed*1.08&&value<chaseCost){chase={x,y,hand,chase:true};chaseCost=value;}
         }
         advance(b,step);
         if(b.z<=radius&&b.vz<0){
@@ -465,15 +490,22 @@ const Pickleball=(()=>{
           bounce(b);
         }
       }
+      // A lunge only when no set stance is in time. It stays provisional: each tick looks again, and a set stance
+      // replaces it as soon as the player has run close enough.
+      let lunge=null;
+      for(const l of lunges)if(!lunge||l.value<lunge.value)lunge=l;
+      lunge=lunge?.spot??null;
       // Waiting for an around-the-post ball: keep waiting unless an ordinary contact is about to be the last.
       if(waitWide)return wide??(last<.3?best:null);
-      return best;
+      // Sprinting back after a lob over your head plays the tweener or flick (only then: it is your choice).
+      if(chase&&ball.over&&(down.has('shift')||stick.sprint))return chase;
+      return best??lunge;
     }
     function strikeTime(player,ball,position,speed=15,horizon=.84){
       const p={...player},b={...ball},step=1/120;
       let best=-Infinity,when=0,last=0,contactPosition=[ball.x,ball.y,ball.z],volley=!ball.bounces,overhead=false;
       for(let t=0;t<horizon;t+=step){
-        const hit=(b.bounces||b.stroke>=2)&&(!position.wide||widePoint(player,b))&&shotContact(p,b,-1,intent.shot);
+        const hit=(b.bounces||b.stroke>=2)&&(!position.wide||widePoint(player,b))&&shotContact(p,b,-1,intent.shot,position.lunge?.4+lungeArm:.4);
         if(hit){
           if(b.bounces&&volley&&best>-Infinity)break; // An available volley takes priority over waiting for a bounce.
           last=t;
@@ -533,7 +565,7 @@ const Pickleball=(()=>{
       const p=state.players[0],b=state.ball;
       if(state.phase!=='rally'||b.hitter===0)return false;
       if(!b.bounces&&b.stroke<2)return false;
-      const hit=shotContact(p,b,-1,intent.shot);
+      const hit=shotContact(p,b,-1,intent.shot,stance?.lunge?.4+lungeArm:.4);
       if(!hit)return false;
       if(!b.bounces&&kitchenFault(p,-1)){
         finish(1,'Kitchen volley fault. You were inside the line before the volley');return true;
@@ -541,9 +573,10 @@ const Pickleball=(()=>{
       const quality=hit.quality,shot=hit.overhead?smash:shots[intent.shot];
       // Balance at contact: how far the player still was from the strike spot, and how fast they were moving.
       const off=stance&&!stance.manual?Math.hypot(p.x-stance.x,p.y-stance.y):0;
-      const footwork=clamp(1-Math.max(0,off-.4)*.32-Math.max(0,Math.hypot(p.vx,p.vy)-4)*.055,.3,1);
+      // A lunge is a stretch: a little less balance and control (but nothing like a dive).
+      const footwork=clamp(1-Math.max(0,off-.4)*.32-Math.max(0,Math.hypot(p.vx,p.vy)-4)*.055,.3,stance.lunge?.74:1);
       state.lastFootwork=footwork;
-      state.power=Math.min(1,powerOf(intent.releasePower??state.charge)*(.86+.14*footwork)*(state.zone?1.04:1));
+      state.power=Math.min(1,powerOf(intent.releasePower??state.charge)*(.86+.14*footwork)*(state.zone?1.04:1)*(stance.lunge?.82:1));
       const offset=(intent.releasedAt??state.clock)-stance.contactAt;
       // Still holding when the swing comes after the green window closes counts as overheld.
       // The swing can be forced before overholdWindow when the ball is about to leave reach.
@@ -605,6 +638,19 @@ const Pickleball=(()=>{
         else{y=7.6;spin=-.05;flight=Math.max(1.05,safeFlight(b,x,y,2.1,spin));}
         reply=perfect?'weak':clean?undefined:'attack';
       }
+      // Running down a lob: a tweener (between the legs) or a squash-style flick back over the shoulder. It goes up
+      // high and deep to buy time; only a clean one keeps the opponents from attacking it.
+      // A lunge is a stretched, defensive get that hands the opponent a ball to attack. With partial assist, where
+      // lunges are part of ordinary footwork, a clean one is only a little weaker.
+      if(stance.lunge&&!special)reply=state.assist==='partial'?(perfect?undefined:good?'strong':'attack'):perfect?'strong':'attack';
+      if(!special&&stance.chase&&b.y<p.y+.4&&!overheld){
+        special=b.z>=2.3?'flick':'tweener';
+        x=clamp(aimX*6.5+error*.7,-8.5,8.5);
+        y=clamp(15.5+aimDepth*3.5+(state.power-.55)*4-(perfect?0:1.5),9,20);
+        spin=-.06;
+        flight=Math.max(1.35,safeFlight(b,x,y,perfect?1:1.5,spin),flightTime(b,x,y,shots.lob,state.power));
+        reply=perfect?undefined:good?'strong':'attack';
+      }
       // Third-shot drop: a dink from deep is a soft arc meant to land in the kitchen.
       if(!special&&shot===shots.dink&&p.y<-13.5&&!overheld){
         special='drop';
@@ -615,7 +661,12 @@ const Pickleball=(()=>{
         reply=perfect?'weak':good?undefined:'attack';
       }
       if(special==='drop'&&state.players.length>2&&b.stroke===1)state.teamPlay.drops++;
-      launch(0,b,[x,y],spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
+      const lunged=stance.lunge&&!special;
+      launch(0,b,[x,y],special==='tweener'||special==='flick'?{...shots.lob,spin}:spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
+      if(special==='tweener'||special==='flick'){p.strokePose.kind=special;state.rallyTrick=special;p.chaseUntil=state.clock+swingTime+.15;}
+      // After a lunge the player needs a moment to push back up off the long step.
+      if(lunged)p.lungeUntil=state.clock+.55;
+      if(lunged||special==='tweener'||special==='flick')state.gets[lunged?'lunge':special]++;
       // For the animation: how the timing and balance looked at contact.
       Object.assign(p.strokePose,{timing:early?'early':overheld||grade==='Late release'?'late':'',footwork});
       state.ball.replyQuality=reply;
@@ -637,10 +688,13 @@ const Pickleball=(()=>{
       pointer=null;
       if(!overheld){state.returns++;state.streak++;}
       state.feedbackTime=state.clock+1.12;
-      const balance=footwork<.55?' · Off balance':footwork<.8?' · Stretched':'';
-      const named={atp:'Around the post',reset:'Reset',drop:'Drop'}[special];
+      const balance=lunged?'':footwork<.55?' · Off balance':footwork<.8?' · Stretched':'';
+      const named={atp:'Around the post',reset:'Reset',drop:'Drop',tweener:'Tweener',flick:'Squash flick'}[special]??(lunged?'Lunge':'');
       state.feedback=grade+(named?' · '+named:'')+balance+(enteredZone?' · In the zone':'');
-      state.message=special==='atp'?'Around the post! Low and outside the net post.':
+      state.message=special==='tweener'?(clean?'Tweener! Between the legs and back in play. Get back in position.':'Tweener floated short. Get ready.'):
+        special==='flick'?(clean?'Squash flick! Back over your shoulder and deep.':'Flick floated short. Get ready.'):
+        lunged&&!overheld?(clean?'Lunge get. Push back up and recover.':'Stretched lunge. Recover fast.'):
+        special==='atp'?'Around the post! Low and outside the net post.':
         special==='reset'?(clean?'Reset. Pace soaked up into the kitchen.':'Reset popped up. Get ready.'):
         special==='drop'?(perfect?'Perfect drop. Follow it in to the kitchen.':good?'Drop shot. Move up.':'Drop floated. Expect an attack.'):
         footwork<.55&&!overheld?'Off balance. Set your feet earlier for a cleaner shot.':overheld?(shot===shots.dink?'Held too long. Dink stayed low.':'Held too long. Shot is sailing long.'):
@@ -797,9 +851,11 @@ const Pickleball=(()=>{
       const turn=!setting&&!p.dive&&speed>9.5&&!backpedal?clamp(Math.atan2(lu,Math.max(.5,lv)),-1.15,1.15):0;
       a.yaw+=(turn-a.yaw)*(1-Math.exp(-dt*7));
       // Walking between points the whole body turns to face the way it walks, and back to the net on arrival.
-      const walk=p.walking&&speed>1.2?Math.atan2(lu,lv):0;
+      // Chasing a lob it turns to face the back fence, and back to the net once the shot is played.
+      const chasing=state.clock<(p.chaseUntil??-9);
+      const walk=chasing?(a.turn<0?-Math.PI:Math.PI):p.walking&&speed>1.2?Math.atan2(lu,lv):0;
       let spin=walk-a.turn;spin=Math.atan2(Math.sin(spin),Math.cos(spin));
-      a.turn+=spin*(1-Math.exp(-dt*6));
+      a.turn+=spin*(1-Math.exp(-dt*(chasing?10:6)));
       const between=(state.phase==='point'||state.phase==='done')&&Boolean(p.react);
       a.relax+=((between&&!p.dive?1:0)-a.relax)*(1-Math.exp(-dt*4));
       // The eyes follow the ball in play; between points they look where the player walks, at the opponent,
@@ -863,6 +919,39 @@ const Pickleball=(()=>{
         if(s*(tu-ou)<gap)tx=p.x+f*(ou+s*gap);
       }
       Object.assign(foot,{t:0,sx:foot.x,sy:foot.y,tx,ty,dur,vx,vy,lift:clamp(.16+speed*.016,.16,.46)*(backpedal?.7:1)});
+    }
+    // After the point the ball carries on: it bounces, rolls to a stop, drops off the net or bounces off the fence.
+    // Only drawing and sounds see this.
+    function deadBall(b,dt){
+      if(!b||b.rest)return;
+      const oldY=b.y,oldZ=b.z;
+      b.vz-=gravity*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.rot=(b.rot||0)+(b.spin||0)*dt*70;
+      if((oldY<0)!==(b.y<0)&&Math.abs(b.x)<=11.3){
+        const t=-oldY/(b.y-oldY),z=oldZ+(b.z-oldZ)*t;
+        if(z-radius<netHeight(b.x))netCatch(b,oldY,z);
+      }
+      if(b.z<=radius&&b.vz<0){
+        b.z=radius;
+        if(b.vz<-3.5)signal('bounce');
+        b.vz=-b.vz*.56;b.vx*=.8;b.vy*=.8;b.spin*=.3;
+        if(b.vz<1.3)b.vz=0;
+      }
+      if(b.vz===0&&b.z<=radius){
+        // Rolling: friction slows it to a stop.
+        const k=Math.max(0,1-dt*1.5);b.vx*=k;b.vy*=k;
+        if(Math.hypot(b.vx,b.vy)<.25){b.vx=b.vy=0;b.rest=true;}
+      }
+      // The fences: behind each baseline and along the sides.
+      if(Math.abs(b.y)>29){b.y=Math.sign(b.y)*29;b.vy*=-.25;b.vx*=.6;b.vz*=.6;signal('bounce');}
+      if(Math.abs(b.x)>16){b.x=Math.sign(b.x)*16;b.vx*=-.25;b.vy*=.6;}
+      if(state.clock-(b.trail.at(-1)?.time??-9)>.023){b.trail.push({x:b.x,y:b.y,z:b.z,time:state.clock});if(b.trail.length>8)b.trail.shift();}
+    }
+    // A ball into the net: the mesh gives and swings back (drawn from state.netHit), and the ball drops on the
+    // hitter's side with most of its pace taken out.
+    function netCatch(b,oldY,z){
+      const speed=Math.hypot(b.vx,b.vy);
+      state.netHit={x:b.x,z,at:state.clock,dir:Math.sign(b.vy)||1,strength:clamp(speed/40,.2,1)};
+      b.y=Math.sign(oldY)*.18;b.vy*=-.1;b.vx*=.35;b.vz=Math.min(b.vz,0)*.25;b.spin=0;
     }
     // Between points both players walk to where the next point starts, so it does not begin with a jump.
     // Only drawing sees this: the next point places them exactly.
@@ -1127,6 +1216,7 @@ const Pickleball=(()=>{
       if(state.phase==='point'||state.phase==='done'){
         for(const pl of state.players)if(pl.dive)diveStep(pl,dt,pl.team?1:-1);
         state.after+=dt;
+        deadBall(state.ball,dt);
         if(state.phase==='point'&&state.after>1.1)walkBack(dt);
         return;
       }
@@ -1168,7 +1258,7 @@ const Pickleball=(()=>{
       if(!p.dive&&!receiving&&diveUntil>state.clock&&!startErne(p,b))startDive(p,b,-1,true);
       if(intent&&intent.releasedAt===null)state.charge=Math.min(chargeTime,state.charge+dt);
       const prepare=strike=>{
-        state.preparePose={kind:strike.overhead?'smash':strike.volley&&Math.abs(strike.contact[1])<13.5?'volley':intent.shot,
+        state.preparePose={kind:stance.chase?(strike.contact[2]>=2.3?'flick':'tweener'):strike.overhead?'smash':strike.volley&&Math.abs(strike.contact[1])<13.5?'volley':intent.shot,
           backhand:!strike.overhead&&stance.hand<0,contact:strike.contact,load:0,secondsLeft:strike.at-state.clock};
         state.setup='aim';
         p.form=stance.hand<0?'backhand':'forehand';
@@ -1183,14 +1273,19 @@ const Pickleball=(()=>{
           Object.assign(stance,{x:p.x,y:p.y,hand,contactAt:strike.at,lastAt:strike.last});
           prepare(strike);
         }
-      }else if(intent&&help&&!stance){
+      }else if(intent&&help&&stance?.lunge&&state.clock<stance.contactAt-.45){
+        const better=findStance(p,b);
+        if(better&&!better.lunge){stance=null;state.preparePose=null;}
+      }
+      if(intent&&help&&!stance){
         stance=findStance(p,b);
         if(stance){
-          const strike=strikeTime(p,b,stance,help.speed);
+          const strike=stance.lunge?strikeTime(p,b,stance,Math.min(help.speed,12.55),1.3):strikeTime(p,b,stance,help.speed);
           // Without a predicted contact the timing meter would be meaningless: look again next tick.
           if(!strike.found)stance=null;
           else{
             stance.contactAt=strike.at;stance.lastAt=strike.last;
+            if(stance.chase)p.chaseUntil=Infinity;
             prepare(strike);
             pointer=null;
           }
@@ -1220,14 +1315,14 @@ const Pickleball=(()=>{
           stance.aimed=true;
         }
         if(stance.manual)move(p,manualX,manualY,dt,runSpeed,-1,volleyApproach);
-        else move(p,stance.x,stance.y,dt,help.speed,-1,volleyApproach);
+        else move(p,stance.x,stance.y,dt,stance.lunge?Math.min(help.speed,runSpeed):help.speed,-1,volleyApproach);
         const power=powerOf(intent.releasePower??state.charge);
         state.target=shotTarget(p,shots[intent.shot],power);
         const release=intent.releasedAt;
         const time=(release??state.clock)-stance.contactAt;
         if(state.read?.ball===b)state.read.contactAt=stance.contactAt;
         state.meter=meterFields(stance.contactAt,release??state.clock,(power-.41)/.59,{armed:release===null});
-        const hit=(b.bounces||b.stroke>=2)&&shotContact(p,b,-1,intent.shot);
+        const hit=(b.bounces||b.stroke>=2)&&shotContact(p,b,-1,intent.shot,stance.lunge?.4+lungeArm:.4);
         const lastChance=Math.max(stance.contactAt,stance.lastAt-2*dt);
         const due=release===null?Math.min(stance.contactAt+overholdNow(),lastChance):stance.contactAt-.023;
         if(hit&&(state.clock>=due||release!==null&&!b.bounces&&state.clock+dt>=lastChance)&&respond())return;
@@ -1269,6 +1364,7 @@ const Pickleball=(()=>{
       if((oldY<0)!==(b.y<0)){
         const t=-oldY/(b.y-oldY),z=oldZ+(b.z-oldZ)*t;
         if(Math.abs(b.x)<=11.3&&z-radius<netHeight(b.x)){
+          netCatch(b,oldY,z);
           signal('net');finish(1-b.hitter,b.overheld?'Held too long and dinked into the net':'Into the net');return;
         }
       }
@@ -1372,10 +1468,13 @@ const PickleballPose=(()=>{
     slice:{turn:.58,spread:.90,sink:.39,step:.53,load:[1.29,-.44,4.15],finish:[.68,1.53,2.16],grip:[.84,-.43,.33],end:[.71,.68,-.16],follow:.19},
     smash:{turn:.62,spread:1.02,sink:.03,step:.72,load:[1.10,-.46,5.72],finish:[-1.22,1.16,2.83],grip:[.20,-.47,.85],end:[-.83,.48,-.20],follow:.23},
     volley:{turn:.16,spread:.83,sink:.30,step:.26,load:[.95,.45,3.15],finish:[.7,1.85,3.1],grip:[.58,.34,.74],end:[.51,.46,.72],follow:.12},
+    // Facing the back fence after a lob: between the legs from front to back, or a flick up over the shoulder.
+    tweener:{turn:.05,spread:1.3,sink:.55,step:.1,load:[.3,.95,2.5],finish:[.05,-.85,1.45],grip:[.1,.55,.8],end:[0,-.45,-.89],follow:.15},
+    flick:{turn:.32,spread:.95,sink:.34,step:.3,load:[1.05,.7,2.4],finish:[.75,-.55,4.5],grip:[.55,.45,-.7],end:[.25,-.55,.8],follow:.17},
     serve:{turn:.53,spread:.85,sink:.28,step:.79,load:[1.30,-1.04,1.99],finish:[-.72,1.35,4.14],grip:[.63,-.65,-.43],end:[-.39,.55,.74],follow:.23}
   };
   // Seconds of forward swing before contact: long for groundstrokes, a short punch for volleys.
-  const forward={drive:.2,dink:.14,lob:.18,slice:.18,smash:.2,volley:.1,serve:.22};
+  const forward={drive:.2,dink:.14,lob:.18,slice:.18,smash:.2,volley:.1,serve:.22,tweener:.14,flick:.12};
   function bendJoint(a,b,upper,lower,bias){
     const vector=plus(b,a,-1),axis=direction(vector);
     const length=clamp(magnitude(vector),.05,upper+lower-.002);
@@ -1409,7 +1508,9 @@ const PickleballPose=(()=>{
     const coil=ph.turn*handSide*(active?mix(-.32,.73*size,follow)*(1-recover):mix(-wind,-.32,accelerate))+
       handSide*(timing==='early'?.35:timing==='late'?-.42:0)*timed;
     // Reach: a ball far from the body draws a lunge (hips down, lead foot toward the ball, body following).
-    const desiredBall=[side*(contact[0]-p.x),side*(contact[1]-p.y),ballZ];
+    // In the body's own frame (it may be turned, as when chasing a lob facing the back fence).
+    const turned=p.dive?0:anim?.turn??0,ct=Math.cos(turned),st=Math.sin(turned),bu=side*(contact[0]-p.x),bv=side*(contact[1]-p.y);
+    const desiredBall=[bu*ct-bv*st,bv*ct+bu*st,ballZ];
     const reachDistance=Math.hypot(desiredBall[0],desiredBall[1]),toBall=[desiredBall[0]/(reachDistance||1),desiredBall[1]/(reachDistance||1)];
     const lunge=swing?clamp((reachDistance-2.5)/1.5)*weight:0;
     const offBalance=active?clamp((.65-(stroke.footwork??1))/.35)*timed:0;
@@ -1477,7 +1578,8 @@ const PickleballPose=(()=>{
     });
     const mirror=v=>[v[0]*handSide,v[1],v[2]];
     const open=swing?.kind==='lob'||swing?.kind==='dink'||swing?.kind==='slice';
-    const shaftAtContact=direction(mirror(swing?.kind==='smash'?[.26,.07,.96]:open?[.77,.63,-.20]:[.78,.44,.46]));
+    const shaftAtContact=direction(mirror(swing?.kind==='smash'?[.26,.07,.96]:swing?.kind==='tweener'?[.05,-.3,-.95]:
+      swing?.kind==='flick'?[.8,.3,-.5]:open?[.77,.63,-.20]:[.78,.44,.46]));
     const loaded=mirror(ph.load);
     loaded[2]-=low*(swing?.kind==='slice'?.44:.68);
     const finished=mirror(ph.finish);
@@ -1648,15 +1750,28 @@ function pickleballCourt(canvas,hill){
     fence([-16,29],[16,29]);fence([-16,4],[-16,29]);fence([16,29],[16,4]);
   }
   function net(){
-    const at=(x,z)=>project(x,0,z);
-    const top=x=>2.833+Math.min(1,Math.abs(x)/10)*.167;
-    shape(g,[at(-10.8,.16),at(10.8,.16),at(10.8,3),at(0,2.833),at(-10.8,3)],'#172e30ab');
+    // A ball into the net pushes the mesh out around where it hit; it springs back and settles in about a second.
+    const hit=lastState?.netHit,age=hit?lastState.clock-hit.at:9;
+    const swing=hit&&age>=0&&age<1.4?hit.dir*hit.strength*1.5*Math.exp(-age*4.2)*Math.cos(age*24-.35):0;
+    const give=(x,z)=>swing?swing*Math.exp(-(((x-hit.x)/2.6)**2))*(Math.sin(Math.PI*clamp(z/2.95,0,1))*.8+.2*z/2.95)*
+      Math.exp(-(((z-hit.z)/1.6)**2)*.5):0;
+    // The tape dips where the ball pulled the mesh and springs back up (the part a camera behind the court sees).
+    const dip=hit&&age>=0&&age<1.4?hit.strength*Math.exp(-age*4.2)*(.55+.45*Math.cos(age*24)):0;
+    const sag=x=>dip?dip*.5*Math.exp(-(((x-hit.x)/3.2)**2)):0;
+    const at=(x,z)=>project(x,give(x,z),z);
+    const top=x=>2.833+Math.min(1,Math.abs(x)/10)*.167-sag(x);
+    const tape=[];for(let i=0;i<=24;i++){const x=-10.85+i*21.7/24;tape.push(at(x,top(x)));}
+    shape(g,[at(-10.8,.16),at(10.8,.16),...tape.slice().reverse()],'#172e30ab');
+    const pieces=swing||dip?6:1;
     for(let i=0;i<=61;i++){
-      const x=-10.8+i*21.6/61;line(g,at(x,.16),at(x,top(x)),'#adcec673',.51);
+      const x=-10.8+i*21.6/61;
+      for(let j=0;j<pieces;j++){const z0=.16+(top(x)-.16)*j/pieces,z1=.16+(top(x)-.16)*(j+1)/pieces;line(g,at(x,z0),at(x,z1),'#adcec673',.51);}
     }
-    for(let z=.18;z<2.8;z+=.21)line(g,at(-10.8,z),at(10.8,z),'#b9ccbd66',.59);
-    line(g,at(-10.85,3),at(0,2.833),'#eae9d9',2.7);
-    line(g,at(0,2.833),at(10.85,3),'#eae9d9',2.7);
+    for(let z=.18;z<2.8;z+=.21){
+      if(!swing&&!dip){line(g,at(-10.8,z),at(10.8,z),'#b9ccbd66',.59);continue;}
+      for(let i=0;i<24;i++){const x0=-10.8+i*.9,x1=x0+.9;line(g,at(x0,Math.min(z,top(x0))),at(x1,Math.min(z,top(x1))),'#b9ccbd66',.59);}
+    }
+    for(let i=0;i<24;i++)line(g,tape[i],tape[i+1],'#eae9d9',2.7);
     for(const x of [-10.95,10.95]){
       line(g,at(x,0),at(x,3.16),'#253d3e',4.4);
       line(g,at(x+.06,.06),at(x+.06,3.12),'#9cb4a7',1);
@@ -1819,11 +1934,11 @@ function pickleballCourt(canvas,hill){
       g.strokeStyle='#fff0a0';g.lineWidth=2;
       g.beginPath();g.ellipse(x,y,k*.57,k*.23,0,0,Math.PI*2);g.stroke();
     }
-    if(b&&state.phase==='rally'){
+    if(b&&(state.phase==='rally'||state.phase==='point'||state.phase==='done')){
       const [x,y,k]=project(b.x+.14,b.y+.2,0);
       ellipse(g,x,y,.19*k,.052*k,'#132d3b5e');
       const read=state.read?.ball===b?state.read:null;
-      if(b.hitter===1&&b.bounces===0&&!view.replay&&read?.land){
+      if(state.phase==='rally'&&b.hitter===1&&b.bounces===0&&!view.replay&&read?.land){
         // Where the incoming ball will bounce: the ring fills as the bounce nears, and turns red when it is going out.
         const [bx,by,br]=project(...read.land),left=Math.max(0,read.landAt-state.clock);
         const fill=clamp(1-left/Math.max(.3,read.landAt-read.start),0,1),rgb=read.out?'255,150,128':'243,239,188';
@@ -2123,7 +2238,9 @@ function startPickleball(mode='match'){
   const tricks=(dive,callKey)=>'Drive is topspin: it dips and kicks up. Slice floats and stays low. Dink from deep for a third-shot drop, '+
     'or on a hard volley to reset. Stand outside the sideline with Drive to go around the post. At the kitchen line, '+
     'press '+dive+' as a volley flies wide to leap around the corner for an Erne. Perfect shots and won rallies build momentum: '+
-    'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it.'+
+    'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it. '+
+    'A ball a stride out of reach, like a short angle, is lunged for: you get it back, but it is a defensive shot. '+
+    'On a lob over your head, sprint back ('+(dive==='LB'?'RT':'Shift')+') and hold a shot to run it down facing the back fence: a tweener between the legs, or a squash-style flick over the shoulder.'+
     (mode==='doubles'?' Doubles: you and your partner each cover a half, and the forehand takes a ball down the middle. The meter and ring show only '+
       'for your balls, but holding a shot takes any ball you can reach. Both partners serve in turn; the call is server score, receiver score, server (1 or 2), '+
       'and a game starts at 0-0-2. The serving team swaps sides each time it scores. '+

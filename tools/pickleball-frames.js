@@ -42,6 +42,12 @@ const scenarios={
   win:{label:'Point won: fist pump',seconds:1.3,every:.08,path:'t=>t<.01?[0,-12]:null',setup:'s=>{s.after=-9;s.players[0].react={kind:"win",at:s.clock};}'},
   lose:{label:'Point lost: head down, paddle hanging',seconds:1.6,every:.1,path:'t=>t<.01?[0,-12]:null',setup:'s=>{s.after=-9;s.players[0].react={kind:"lose",at:s.clock};}'},
   match:{label:'Match won: arms up',seconds:1,every:.1,path:'t=>t<.01?[0,-12]:null',setup:'s=>{s.after=-9;s.players[0].react={kind:"win",at:s.clock,final:true};}'},
+  // Gets: a lunge for a short angled ball, and a lob run down facing the back fence (the body turns while chasing).
+  lungeget:{label:'Lunge for a short angle',seconds:1.1,every:.07,path:'t=>[-1.8*Math.min(1,t/.4),-11]',stroke:{kind:'dink',contact:[4.4,2.1,1.1],power:.5,hold:.3}},
+  tweener:{label:'Tweener: running down a lob, between the legs',seconds:1.1,every:.07,path:'t=>[0,-18-6*Math.min(1,t/.45)]',
+    setup:'s=>{s.players[0].chaseUntil=1e9;}',stroke:{kind:'tweener',contact:[0,-.7,1.3],power:.7,hold:.35}},
+  flick:{label:'Squash flick: running down a lob, back over the shoulder',seconds:1.1,every:.07,path:'t=>[0,-18-6*Math.min(1,t/.45)]',
+    setup:'s=>{s.players[0].chaseUntil=1e9;}',stroke:{kind:'flick',contact:[-1.2,-.5,2.9],power:.7,hold:.35}},
   // The doubles women: visor, ponytail, skort, narrower shoulders (figure 'f').
   woman:{label:'Doubles woman: run in, then a drive',seconds:1.1,every:.08,path:'t=>[0,-20+9*Math.min(1,t/.6)]',setup:'s=>{s.players[0].figure="f";}',
     stroke:{kind:'drive',contact:[1.5,1.2,2.6],power:.8,hold:.4}},
@@ -80,7 +86,7 @@ const defaultEvery=.07,cell=[150,170];
           const p=state.players[0],where=eval(sc.path),dt=1/120;
           Object.assign(state,{phase:'point',ball:null,feedback:'',meter:null,landing:null,after:0});
           state.players[1].x=40;
-          [p.x,p.y]=where(0);Object.assign(p,{anim:null,vx:0,vy:0,splitAt:-9,dive:null,getUpAt:-9,strokePose:null,swing:0,form:'forehand',react:null,walking:false,figure:'m'});
+          [p.x,p.y]=where(0);Object.assign(p,{anim:null,vx:0,vy:0,splitAt:-9,dive:null,getUpAt:-9,strokePose:null,swing:0,form:'forehand',react:null,walking:false,figure:'m',chaseUntil:-9,lungeUntil:-9});
           state.preparePose=null;state.lookAt=null;state.score=[0,0];state.server=0;state.serveMeter=null;state.serveSwing=null;
           for(let i=0;i<30;i++)engine.tick(dt); // settle into the stance
           if(sc.setup)eval(sc.setup)(state);

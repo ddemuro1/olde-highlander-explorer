@@ -75,7 +75,7 @@ function engineAt(seed=3){
 }
 
 // Drive a full exchange: the opponent's ball comes in, the player presses a shot and releases at contact.
-function play(setup,{shot='drive',release=0,dive=null,ticks=400}={}){
+function play(setup,{shot='drive',release=0,dive=null,ticks=400,when=null}={}){
   const engine=engineAt(setup.seed??5),{state}=engine;
   Object.assign(state.players[0],setup.player,{vx:0,vy:0});
   Object.assign(state.players[1],setup.cpu??{x:0,y:12},{vx:0,vy:0});
@@ -85,7 +85,7 @@ function play(setup,{shot='drive',release=0,dive=null,ticks=400}={}){
   for(let i=0;i<ticks;i++){
     const b=state.ball;
     if(dive&&dive(state)&&!pressed){engine.dive();pressed=true;}
-    if(!dive&&!pressed&&b.hitter===1){engine.hitDown();pressed=true;}
+    if(!dive&&!pressed&&b.hitter===1&&(!when||when(state))){engine.hitDown();pressed=true;}
     if(!dive&&pressed&&state.preparePose&&state.meter?.armed&&state.preparePose.secondsLeft<=release)engine.hitUp();
     const before=b.hitter;
     engine.tick(step);
@@ -138,6 +138,52 @@ const cpuDrive={label:'Drive',speed:37,depth:18,flight:.78,spin:.36},cpuDink={la
   check('Q at the kitchen line on a wide volley plays an Erne',r.ball&&r.ball.special==='erne',r.feedback||r.message);
   check('Erne lands in the opponent court',r.land&&!r.net&&Math.abs(r.land.x)<=10.12&&r.land.y>0&&r.land.y<=22.12,
     r.land?`landed ${r.land.x.toFixed(1)},${r.land.y.toFixed(1)}`:'no landing');
+}
+// 6b. Gets: sprinting back on a lob over your head plays a flick or tweener facing the back fence; a short angle
+// a stride out of reach is lunged for; after the point the ball keeps bouncing; a ball into the net shakes it.
+{
+  const lob={label:'Lob',speed:22,depth:20,flight:1.5,spin:-.12},results=[];
+  for(const [depth,px,flight,sprint] of [[19,0,1.4,true],[18,-2,1.3,true],[19,0,1.4,false]]){
+    const engine=engineAt(5),{state}=engine;
+    Object.assign(state.players[0],{x:px,y:-8.5,vx:0,vy:0});Object.assign(state.players[1],{x:0,y:12});
+    engine.physics.launch(1,{x:0,y:8,z:2},[1,depth],lob,.6,4,flight);
+    state.shot='drive';engine.down.add('s');if(sprint)engine.down.add('shift');
+    let pressed=false,special=null,turn=0;
+    for(let i=0;i<500;i++){
+      if(!pressed&&state.ball.bounces){engine.hitDown();pressed=true;}
+      if(state.preparePose)engine.down.delete('s');
+      if(pressed&&state.preparePose&&state.meter?.armed&&state.preparePose.secondsLeft<=0)engine.hitUp();
+      engine.tick(step);
+      if(state.ball.hitter===0){special=state.ball.special;turn=Math.abs(state.players[0].anim.turn);break;}
+      if(state.phase!=='rally')break;
+    }
+    results.push({special,turn,land:state.ball.land});
+  }
+  check('sprinting back on a lob over your head plays a flick or a tweener, facing the back fence',
+    results.slice(0,2).every(r=>/flick|tweener/.test(r.special)&&r.turn>2.6),results.map(r=>r.special+' turn '+r.turn.toFixed(2)).join(', '));
+  check('the flick or tweener goes back deep into the opponent court',results.slice(0,2).every(r=>r.land[1]>8&&r.land[1]<22&&Math.abs(r.land[0])<10),
+    results.map(r=>r.land.map(v=>v.toFixed(1)).join(',')).join(' · '));
+  check('without sprinting the same lob is an ordinary shot',!/flick|tweener/.test(results[2].special??''),results[2].special);
+}
+{
+  // A short dink angled away from a player at the kitchen line, a stride beyond a set stance.
+  const r=play({player:{x:-2,y:-8.5},cpu:{x:2,y:8},from:{x:2,y:8,z:1.6},target:[8,3.6],shotType:cpuDink,flight:.9,stroke:4},{shot:'dink'});
+  check('a short angle a stride out of reach is lunged for',r.message&&/Lunge|lunge/.test(r.message+r.feedback),r.feedback+' | '+r.message);
+}
+{
+  const engine=engineAt(5),{state}=engine;
+  Object.assign(state.players[1],{x:2,y:14});
+  engine.physics.launch(0,{x:-2,y:-12,z:1.8},[1,15],{label:'Drive',speed:40,depth:15,flight:.5,spin:0},.9,4,.42);
+  for(let i=0;i<120&&state.phase==='rally';i++)engine.tick(step);
+  const at=[state.ball.x,state.ball.y,state.ball.z];
+  for(let i=0;i<60;i++)engine.tick(step);
+  check('a ball into the net shakes it and drops back on the hitter\'s side',state.netHit&&state.netHit.dir===1&&state.ball.y<0&&state.ball.y>-6,
+    state.netHit?`ball at ${state.ball.y.toFixed(2)}`:'no net hit');
+  check('after the point the ball keeps moving',Math.hypot(state.ball.x-at[0],state.ball.y-at[1],state.ball.z-at[2])>.2);
+  for(let i=0;i<1200;i++)engine.tick(step);
+  check('and comes to rest on the court',state.ball.rest&&state.ball.z<.2,`z ${state.ball.z.toFixed(2)}`);
+  state.after=1;engine.hitDown();
+  check('the next point starts with the old ball picked up',state.phase==='ready'&&!state.ball&&!state.netHit);
 }
 // 7. Scoring: decide rallies by having the loser hit the ball out, and check the score, the serve and the court.
 function decide(engine,winner){

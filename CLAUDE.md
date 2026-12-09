@@ -90,11 +90,17 @@ estimated items in `site/js/sources.js` when it settles them.
   the special shots (third-shot drop, reset, around the post, Erne), plus scoring formats, serve sides and
   momentum, the early read (meter before a key, full power from its gold mark) and the footwork animation (planted feet,
   no crossing on a shuffle, split-step); run it after touching the physics, the rules or the animation.
+  Gets: `findStance()` offers a lunge (`stance.lunge`) when no set stance is in time: it stops `assists[].lunge` feet short at
+  running pace with `lungeArm` extra reach, stays provisional until 0.45 s before contact (a set stance replaces it), and costs a
+  weaker, attackable reply and a short recovery (`p.lungeUntil`). Sprinting back on a lob over the person (`ball.over`) picks a chase
+  stance: the body faces the back fence (`p.chaseUntil`) and the shot is a tweener (low) or flick (`special`, a high deep lob back).
+  After a point the ball keeps going (`deadBall()`: bounces, rolls, the net and fences), and a ball into the net shakes it
+  (`state.netHit`, drawn in `net()`). Balance with lunges: club/club full about 53%, partial about 49% (sim seeds 3, 7, 11, 19).
   Player animation: `footwork()` in the engine plants and steps the feet (`p.anim`, drawing only, never affects play) and
   `PickleballPose` builds the rig from it. `p.anim.gaze` is what the head follows (the ball in play), `p.anim.turn` turns
   the whole body (walking back between points, `walkBack()`), and `p.react` is the reaction to the last point. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of
   scripted movements and strokes (full and tapped drives, backhand, volley, dink, slice, lob, smash, stretched, late, early, recovery steps, the serve
-  sequence, a dive with its get-up, the Erne, head tracking, reactions, walking back between points, the doubles woman)
+  sequence, a dive with its get-up, the Erne, head tracking, reactions, walking back between points, the doubles woman, a lunge, a tweener and a flick)
   from two cameras to `shots/pickleball-frames.png`; look at it after changing either.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`

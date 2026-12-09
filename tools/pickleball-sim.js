@@ -110,7 +110,7 @@ function run(Pickleball,assist,level){
       }
     }
   }
-  stats.teamPlay=state.teamPlay;
+  stats.teamPlay=state.teamPlay;stats.gets=state.gets;
   return stats;
 }
 
@@ -128,6 +128,7 @@ for(const r of results){
       Object.entries(r.serversSeen).sort().map(([k,v])=>k+' '+v).join(', '));
   }
   console.log(`points won ${pct(r.won,r.points)} · rally strokes mean ${mean.toFixed(2)}, median ${rallies[rallies.length>>1]??0}, max ${rallies.at(-1)??0}`);
+  if(r.gets)console.log('gets (lunges and lob chases): '+Object.entries(r.gets).map(([k,v])=>k+' '+v).join(', '));
   if(r.matches)console.log(`matches won ${r.matchesWon} of ${r.matches} (${scoring}, ${length==='three'?'best of 3':'one game'})`);
   if(r.shots)console.log(`in the zone for ${(100*(r.zoneShots||0)/r.shots).toFixed(1)}% of shots`);
   if(r.reads.length){
