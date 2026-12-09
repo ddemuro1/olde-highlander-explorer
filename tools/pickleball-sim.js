@@ -2,11 +2,12 @@
 /* Headless pickleball: plays the engine in site/js/pickleball.js against a scripted player and reports
    rally lengths, timing grades, serve results and how points end. Deterministic for a given seed.
    node tools/pickleball-sim.js [--points 400] [--seed 7] [--assist full|partial|off|all] [--skill pro|club|rookie]
-   [--mode match|practice] [--json] */
+   [--cpu rookie|club|pro|elite|all] [--style allcourt|banger|dinker] [--mode match|practice] [--json] */
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const args=process.argv.slice(2),opt=(name,fallback)=>{const i=args.indexOf('--'+name);return i<0?fallback:args[i+1];};
 const pointsWanted=Number(opt('points',400)),seed=Number(opt('seed',7)),mode=opt('mode','match');
-const skill=opt('skill','pro'),asJson=args.includes('--json');
+const skill=opt('skill','pro'),asJson=args.includes('--json'),style=opt('style','allcourt');
+const cpus=opt('cpu','club')==='all'?['rookie','club','pro','elite']:[opt('cpu','club')];
 const assists=opt('assist','all')==='all'?['full','partial','off']:[opt('assist','full')];
 
 function load(){
@@ -22,11 +23,11 @@ function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t
 // How precisely the scripted player times releases (seconds of spread) and how well it reads the ball.
 const skills={pro:{jitter:.035,serveJitter:.04,read:.9},club:{jitter:.08,serveJitter:.09,read:.75},rookie:{jitter:.15,serveJitter:.16,read:.55}};
 
-function run(Pickleball,assist){
+function run(Pickleball,assist,level){
   const engineRandom=rng(seed),botRandom=rng(seed*31+5),sk=skills[skill];
-  const engine=Pickleball.match(mode,engineRandom,{assist});
+  const engine=Pickleball.match(mode,engineRandom,{assist,level,style});
   const {state}=engine,step=1/120;
-  const stats={assist,points:0,won:0,rallies:[],grades:{},endings:{},serves:{attempts:0,faults:0},serveGrades:{},
+  const stats={assist,level,points:0,won:0,rallies:[],grades:{},endings:{},serves:{attempts:0,faults:0},serveGrades:{},
     footwork:{sum:0,count:0},ticks:0};
   let rallyStrokes=0,pressed=false,releaseAt=null,shot='drive',lastStroke=-1,phaseTime=0,lastPhase=state.phase;
   const count=(table,key)=>{table[key]=(table[key]||0)+1;};
@@ -96,12 +97,12 @@ function run(Pickleball,assist){
   return stats;
 }
 
-const Pickleball=load(),results=assists.map(a=>run(Pickleball,a));
+const Pickleball=load(),results=assists.flatMap(a=>cpus.map(c=>run(Pickleball,a,c)));
 if(asJson){console.log(JSON.stringify(results,null,1));process.exit(0);}
 for(const r of results){
   const rallies=r.rallies.slice().sort((a,b)=>a-b),mean=rallies.reduce((n,v)=>n+v,0)/(rallies.length||1);
   const pct=(n,d)=>(100*n/(d||1)).toFixed(1)+'%';
-  console.log(`\n== assist ${r.assist} · ${skill} player · ${r.points} points (${(r.ticks/120/60).toFixed(1)} min simulated)`);
+  console.log(`\n== assist ${r.assist} · ${skill} player vs ${r.level} ${style} · ${r.points} points (${(r.ticks/120/60).toFixed(1)} min simulated)`);
   console.log(`points won ${pct(r.won,r.points)} · rally strokes mean ${mean.toFixed(2)}, median ${rallies[rallies.length>>1]??0}, max ${rallies.at(-1)??0}`);
   if(r.footwork.count)console.log(`footwork at contact ${(r.footwork.sum/r.footwork.count).toFixed(2)}`);
   const gradeTotal=Object.values(r.grades).reduce((n,v)=>n+v,0);
