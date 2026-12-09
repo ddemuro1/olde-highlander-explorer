@@ -58,3 +58,7 @@ estimated items in `site/js/sources.js` when it settles them.
   flagged `clubShell` there and hidden by `ClubhouseInterior.sync` while the visitor is inside; the entry portico, terrace canopy
   and fixtures stay. Window positions in `amenities.js` follow the interior's. Spots for check mode are `ClubhouseInterior.spots`
   (`view=inside:club-entry`, `club-fire`, `club-kitchen`, `club-pool`, `club-golf`, ...).
+- Pickleball is `site/js/pickleball.js`: engine (`Pickleball.match`, feet and seconds, deterministic given its
+  `random`), renderer and dialog. `node tools/pickleball-sim.js` plays it headless against a scripted player
+  (`--assist full|partial|off`, `--skill pro|club|rookie`, `--mode practice` to test serves) and reports rally
+  lengths, timing grades, serve grades and how points end; use it to check gameplay tuning before publishing.
