@@ -632,7 +632,8 @@ const Pickleball=(()=>{
         signal('perfect');
         return true;
       }
-      const x=clamp(-b.x*.20+(random()-.5)*2.5,-4.5,4.5),y=13.65;
+      // A diving save pops up somewhere random in the far court, from the kitchen's edge to deep.
+      const x=(random()*2-1)*8,y=8.5+random()*11.5;
       const flight=Math.max(flightTime(b,x,-side*y,shots.lob,.40),safeFlight(b,x,y,1.25,shots.lob.spin));
       launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight);
       if(hitter===0)state.ball.replyQuality='attack';
@@ -646,9 +647,10 @@ const Pickleball=(()=>{
       if(state.phase==='done')return;
       if(state.phase==='point'){
         if(state.after<.47)return;
+        // This press only moves on to the next point; the serve starts with the next press, so tapping
+        // through the point summary never fires a serve by accident.
         state.phase='ready';state.after=0;state.result=null;state.feedback='';placePlayers();
-        if(state.server===0)startServeCharge();
-        else state.message='Receive from the baseline.';
+        state.message=state.server===0?'Your serve. Aim, then hold a shot key to charge.':'Receive from the baseline.';
         return;
       }
       if(state.phase==='ready'){
@@ -751,8 +753,15 @@ const Pickleball=(()=>{
       }else if(stance){
         state.preparePose.load=Math.min(1,state.charge*4);
         state.preparePose.secondsLeft=stance.contactAt-state.clock;
-        aimX=clamp(aimX+ax*dt*2.7,-1,1);
-        aimDepth=clamp(aimDepth+ay*dt*2.7,-1,1);
+        // Aim works like a stick: the direction held sets it at once when the feet are set, then follows within
+        // a few hundredths of a second, so a tapped control shot still goes where it is pointed. A full key or
+        // stick reaches the corner; with nothing held the last aim (or a drag on the court) stays.
+        if(ax||ay){
+          const reach=Math.min(1,Math.hypot(ax,ay))/Math.max(Math.abs(ax),Math.abs(ay));
+          const k=stance.aimed?Math.min(1,dt*20):1;
+          aimX=clamp(aimX+(ax*reach-aimX)*k,-1,1);aimDepth=clamp(aimDepth+(ay*reach-aimDepth)*k,-1,1);
+          stance.aimed=true;
+        }
         if(stance.manual)move(p,manualX,manualY,dt,runSpeed,-1,volleyApproach);
         else move(p,stance.x,stance.y,dt,help.speed,-1,volleyApproach);
         const power=powerOf(intent.releasePower??state.charge);
