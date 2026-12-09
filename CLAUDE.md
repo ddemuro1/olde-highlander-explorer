@@ -105,6 +105,13 @@ estimated items in `site/js/sources.js` when it settles them.
   Drawing the figure is `athlete()` in the renderer: limbs are tapered `capsule()`s drawn by `chain()` in two passes (a dark outline, then
   the fill with a highlight on the lit side) so joints never show seams; parts are ordered by depth (far leg, back arm and paddle, torso,
   head, front arm). Shirt, shorts and accents come from the kit; `paddleColors` gives each player a paddle face.
+  The crowd (`fans`, `crowd()`, drawing only): three neighbors on a bench by each net post and five standing behind the far fence (the
+  background leaves its fence out of `fanBoxes()` and `draw()` puts it back over them). Heads follow the ball; `crowdMood(state)` picks the
+  reaction from state alone (cheer and stand for a won highlight or the match, applause, a groan after a long rally lost, "ooh" at a close
+  landing, leaning in on a long rally), and `crowdBusy()` keeps the dialog drawing while they react. Sounds: paddle hits are louder with
+  pace and every ball sound is panned and distance-filtered by where the ball is (`activitySound(name,level,pan,nearness)`); the crowd
+  gasps at dives and gets, groans at long rallies lost, and a dead ball rattles the fence (`'fence'` event). Replays slow further around
+  the deciding hit (`replay.keyAt`).
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.

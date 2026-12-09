@@ -942,8 +942,8 @@ const Pickleball=(()=>{
         if(Math.hypot(b.vx,b.vy)<.25){b.vx=b.vy=0;b.rest=true;}
       }
       // The fences: behind each baseline and along the sides.
-      if(Math.abs(b.y)>29){b.y=Math.sign(b.y)*29;b.vy*=-.25;b.vx*=.6;b.vz*=.6;signal('bounce');}
-      if(Math.abs(b.x)>16){b.x=Math.sign(b.x)*16;b.vx*=-.25;b.vy*=.6;}
+      if(Math.abs(b.y)>29){b.y=Math.sign(b.y)*29;if(Math.abs(b.vy)>2)signal('fence');b.vy*=-.25;b.vx*=.6;b.vz*=.6;}
+      if(Math.abs(b.x)>16){b.x=Math.sign(b.x)*16;if(Math.abs(b.vx)>2)signal('fence');b.vx*=-.25;b.vy*=.6;}
       if(state.clock-(b.trail.at(-1)?.time??-9)>.023){b.trail.push({x:b.x,y:b.y,z:b.z,time:state.clock});if(b.trail.length>8)b.trail.shift();}
     }
     // A ball into the net: the mesh gives and swings back (drawn from state.netHit), and the ball drops on the
@@ -1737,17 +1737,21 @@ function pickleballCourt(canvas,hill){
     for(const x of [-10,10])courtQuad(c,x-.08,-22,x+.08,22,'#f3f2e4');
     for(const y of [-22,-7,7,22])courtQuad(c,-10,y-.079,10,y+.079,'#f3f2e4');
     courtQuad(c,-.075,-22,.075,-7,'#f3f2e4');courtQuad(c,-.075,7,.075,22,'#f3f2e4');
-    const fence=(a,b)=>{
-      const at=(t,z)=>project(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z);
-      shape(c,[at(0,0),at(1,0),at(1,7.8),at(0,7.8)],'#1b342119');
-      for(let t=0;t<1;t+=.012){
-        line(c,at(t,0),at(Math.min(1,t+.048),7.8),'#23423357',.55);
-        line(c,at(t,7.8),at(Math.min(1,t+.048),0),'#23423347',.55);
-      }
-      for(const z of [0,3.8,7.8])line(c,at(0,z),at(1,z),'#36594a',1.35);
-      for(let t=0;t<1.01;t+=.17)line(c,at(t,0),at(t,8.05),'#3c5e4d',2);
-    };
-    fence([-16,29],[16,29]);fence([-16,4],[-16,29]);fence([16,29],[16,4]);
+    // The back fence leaves out the boxes where fans stand behind it; draw() puts it back over them.
+    c.save();c.beginPath();c.rect(0,0,BW,H);
+    for(const [x,y,w,h] of fanBoxes())c.rect(x,y,w,h);
+    c.clip('evenodd');fence(c,[-16,29],[16,29]);c.restore();
+    fence(c,[-16,4],[-16,29]);fence(c,[16,29],[16,4]);
+  }
+  function fence(c,a,b){
+    const at=(t,z)=>project(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z);
+    shape(c,[at(0,0),at(1,0),at(1,7.8),at(0,7.8)],'#1b342119');
+    for(let t=0;t<1;t+=.012){
+      line(c,at(t,0),at(Math.min(1,t+.048),7.8),'#23423357',.55);
+      line(c,at(t,7.8),at(Math.min(1,t+.048),0),'#23423347',.55);
+    }
+    for(const z of [0,3.8,7.8])line(c,at(0,z),at(1,z),'#36594a',1.35);
+    for(let t=0;t<1.01;t+=.17)line(c,at(t,0),at(t,8.05),'#3c5e4d',2);
   }
   function net(){
     // A ball into the net pushes the mesh out around where it hit; it springs back and settles in about a second.
@@ -1977,6 +1981,177 @@ function pickleballCourt(canvas,hill){
     drawHead();
     for(const a of arms.filter(a=>!behind(a)).sort((a,c)=>c.d-a.d)){drawArm(a.arm,a.i===1);if(a.i===1)drawPaddle();}
   }
+  // The crowd (drawing only): neighbors on benches beside the net posts and standing behind the far fence.
+  // Heads follow the ball, and after a point they react from what the state says: they stand and cheer a
+  // highlight, applaud a won point, groan when a long rally is lost, and "ooh" at a ball on the line.
+  // Everything comes from state and state.clock, so replays and the frame tool draw them the same way.
+  const fanShirts=['#d9644f','#3f7fb5','#f2c14e','#6c9a5b','#ece6d4','#8a5fa0','#2f4858','#f08a5d','#9cc3d8','#b5523b','#5f8f86'];
+  const fanPants=['#2e3a4a','#c7b48f','#3d3d3d','#5a6b7d','#7b5e43'];
+  const fanSkins=['#c99271','#8d5d42','#e3b896','#6f4a35','#b07a57'];
+  const fanHair=['#2a1d18','#5a3a26','#b8925a','#d9d4c8','#1b1512','#7a4a2a'];
+  const fans=(()=>{
+    const list=[],seeded=i=>rand(i*7.31+2.9);
+    const add=(x,y,face,seat,i)=>list.push({x,y,fx:Math.sin(face),fy:Math.cos(face),seat,seed:seeded(i),
+      shirt:fanShirts[i%fanShirts.length],pants:fanPants[(i*3)%fanPants.length],skin:fanSkins[(i*2)%fanSkins.length],
+      hair:fanHair[(i*5)%fanHair.length],hat:i%4===1?'cap':i%5===3?'sun':'',long:i%3===2,wide:.9+seeded(i+40)*.25});
+    // Benches beside the net posts, facing the court; a row standing behind the far fence.
+    [[-3.4,0],[-1.5,1],[2.3,2]].forEach(([y,i])=>add(14.7,y,-Math.PI/2,true,i));
+    [[-2.6,3],[1.2,4],[3.1,5]].forEach(([y,i])=>add(-14.7,y,Math.PI/2,true,i));
+    [[-11.2,6],[-6.4,7],[-1.8,8],[3.6,9],[8.7,10]].forEach(([x,i])=>add(x,31.3,Math.PI,false,i));
+    return list;
+  })();
+  const benches=[[14.95,-4.6,3.4],[-14.95,-3.8,4.2]];
+  // Screen boxes around the fans behind the far fence: the background leaves its fence out of them and the fence
+  // is drawn there again over the fans, so they stand behind it.
+  function fanBoxes(){
+    if(cam.yaw)return [];
+    return fans.filter(f=>!f.seat).map(f=>{
+      const a=project(f.x-1.6,f.y,-.2),b=project(f.x+1.6,f.y,7.9);
+      return [Math.floor(Math.min(a[0],b[0])),Math.floor(Math.min(a[1],b[1])),Math.ceil(Math.abs(b[0]-a[0]))+1,Math.ceil(Math.abs(a[1]-b[1]))+1];
+    });
+  }
+  // What the crowd is doing: kind, seconds since it started, and how long it lasts.
+  function crowdMood(state){
+    const r=state.result,at=state.players[0]?.react?.at,since=at==null?9:state.clock-at;
+    if((state.phase==='point'||state.phase==='done')&&r&&since>=0){
+      const highlight=state.highlight,long=(state.lastRally??0)>=9,done=state.phase==='done';
+      if(r.playerWon&&(highlight||done))return {kind:'cheer',since,span:done?6:3.4};
+      if(highlight)return {kind:'clap',since,span:2.2};
+      if(!r.playerWon&&long)return {kind:'groan',since,span:2.4};
+      if(r.playerWon)return {kind:'clap',since,span:long?2.6:1.5,some:!long};
+    }
+    const land=state.landing;
+    if(state.phase==='rally'&&land?.close&&state.clock-land.at<1.2)return {kind:'ooh',since:state.clock-land.at,span:1.2};
+    if(state.phase==='rally'&&(state.ball?.stroke??0)>=10)return {kind:'tense',since:9,span:99};
+    return {kind:'idle',since:0,span:0};
+  }
+  // True while the crowd is still moving after a point, so the dialog keeps drawing.
+  function crowdBusy(state){
+    const mood=crowdMood(state);
+    return mood.kind!=='idle'&&mood.kind!=='tense'&&mood.since<mood.span+.4;
+  }
+  function bench([x,y0,y1]){
+    const s=Math.sign(x),plank=(u,z)=>[project(x-s*u,y0,z),project(x-s*u,y1,z)];
+    const [a,b]=plank(-.45,1.45),[c,d]=plank(.45,1.45),[e,f]=plank(.45,1.25);
+    for(const y of [y0+.4,y1-.4])for(const u of [-.35,.35])line(g,project(x-s*u,y,0),project(x-s*u,y,1.4),'#4b4136',Math.max(1,project(x,y,0)[2]*.1));
+    shape(g,[c,d,f,e],'#6d5640');
+    shape(g,[a,b,d,c],'#9a7a55');
+    const [p,q]=plank(-.5,3.1),[m,n]=plank(-.5,2.6);
+    for(const y of [y0+.4,y1-.4])line(g,project(x+s*.45,y,1.4),project(x+s*.5,y,3.1),'#4b4136',Math.max(1,project(x,y,0)[2]*.09));
+    shape(g,[m,n,q,p],'#8a6c4a');
+  }
+  function fan(f,state,mood,watch){
+    const clock=state.clock,t=clock+f.seed*40;
+    // Each fan reacts a moment after the others, and in a "some" reaction only about half join in.
+    const delay=f.seed*.32,local=mood.since-delay;
+    const joins=mood.kind!=='idle'&&(!mood.some||f.seed<.55);
+    const env=joins?mood.kind==='tense'?1:clamp(local/.18,0,1)*clamp((mood.span-local)/.45,0,1):0;
+    const kind=env>0?mood.kind:'idle';
+    // Local frame: u to the fan's right, v forward (toward the court), z up.
+    const rx=f.fy,ry=-f.fx;
+    const at=([u,v,z])=>project(f.x+u*rx+v*f.fx,f.y+u*ry+v*f.fy,z);
+    const up=f.seat?(kind==='cheer'?env:0):1;
+    const bob=kind==='cheer'?Math.abs(Math.sin(t*7.5))*.22*env:0;
+    const lean=(kind==='tense'?.32:kind==='ooh'?.38*env:kind==='groan'?-.22*env:0)*(1-up*.6)+Math.sin(t*.6)*.04;
+    const hipZ=1.55+(2.95-1.55)*up+bob,hipV=.45*up;
+    const shoulderZ=hipZ+1.72*Math.cos(lean),shoulderV=hipV+1.72*Math.sin(lean);
+    const headZ=shoulderZ+.62,headV=shoulderV+.1+lean*.25;
+    const w=.7*f.wide,hipW=.47*f.wide;
+    const kneeZ=1.6*(1-up)+1.5*up+bob*.6,kneeV=1.05*(1-up)+.55*up;
+    const footV=1.15*(1-up)+.45*up;
+    // Arms: hands rest on the knees (seated) or hang (standing), then blend toward the reaction.
+    const rest=f.seat&&up<.5?side=>[side*.36,kneeV-.1,kneeZ+.18]:side=>[side*(w+.08),hipV+.1,hipZ-.3];
+    let hand=rest;
+    if(kind==='clap'){
+      const open=Math.abs(Math.sin(t*9.5));
+      hand=side=>[side*(.05+.16*open),shoulderV+.75,shoulderZ-.32+.04*side];
+    }else if(kind==='cheer'){
+      const wave=Math.sin(t*8+f.seed*5);
+      hand=side=>[side*(w+.35)+wave*.18,shoulderV+.1,shoulderZ+1.75+bob*.3+(side>0?wave:-wave)*.12];
+    }else if(kind==='groan')hand=side=>[side*.42,headV-.05,headZ+.32];
+    else if(kind==='ooh')hand=side=>[side*.16,headV+.42,headZ-.22];
+    else if(kind==='tense')hand=side=>[side*.14,shoulderV+.62,shoulderZ-.55];
+    const handAt=side=>{
+      const a=rest(side),b=hand(side),e=kind==='idle'?0:env;
+      return [a[0]+(b[0]-a[0])*e,a[1]+(b[1]-a[1])*e,a[2]+(b[2]-a[2])*e];
+    };
+    const ink='rgba(28,38,40,.6)';
+    const [,,k]=at([0,0,0]);
+    const strokes=[];
+    const seg=(a,b,width,color)=>strokes.push([at(a),at(b),width*k,color]);
+    // Legs and shoes.
+    for(const side of [-1,1]){
+      const hip=[side*hipW*.5,hipV,hipZ],knee=[side*.34,kneeV,kneeZ],foot=[side*.36,footV,.12];
+      seg(hip,knee,.42,f.pants);seg(knee,foot,.33,f.long?f.pants:f.skin);
+      seg(foot,[side*.37,footV+.28,.08],.2,'#e9e5da');
+    }
+    // Torso: a tapered shape from the hips to the shoulders.
+    const torso=[[-hipW,hipV,hipZ],[hipW,hipV,hipZ],[w,shoulderV,shoulderZ],[-w,shoulderV,shoulderZ]].map(at);
+    // Arms, the far one first.
+    const arms=[-1,1].map(side=>{
+      const s=[side*w*.92,shoulderV,shoulderZ-.12],h=handAt(side);
+      const m=[(s[0]+h[0])/2+side*.22,(s[1]+h[1])/2-.05,(s[2]+h[2])/2-.12];
+      return {s,m,h,d:depth(f.x+side*rx*.6,f.y+side*ry*.6)};
+    });
+    const sleeve=tint(f.shirt,-.08);
+    const drawStrokes=(list,pass)=>{
+      g.lineCap='round';
+      for(const [a,b,width,color] of list){
+        g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);
+        g.strokeStyle=pass?color:ink;g.lineWidth=pass?width:width+Math.max(1,k*.08);g.stroke();
+      }
+    };
+    const armStrokes=a=>[[at(a.s),at(a.m),.3*k,sleeve],[at(a.m),at(a.h),.23*k,f.skin]];
+    const [back,front]=arms[0].d>arms[1].d?[arms[0],arms[1]]:[arms[1],arms[0]];
+    // Shadow under the fan.
+    const [sx,sy]=at([0,.5,0]);
+    ellipse(g,sx+k*.25,sy+k*.06,k*.95,k*.2,'#12363e33',-.1);
+    drawStrokes(strokes,0);drawStrokes(strokes,1);
+    drawStrokes(armStrokes(back),0);drawStrokes(armStrokes(back),1);
+    g.lineJoin='round';
+    shape(g,torso,f.shirt);
+    g.strokeStyle=ink;g.lineWidth=Math.max(.8,k*.06);g.stroke();
+    // Head: turned toward what they are watching (clamped to what a neck allows).
+    const [hx0,hy0,hk]=at([0,headV,headZ]);
+    const gx=watch[0]-f.x,gy=watch[1]-f.y;
+    const along=gx*f.fx+gy*f.fy,across=gx*rx+gy*ry;
+    const turn=clamp(Math.atan2(across,Math.max(.1,along)),-1.25,1.25)+Math.sin(t*.37)*.08;
+    const look=[Math.sin(turn),Math.cos(turn)];
+    const r=.38*hk;
+    ellipse(g,hx0,hy0,r,r*1.1,f.skin);
+    g.strokeStyle=ink;g.lineWidth=Math.max(.7,hk*.05);g.beginPath();g.ellipse(hx0,hy0,r,r*1.1,0,0,Math.PI*2);g.stroke();
+    // Hair on the back and top of the head: offset away from where the face points.
+    const behind=at([-look[0]*.16,headV-look[1]*.16,headZ+.1]);
+    g.save();g.beginPath();g.ellipse(hx0,hy0,r,r*1.1,0,0,Math.PI*2);g.clip();
+    ellipse(g,behind[0],behind[1],r*1.02,r*1.0,f.hair);
+    g.restore();
+    if(f.long)ellipse(g,behind[0],behind[1]+r*.75,r*.55,r*.6,f.hair);
+    if(f.hat==='cap'){
+      const brim=at([look[0]*.28,headV+look[1]*.28,headZ+.2]);
+      ellipse(g,hx0,hy0-r*.45,r*1.02,r*.62,f.pants);
+      ellipse(g,brim[0],brim[1]-r*.2,r*.62,r*.22,tint(f.pants,-.2));
+    }else if(f.hat==='sun'){
+      ellipse(g,hx0,hy0-r*.55,r*1.55,r*.42,'#e7d7a6');
+      ellipse(g,hx0,hy0-r*.8,r*.82,r*.5,'#d8c48c');
+    }
+    drawStrokes(armStrokes(front),0);drawStrokes(armStrokes(front),1);
+  }
+  // The fans behind the far fence (painted first, then the fence over them) and the benches and seated fans for the depth sort.
+  function crowd(state){
+    const b=state.ball,mood=crowdMood(state);
+    const watch=b&&(state.phase==='rally'||state.phase==='point')?[b.x,b.y]:[state.players[0].x*.5,state.players[0].y*.5];
+    const items=[],far=[];
+    for(const f of fans){
+      if(cam.yaw&&(!f.seat||depth(f.x,f.y)<26))continue;
+      if(f.seat)items.push({d:depth(f.x,f.y),draw:()=>fan(f,state,mood,watch)});
+      else far.push(()=>fan(f,state,mood,watch));
+    }
+    for(const bn of benches){
+      if(cam.yaw&&depth(bn[0],0)<26)continue;
+      items.push({d:Math.max(depth(bn[0],bn[1]),depth(bn[0],bn[2]))+.2,draw:()=>bench(bn)});
+    }
+    return {items,far};
+  }
   function ball(b){
     if(!b)return;
     // The trail shows the spin: warm for topspin, cool for slice, pale yellow for flat shots.
@@ -2027,6 +2202,13 @@ function pickleballCourt(canvas,hill){
     const [shakeX,shakeY]=view.shake??[0,0];
     g.setTransform(scale,0,0,scale,shakeX*scale,shakeY*scale);
     g.drawImage(bg,-margin-pan,0,W+2*margin,H);
+    const fansNow=crowd(state);
+    if(fansNow.far.length){
+      for(const drawFan of fansNow.far)drawFan();
+      g.save();g.beginPath();
+      for(const [x,y,w,h] of fanBoxes())g.rect(x,y,w,h);
+      g.clip();fence(g,[-16,29],[16,29]);g.restore();
+    }
     if(state.target){
       const [x,y,k]=project(...state.target);
       ellipse(g,x,y,k*.56,k*.22,'#f3e88666');
@@ -2075,7 +2257,8 @@ function pickleballCourt(canvas,hill){
     const items=[
       ...state.players.map((p,i)=>{const team=p.team??i%2;
         return {d:depth(p.x,p.y),draw:()=>athlete(p,team===0,state.clock,prepFor(p,i,team===0?1:-1))};}),
-      {d:depth(0,0)+(cam.yaw?0:.01),draw:net}
+      {d:depth(0,0)+(cam.yaw?0:.01),draw:net},
+      ...fansNow.items
     ];
     if(b)items.push({d:depth(b.x,b.y)-.3,draw:()=>ball(b)});
     if(state.phase==='ready'){
@@ -2273,7 +2456,7 @@ function pickleballCourt(canvas,hill){
       g.fillStyle=word==='PERFECT'?'#dcffae':word==='GOOD'?'#eef5df':'#ffbaa7';g.fillText(word,cx,top-15);
     }
   }
-  return {draw,groundPoint,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
+  return {draw,groundPoint,crowdBusy,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
 }
 let closePickleball=null,pickleExpanded=true;
 // Pace slows the whole game clock (ball, players, timing windows and the opponent alike), so balance holds.
@@ -2318,7 +2501,9 @@ function startPickleball(mode='match'){
     '<button id="pickleRestart">Restart</button></footer></section>');
   const dialog=$('dialog'),field=$('pickleCourt'),hit=$('pickleHit'),sound=$('pickleSound'),assistButton=$('pickleAssist');
   const court=pickleballCourt(field,pickleballHillBackdrop()),scoreboard=$('pickleScore');
-  const shotSounds=new Set(['serve','drive','dink','lob','slice','swing','bounce','net','point','dive','perfect','clap','smash']);
+  const shotSounds=new Set(['serve','drive','dink','lob','slice','swing','bounce','net','point','dive','perfect','clap','smash','fence']);
+  // Paddle sounds get louder with the ball's pace, and every ball sound sits where the ball is (left-right, near-far).
+  const paddleSounds=new Set(['serve','drive','dink','lob','slice','smash']),placedSounds=new Set([...paddleSounds,'bounce','net','fence']);
   explorerAudio.setCourtMusic(true);
   $('pickleDive').onclick=()=>{engine.dive();field.focus({preventScroll:true});};
   if($('pickleCall'))$('pickleCall').onclick=()=>{engine.callBall();field.focus({preventScroll:true});};
@@ -2621,12 +2806,20 @@ function startPickleball(mode='match'){
   }
   function startReplay(label,end){
     const from=Math.max(frames[0]?.clock??end,end-replaySpan,serveClock-.25);
-    replay={label,clock:from,end:end+.45,index:0,first:true};
+    // The deciding shot: the last hit in the kept frames. Play slows right down around it.
+    let keyAt=null;
+    for(let i=frames.length-1;i>0;i--){
+      const a=frames[i].ball,b=frames[i-1].ball;
+      if(frames[i].clock<from)break;
+      if(a&&b&&a.stroke!==b.stroke){keyAt=frames[i].clock;break;}
+    }
+    replay={label,clock:from,end:end+.45,index:0,first:true,keyAt};
     hit.classList.remove('pickle-timed');
   }
   function stopReplay(){replay=null;pendingReplay=null;court.draw(state,{camera,snap:true});}
   function drawReplay(dt){
-    replay.clock+=dt*replaySpeed;
+    const near=replay.keyAt===null?0:Math.exp(-(((replay.clock-replay.keyAt)/.32)**2));
+    replay.clock+=dt*replaySpeed*(1-.6*near);
     while(replay.index<frames.length-1&&frames[replay.index+1].clock<=replay.clock)replay.index++;
     const shot=frames[replay.index];
     if(!shot||replay.clock>=replay.end){stopReplay();return;}
@@ -2636,7 +2829,7 @@ function startPickleball(mode='match'){
   }
   // Hit-stop and shake give perfect shots and smashes some weight.
   let hitStop=0,shake=0,shakeTime=0,lastLanding=null;
-  let frame=0,last=null,carry=0,maxRally=0,lastDrawnPhase,wasDiving=false;
+  let frame=0,last=null,carry=0,maxRally=0,lastDrawnPhase,wasDiving=false,lastGets=0;
   function cleanup(){
     cancelAnimationFrame(frame);
     court.dispose();
@@ -2667,6 +2860,9 @@ function startPickleball(mode='match'){
       const step=1/120;
       while(carry>=step){engine.tick(step);carry-=step;}
       if(!replay)record();
+      const gets=state.gets.lunge+state.gets.tweener+state.gets.flick;
+      if(gets>lastGets)activitySound('court-gasp',.34);
+      lastGets=gets;
       for(const event of state.events.splice(0)){
         if(event==='serve')serveClock=state.clock;
         if(event==='zone'){activitySound('court-perfect');if(pad)rumble(pad,.4,.9,220);continue;}
@@ -2676,10 +2872,15 @@ function startPickleball(mode='match'){
         if(event==='clap'||event==='point'){
           // The crowd: a cheer for a highlight, an "ooh" for a long rally, applause when the player wins.
           if(state.highlight){activitySound('court-cheer');pendingReplay={label:state.highlight.label,end:state.clock,at:now+700};}
-          else if((state.lastRally??0)>=9)activitySound('court-crowd');
+          else if((state.lastRally??0)>=9)activitySound(event==='point'?'court-groan':'court-crowd');
           if(event==='clap'&&state.highlight)continue;
         }
-        if(shotSounds.has(event))activitySound('court-'+event);
+        if(event==='dive')activitySound('court-gasp',.3);
+        if(placedSounds.has(event)&&state.ball){
+          const b=state.ball,speed=Math.hypot(b.vx,b.vy);
+          const clamp=Pickleball.clamp,level=paddleSounds.has(event)?.43*clamp(.62+speed/70,.62,1.2):.43;
+          activitySound('court-'+event,level,clamp(b.x/15,-.75,.75),clamp(1-(b.y+22)/80,.55,1));
+        }else if(shotSounds.has(event))activitySound('court-'+event);
         if(!pad)continue;
         if(event==='perfect')rumble(pad,.55,.8,140);
         else if(event==='point')rumble(pad,.7,.4,260);
@@ -2729,7 +2930,7 @@ function startPickleball(mode='match'){
       const diving=state.players.some(p=>p.dive);
       if(replay)drawReplay(elapsed);
       else if(state.phase==='rally'||myServe||diving||wasDiving||shaking||camera==='tv'||lastDrawnPhase!==state.phase||
-        state.landing&&state.clock-state.landing.at<1.2){
+        state.landing&&state.clock-state.landing.at<1.2||court.crowdBusy(state)){
         court.draw(state,view);lastDrawnPhase=state.phase;wasDiving=diving;
       }
     }else carry=0;

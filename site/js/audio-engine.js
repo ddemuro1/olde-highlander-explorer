@@ -126,7 +126,7 @@
     function makeCue(name,variant){
       const kind=name.replace(/^step-/,'');
       const duration={bird:1.32,splash:.9,wheel:.08,pedal:.12,boing:.42,grass:.27,asphalt:.19,concrete:.21,gravel:.25,wood:.22,clink:.34,play:.48,paddles:2.4,frogs:1.12,cricket:1.1,waterfowl:1.55,swing:1.26,voices:2.3,slide:1.45,leaves:1.15,bell:1.1,"court-hit":.23,"court-bounce":.11,"court-serve":.14,"court-drive":.15,"court-dink":.12,
-        "court-lob":.17,"court-slice":.17,"court-swing":.16,"court-dive":.32,"court-perfect":.19,"court-net":.19,"court-point":.21,"court-clap":.96,"court-crowd":1.3,"court-cheer":1.75,"court-smash":.19,"putt-hit":.16,"putt-cup":.42}[kind];
+        "court-lob":.17,"court-slice":.17,"court-swing":.16,"court-dive":.32,"court-perfect":.19,"court-net":.19,"court-point":.21,"court-clap":.96,"court-crowd":1.3,"court-cheer":1.75,"court-smash":.19,"court-groan":1.45,"court-gasp":.62,"court-fence":.42,"putt-hit":.16,"putt-cup":.42}[kind];
       const voice=noiseVoice(),tau=2*Math.PI;
       return buffer(duration,t=>{
         const n=voice(),attack=Math.min(t/.006,1),edge=Math.min(1,(duration-t)*140);
@@ -165,6 +165,31 @@
           }
           const roar=Math.min(1,t/.22)*Math.exp(-Math.max(0,t-.5)*2.6);
           return edge*(claps*(1-t/duration*.5)+roar*(.17*n.low+.06*n.grit));
+        }
+        if(kind==='court-groan'){
+          // A crowd "aww": a few voices sliding down together over murmured noise.
+          const swell=Math.min(1,t/.16)*Math.exp(-Math.max(0,t-.4)*2.3);
+          let voices=0;
+          for(let i=0;i<5;i++){
+            const f0=228+i*21+variant*8,glide=t<1.1?t-.127*t*t:1.1-.127*1.21+.72*(t-1.1);
+            voices+=Math.sin(tau*f0*glide+i*1.9)*(.7+.3*Math.sin(tau*t*(2.6+i*.7)));
+          }
+          return edge*swell*(.26*n.low+.07*n.grit+.045*voices);
+        }
+        if(kind==='court-gasp'){
+          // A sharp intake of breath from the benches: breathy noise that rises fast and fades.
+          const rise=Math.min(1,t/.07),fall=Math.exp(-Math.max(0,t-.09)*7);
+          return edge*rise*fall*(.26*n.grit+.2*n.low+.03*Math.sin(tau*t*(330+variant*20)*(1+t*.4)));
+        }
+        if(kind==='court-fence'){
+          // A ball into the chain-link: a quick run of rattles and a thin metallic ring.
+          let rattle=0;
+          for(let i=0;i<7;i++){
+            const age=t-i*.03-((variant+i)%3)*.006;
+            if(age>=0&&age<.06)rattle+=Math.exp(-age*85)*(1-i*.11);
+          }
+          return edge*attack*(rattle*.3*n.grit+n.low*.16*Math.exp(-t*22)+
+            Math.exp(-t*10)*(.07*Math.sin(tau*t*1240)+.05*Math.sin(tau*t*1873)+.04*Math.sin(tau*t*2710)));
         }
         if(kind==='court-smash')
           return edge*attack*Math.exp(-t*35)*(.45*n.grit+.46*Math.sin(tau*t*490)+.18*Math.sin(tau*t*1017));
@@ -460,7 +485,8 @@
     function setCourtMusic(on){
       courtMusic=on;
       if(on)precache('court-hit','court-bounce','court-serve','court-drive','court-dink','court-lob','court-slice',
-        'court-swing','court-perfect','court-net','court-point','court-smash','court-dive','court-clap','court-crowd','court-cheer');
+        'court-swing','court-perfect','court-net','court-point','court-smash','court-dive','court-clap','court-crowd','court-cheer',
+        'court-groan','court-gasp','court-fence');
       if(!active||ctx?.state!=='running')return;
       // The track takes a few hundred milliseconds to build: do it just after the court has appeared.
       if(on)setTimeout(()=>{if(courtMusic&&active&&ctx?.state==='running')updateLoop('court-music','places','lowpass',9000,.3,0,1,'court');},60);
@@ -781,9 +807,9 @@
       const ground=surfaceNames.includes(nextSurface)?nextSurface:'grass';
       play('step-'+ground,'motion',.4);
     }
-    async function effect(name){
+    async function effect(name,level=.43,pan=0,nearness=1){
       if(!enabled&&!(await toggle(true)))return;
-      if(active&&ctx?.state==='running')play(name,'motion',.43);
+      if(active&&ctx?.state==='running')play(name,'motion',level,pan,nearness);
     }
     async function cartoonOuch(rate,pan){
       if(!active||ctx?.state!=='running'||!volume.master||!volume.motion)return;
