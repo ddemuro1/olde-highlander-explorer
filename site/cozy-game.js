@@ -303,7 +303,9 @@ function gameAction(){
     if(distance<5||Math.cos(relative)>.17)
       close.push(Neighbors.action(actor,distance)||{type:'wave',label:'Wave hello',distance,range:27,actor});
   }
-  return close.filter(action=>action.type==='activity'||action.distance<=action.range).sort((a,b)=>a.distance-b.distance)[0]||null;
+  // A neighbor you can talk to wins over waving at a stranger who happens to be a step closer.
+  const order=action=>action.distance-(action.type==='talk'?12:0);
+  return close.filter(action=>action.type==='activity'||action.distance<=action.range).sort((a,b)=>order(a)-order(b))[0]||null;
 }
 function gameInteract(){
   const action=gameAction();
