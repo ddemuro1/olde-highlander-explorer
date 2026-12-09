@@ -8,7 +8,8 @@ function drawFirstPersonBody(){
   const bike=mode==='bike', pitch=camera.pitch, yaw=bike?viewYaw:0;
   const focal=cameraFocal(),sin=Math.sin(pitch),cos=Math.cos(pitch);
   const cy=Math.cos(yaw),sy=Math.sin(yaw);
-  const bodyShift=bike?0:(walkView.air?.height??walkView.ground)-walkView.ground;
+  // feet stand where the camera's ground is: the same floor-above-terrain offset syncWalkCamera uses (indoors, on stairs and in the basement the floor is far from the terrain)
+  const bodyShift=bike?0:(walkView.air?.height??walkView.ground)-walkTerrain(walkView.point);
   const kneeBend=bike?0:Math.max(0,standingEye-walkView.height);
   const viewPoint=([r,f,z])=>{
     const across=r*cy+f*sy,forward=f*cy-r*sy,up=z+bodyShift-camera.z-Math.sin(pitch);
@@ -209,7 +210,8 @@ function graphicsFrame(terrain,quick,display,visible){
     ride?.update(walkView);
     SlideScene.sync(gpuCache,T,performance.now()/1000);
     HouseInterior.sync(gpuCache,T,terrain);
-    if(HouseInterior.needsFrame())requestAnimationFrame(()=>draw());
+    ClubhouseInterior.sync(gpuCache,T,terrain);
+    if(HouseInterior.needsFrame()||ClubhouseInterior.needsFrame())requestAnimationFrame(()=>draw());
     verge?.update(x,y,walkView.active||d<68);
     // The sharp ground patch sits a little ahead of the camera's target, where the eye is.
     const lead=walkView.active?55:Math.min(40,d*.16);
@@ -328,7 +330,7 @@ function graphicsFrame(terrain,quick,display,visible){
         b.uv.push(...(uvs?.[i]||[plane[i][0]/(s?.u||1),plane[i][1]/(s?.v||1)]));
       }
     }
-    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',!!f.houseShell,f.material==='glass'?f.win:null);
+    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',f.clubShell?'club':!!f.houseShell,f.material==='glass'?f.win:null);
     WorldEnv3D.registerWindows(parent,windows);
     WorldEnv3D.registerFixtures(parent,faces.filter(f=>f.points&&f.material==='lamp'&&f.fixture).map(f=>f.fixture));
     treeList.forEach(([x,y,w,h,style,depth=w],i)=>{
@@ -418,7 +420,7 @@ function graphicsFrame(terrain,quick,display,visible){
         };
         mat.customProgramCacheKey=()=>'lit-windows';
       }
-      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell)mesh.userData.houseShell=true;parent.add(mesh);
+      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell===true)mesh.userData.houseShell=true;if(b.shell==='club')mesh.userData.clubShell=true;parent.add(mesh);
     }
   }
   // Swap in a new yard layer and repaint only the ground tiles the old or new yard touches.

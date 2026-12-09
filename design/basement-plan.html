@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finished Basement Plan</title>
+<meta name="claude:search" content="A proposed finished-basement floor plan drawn to scale over an unfinished foundation with steel posts and dropped beams. A toggle switches between the as-built basement and the proposed rooms, and tables list every room's size and how each post is hidden or used. Reads like an architect's design sheet: a scaled plan, a room schedule and build notes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design proposal a homeowner takes to a builder
+   IDEA an architect's plan sheet: scaled linework, a room schedule, notes in the margin
+   PICTURE the basement plan to scale, posts numbered in red, toggled between as built and proposed
+   COLOUR white sheet, near-black linework, concrete grey, pine for beams, red for posts, soft room tints
+   TYPE IBM Plex Sans Condensed on the drawing, IBM Plex Sans for text
+   LAYOUT title and finding across the top, the plan full width under it, schedules in two columns below; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141618);--ink:light-dark(#1c1e21,#e9e7e3);--mute:light-dark(#5b6067,#a5a9af);--rule:light-dark(#dcd8d1,#33373c);--conc:light-dark(#8f8b84,#6e6a64);--wall:light-dark(#25272b,#dcd9d3);--live:light-dark(#f6e5c3,#3b3122);--sleep:light-dark(#d8e6f3,#21303f);--wet:light-dark(#cfece3,#1c3530);--work:light-dark(#efe1d6,#3a2c24);--media:light-dark(#e2def4,#2a2740);--store:light-dark(#ebe9e4,#26282b);--circ:light-dark(#faf8f4,#1a1c1f);--pine:light-dark(#c38a37,#d9a85b);--post:light-dark(#cf3228,#ff6b5e);--duct:light-dark(#7a8794,#8d9aa6);--mill:light-dark(#9c6b30,#c79250);--well:light-dark(#2e7fbf,#6cb6ef)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;max-width:20ch}
+h2{font-size:22px;line-height:1.2;letter-spacing:-.01em;margin:0 0 10px}
+p{margin:0 0 12px;max-width:70ch}
+.lede{font-size:17px;max-width:72ch}
+.figs{display:flex;flex-wrap:wrap;gap:10px 28px;margin:18px 0 0;padding:0;list-style:none}
+.figs b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.02em}
+.figs span{color:var(--mute);font-size:14px}
+.head{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:22px 0 10px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;padding:3px;background:var(--circ)}
+.seg button{font:600 15px "IBM Plex Sans",sans-serif;color:var(--ink);background:none;border:0;border-radius:6px;min-height:40px;padding:0 16px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:2px solid var(--well);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin:0;padding:0;list-style:none}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;border:1px solid var(--rule)}
+.sheet{border:1px solid var(--rule);border-radius:10px;background:var(--bg);overflow:hidden}
+.fig{position:relative;width:100%;aspect-ratio:57/53;max-height:min(92vh,1080px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;paint-order:stroke;stroke-linejoin:round}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:36px 48px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;border-bottom:1px solid var(--ink);padding:6px 8px 6px 0}
+td{border-bottom:1px solid var(--rule);padding:8px 8px 8px 0;vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;font:600 13px "IBM Plex Sans Condensed",sans-serif;color:#fff;background:var(--post);padding:0 5px}
+.rt{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:5px;font:600 13px "IBM Plex Sans Condensed",sans-serif;border:1px solid var(--rule)}
+.nw{white-space:nowrap}
+ul.plain{margin:0;padding-left:20px;max-width:72ch}
+ul.plain li{margin:0 0 8px}
+.foot{border-top:1px solid var(--rule);color:var(--mute);font-size:14px}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 6px 6px 0}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:13px;flex:none}.stack td.n{text-align:right}}
+@media(prefers-reduced-motion:no-preference){#plan g.prop{transition:opacity .35s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="band"><div class="wrap head">
+  <h1>A finished basement where no post stands alone</h1>
+  <p class="lede">Put the new walls under the three beam lines and between the two duct trunks, and the nine posts stop getting in the way. Six end up inside walls, two become the ends of a media built-in, and one stays in the storage room. That leaves room for a guest suite, family room, game area, office, wet bar, a full bath on the rough-in and a media room, with the mechanicals and storage kept unfinished.</p>
+  <ul class="figs">
+    <li><b id="fFin">…</b><span>sq ft finished</span></li>
+    <li><b id="fUn">…</b><span>sq ft storage and mechanical</span></li>
+    <li><b>0 of 9</b><span>posts standing free in a room</span></li>
+    <li><b>2</b><span>egress windows, both in living space</span></li>
+  </ul>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="bar">
+    <div class="seg" role="group" aria-label="Plan view">
+      <button id="bProp" aria-pressed="true">Proposed</button>
+      <button id="bBuilt" aria-pressed="false">As built</button>
+    </div>
+    <ul class="legend">
+      <li><i style="background:var(--post)"></i>Post (numbered)</li>
+      <li><i style="background:var(--pine)"></i>Dropped LVL beam</li>
+      <li><i style="background:var(--duct)"></i>Duct trunk / chase</li>
+      <li><i style="background:var(--wall)"></i>New wall</li>
+      <li><i style="background:var(--mill)"></i>Built-in</li>
+    </ul>
+  </div>
+  <div class="sheet"><div class="fig"><svg id="plan" role="img" aria-label="Scaled basement plan with proposed rooms, numbered posts, beams and duct trunks"></svg></div></div>
+  <p class="note">North is up. Drawn to scale from the A-050 foundation plan (builder set 8/12/2026). Room sizes are inside the walls, ±3 in. Light grey shapes are furniture to show fit.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>Every post has a job</h2>
+    <p>Posts are numbered on the plan. All are 3½" steel columns except 7, which is wood.</p>
+    <div class="scroll"><table class="stack" id="tPosts"><thead><tr><th>Post</th><th>Where</th><th>What happens to it</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <div>
+    <h2>Room schedule</h2>
+    <p>Rooms are measured inside the walls and total <span id="fTot" class="nw">…</span>. Add the stair (<span id="fStair" class="nw">…</span>) and the footprint of the walls (<span id="fWalls" class="nw">…</span>) and you get the inside of the foundation, <span id="fIn" class="nw">…</span>, within about 4 sq ft of the 1,897.9 sq ft on the plan's area schedule.</p>
+    <div class="scroll"><table class="stack" id="tRooms"><thead><tr><th>#</th><th>Room</th><th>Size</th><th class="n">Sq ft</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>Beams and ducts land on walls or bulkheads</h2>
+    <ul class="plain">
+      <li><b>Beam 1</b> (13'-6¾" from the north wall) carries the office's north wall and the media built-in. From post 2 east to the suite it is boxed as a bulkhead that marks off the family room from the game area.</li>
+      <li><b>Beam 2</b> runs inside the mechanical room, then above the bar as one boxed bulkhead with the return-air duct, then inside the suite's south wall and the stair wall.</li>
+      <li><b>Beam 3</b> sits over the bath and closet wall, then crosses the alcove as a cased header.</li>
+      <li>The <b>flush LVL</b> by the stair hangs no lower than the joists, so the media room's west wall goes under it with nothing to box.</li>
+      <li>The <b>two duct trunks</b> have a 4" gap between them. The mechanical room's north wall goes in that gap, so the south trunk is hidden in the mechanical room and the north trunk becomes a single bulkhead along the game area and office.</li>
+      <li>The <b>return-air chase</b> at the east end of the bar is framed as a short wing wall starting at post 6, so it looks like it belongs there.</li>
+    </ul>
+    <p class="note">Ceilings come out at about 8'-8" (drywall on the joists), and about 7'-6" to 7'-8" under beams and bulkheads. The plan marks the duct zone "verify in field", so measure before ordering anything tall. Code allows 7'-0" in habitable rooms, with beams and ducts allowed down to 6'-4" in basements (IRC R305.1).</p>
+  </div>
+  <div>
+    <h2>Why it is arranged this way</h2>
+    <ul class="plain">
+      <li><b>Bedroom on the east window.</b> A basement bedroom needs an egress window. The east one gives a 17' × 12' room, and its west wall lines up with posts 3 and 6, so both disappear. The west window stays with the family room, the room used most in daylight.</li>
+      <li><b>Bath on the rough-in.</b> The drains are already under the slab at the south pocket, so the bath stays exactly where it is drawn. The wet bar backs onto the same wall to share supply and drain.</li>
+      <li><b>Mechanicals stay put.</b> Furnace, water heater, softener, ERV and floor drain are already together in the southwest. One room keeps them, and is big enough to also be the main storage room. Its 3'-0" door faces the bar, not the family room.</li>
+      <li><b>The stairs land in the middle.</b> You step off facing west into the hall, with the suite to the right, the bar ahead and the media room behind. Every room is reached without walking through another.</li>
+      <li><b>Quiet next to quiet.</b> The stair and the hall sit between the media room and the bedroom. The office is tucked behind the media built-in.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap cols">
+  <div>
+    <h2>Other ways to use the same walls</h2>
+    <ul class="plain">
+      <li><b>Media room as a home gym:</b> 139 sq ft with no window to worry about. Use rubber flooring and keep the sump access door.</li>
+      <li><b>Guest suite as a playroom:</b> leave its west wall out and the wrapped posts 3 and 6 become a cased opening to the family room.</li>
+      <li><b>Office as a bunk nook or craft room:</b> it is about 8½' × 8', behind the TV wall.</li>
+      <li><b>Bedroom in the northwest instead:</b> possible on the west window, but it would only be 8'-9" wide between the wall and the post line, and it would take the family room's daylight. Not recommended.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Before you build</h2>
+    <ul class="plain">
+      <li>Confirm the bath rough-in is in your contract. A-050 draws it dashed, but it is not on the list of selected options.</li>
+      <li>The sump is in the southeast corner on A-050. The plan keeps it behind its own access door in the media room.</li>
+      <li>Measure ceiling heights under the beams and trunks before you frame.</li>
+      <li>Plan smoke alarms in the bedroom and hall and a CO alarm near the bedroom. Frame against the foam the plan calls for, and get a permit.</li>
+      <li>Ask the builder to price their own finished-basement option (A-100) for comparison. Its partition by the stair is on the same line as this plan's media-room wall.</li>
+    </ul>
+  </div>
+</div></section>
+
+<footer class="band foot"><div class="wrap">Design proposal drawn over the Birchwood 2.0 A-050 foundation plan and the A-100 redlines (builder set 8/12/2026). Not a construction drawing. Sizes inside the walls, ±3 in.</div></footer>
+
+<script>
+{
+const FOUND_OUT=[[12,0],[44,0],[44,8],[62,8],[62,34.54],[63.336,34.54],[63.336,49],[50.876,49],[50.876,44.332],[44.336,44.332],[44.336,49.332],[32,49.332],[32,36],[12,36]];
+const FOUND_IN=[[12.668,.668],[43.336,.668],[43.336,8.668],[61.336,8.668],[61.336,35.208],[62.668,35.208],[62.668,48.332],[51.544,48.332],[51.544,43.5],[43.5,43.5],[43.5,48.332],[32.668,48.332],[32.668,35.332],[12.668,35.332]];
+const WINDOWS=[[12,4.6,12.668,8.6],[61.336,11.428,62,15.428]];
+const POSTS=[
+  [1,21.42,14.23,'Beam 1, west','West end of the media built-in, wrapped as an 8" square column. Also the office corner.'],
+  [2,30.17,14.23,'Beam 1, middle','East end of the media built-in, wrapped to match post 1.'],
+  [3,43.92,14.23,'Beam 1, east','Inside the guest bedroom\'s west wall (2x6, furred ¾" on the bedroom side).'],
+  [4,23.08,26.77,'Beam 2, west','Left bare in the mechanical and storage room. Nothing to finish.'],
+  [5,33.50,26.77,'Beam 2','Inside the mechanical room\'s east wall.'],
+  [6,43.92,26.77,'Beam 2','At the corner of the guest suite. The return-air chase wall starts here.'],
+  [7,50.31,26.77,'Beam 2, stair (wood)','At the end of the stair wall, inside the suite\'s south wall.'],
+  [8,41.67,36.85,'Beam 3','East end of the wet bar, inside the wall between the bath and the closet.'],
+  [9,51.40,36.81,'Beam 3 / flush LVL','Inside the media room\'s west wall, under the flush LVL.']];
+const BEAMS=[[12.67,14.08,44.06,14.38],[12.67,26.62,52.46,26.92],[32.67,36.69,51.25,36.98]];
+const FLUSH=[51.25,34.33,51.54,43.5];
+const SOFFITS=[[13.1,20.58,58.9,22.58],[13.1,22.91,58.9,24.91]];
+const RETURN=[[28.7,26.7,43.9,27.7],[28.7,27.7,30.4,30.1],[42.7,27.7,43.9,32.5]];
+const STAIRW=[[50.25,26.54,61.336,27],[50.25,30.33,57.75,30.62],[50.25,34.06,59.32,34.53],[61.044,27,61.336,34.06],[20.96,34.71,28.96,35.17]];
+const MECH=[{b:[28.8,23.4,30.4,25.8],t:'Furnace'},{c:[26.4,33.7,1.05],t:'WH'},{c:[23.5,33.4,.7],t:'WS'},{c:[21.9,33.5,.65]},{b:[29.8,33.8,31.7,35],t:'ERV'},{c:[26.8,24.15,.25]},{c:[61.18,46.8,.95],t:'Sump'},{b:[28.84,29.64,29.84,30.48]},{b:[42.77,32.14,43.77,32.98]}];
+// proposed
+const ROOMS=[
+  [1,'Family room','Family','live',[[12.67,.67,43.34,14.23]],'Lounge faces the media built-in; west egress window. Northeast corner holds a game table.'],
+  [2,'Game area','Game','live',[[21.62,14.43,43.34,22.55]],'Open to the family room behind the built-in; bar ledge on its back.'],
+  [3,'Office','Office','work',[[12.67,14.43,21.22,22.55]],'Door from the game area.'],
+  [4,'Bar and lounge','Bar','live',[[33.7,22.55,43.34,36.63],[32.67,35.53,33.7,36.63]],'Wet bar on the bath wall, ends at post 8.'],
+  [5,'Guest bedroom','Bedroom','sleep',[[44.15,8.67,61.336,20.4]],'East egress window; posts 3 and 6 inside its walls.'],
+  [6,'Walk-in closet','WIC','sleep',[[52.2,20.8,61.336,26.54]],'Under the duct trunks, where low ceiling doesn\'t matter.'],
+  [7,'Suite entry','Entry','sleep',[[44.15,20.8,51.8,26.54]],'Linen cabinet; door from the hall.'],
+  [8,'Hall and alcove','Hall','circ',[[43.92,26.99,50.25,34.53],[43.7,34.53,51.2,43.5]],'Where the stair lands; the alcove can take a coffee bar or a kids\' nook.'],
+  [9,'Full bath','Bath','wet',[[32.67,37.03,38.8,48.332]],'On the existing rough-in: vanity, toilet, 5\' shower.'],
+  [10,'Media room','Media','media',[[51.6,34.53,59.32,48.332],[59.32,35.208,62.668,45]],'No windows; sump closet in the corner, under-stair storage off the north wall.'],
+  [11,'Mechanical and storage','Mech + storage','store',[[12.67,22.95,33.3,35.332]],'Unfinished. Furnace, water heater, softener, ERV, floor drain, post 4.'],
+  [12,'Storage closet','Closet','store',[[39.2,37.03,43.3,48.332]],'Unfinished.'],
+  [13,'Under-stair storage','','store',[[51.3,30.62,57.75,34.06]],'Unfinished.'],
+  [14,'Sump closet','','store',[[59.4,45.4,62.668,48.332]],'Access to the sump pit.']];
+const SIZE={8:'6\'-4" hall, 7\'-6" × 9\'-0" alcove',10:'11\'-1" × 13\'-10"'};
+const STAIR_AREA=(61.336-50.25)*(34.53-26.54)-(57.75-51.3)*(34.06-30.62);
+const WALLS=[[43.5,8.668,44.15,26.99],[43.5,26.55,50.25,26.99],[43.92,20.4,61.336,20.8],[51.8,20.8,52.2,26.54],[12.668,22.55,33.7,22.95],[33.3,22.55,33.7,35.53],[32.668,35.13,33.7,35.53],[21.22,14.03,21.62,22.55],[12.668,14.03,21.62,14.43],[42.7,26.99,43.92,33],[32.668,36.63,43.5,37.03],[38.8,37.03,39.2,48.332],[43.3,37.03,43.7,43.5],[51.2,34.53,51.6,43.5],[59,45,62.668,45.4],[59,45,59.4,48.332]];
+// door: hinge x,y; along dx,dy (unit); swing sx,sy (unit); width; wall thickness
+const DOORS=[[45,26.77,1,0,0,-1,2.67],[44.6,20.6,1,0,0,-1,2.67],[55.5,20.6,1,0,0,1,2.5],[21.42,17.2,0,1,-1,0,2.5],[33.5,31,0,1,-1,0,3],[33.8,36.83,1,0,0,1,2.33],[43.5,37.7,0,1,-1,0,2.5],[51.4,38.6,0,1,1,0,2.67],[52.4,34.3,1,0,0,-1,2.2],[60,45.2,1,0,0,1,2]];
+const BUILTINS=[[21.42,13.55,30.17,14.43,'Media wall'],[36.5,34.6,41.67,36.63,'Wet bar'],[44.15,23.5,45.6,26.4,''],[38.0,37.6,38.8,40.3,'']];
+const COLS=[[21.42,14.23],[30.17,14.23]];
+const FURN=[{r:[20.6,2.9,31,5.9]},{r:[20.6,5.9,23.4,10.3]},{r:[24.3,7.4,28.6,9.6]},{c:[37.4,7.1,2.1]},{c:[37.4,18.4,1.9]},{r:[44.3,12.1,50.9,17.1]},{r:[44.3,10.5,45.8,12]},{r:[44.3,17.2,45.8,18.7]},{r:[12.95,15.3,15.2,20.6]},{c:[38.7,29.6,1.4]},{r:[52.6,37.6,58.6,39.9]},{r:[52.6,41.2,58.6,43.5]},{r:[52.4,47.7,58.9,48.1]},{r:[33.1,43.9,38.6,48.1]},{c:[37.3,42.7,.75]},{r:[22.2,14.6,29.4,15.6]}];
+const area=r=>r.reduce((s,q)=>s+(q[2]-q[0])*(q[3]-q[1]),0);
+const ftin=v=>{let f=Math.floor(v+1e-6),i=Math.round((v-f)*12);if(i===12){f++;i=0;}return f+"'-"+i+'"';};
+const dims=r=>{const q=r[0];return ftin(q[2]-q[0])+' × '+ftin(q[3]-q[1]);};
+const finished=ROOMS.filter(r=>r[3]!=='store').reduce((s,r)=>s+area(r[4]),0);
+const unfinished=ROOMS.filter(r=>r[3]==='store').reduce((s,r)=>s+area(r[4]),0);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+document.getElementById('fFin').textContent=fmt(Math.round(finished/10)*10);
+document.getElementById('fUn').textContent=fmt(Math.round(unfinished/10)*10);
+const inner=Math.abs(FOUND_IN.reduce((s,p,i)=>{const q=FOUND_IN[(i+1)%FOUND_IN.length];return s+p[0]*q[1]-q[0]*p[1];},0))/2;
+document.getElementById('fTot').textContent=fmt(finished+unfinished)+' sq ft';
+document.getElementById('fStair').textContent=fmt(STAIR_AREA)+' sq ft';
+document.getElementById('fWalls').textContent=fmt(inner-finished-unfinished-STAIR_AREA)+' sq ft';
+document.getElementById('fIn').textContent=fmt(inner)+' sq ft';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+document.querySelector('#tPosts tbody').innerHTML=POSTS.map(p=>`<tr><td><span class="tag">${p[0]}</span></td><td>${esc(p[3])}</td><td>${esc(p[4])}</td></tr>`).join('');
+document.querySelector('#tRooms tbody').innerHTML=ROOMS.map(r=>`<tr><td><span class="rt" style="background:var(--${r[3]})">${r[0]}</span></td><td><b>${esc(r[1])}</b><br><span style="color:var(--mute);font-size:14px">${esc(r[5])}</span></td><td class="nw">${SIZE[r[0]]||dims(r[4])}</td><td class="n">${fmt(area(r[4]))}</td></tr>`).join('');
+
+const svg=document.getElementById('plan');
+const X0=9.2,Y0=-2.6,PW=56.6,PH=53;
+let mode='prop';
+const pts=a=>a.map(p=>p.join(',')).join(' ');
+const rect=(q,a)=>`<rect x="${q[0]}" y="${q[1]}" width="${q[2]-q[0]}" height="${q[3]-q[1]}" ${a}/>`;
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const k=Math.min(W/PW,H/PH),ox=(W-PW*k)/2-X0*k,oy=(H-PH*k)/2-Y0*k;
+  const fs=px=>(px/k).toFixed(3),sw=px=>`stroke-width="${(px/k).toFixed(3)}"`;
+  const small=k<9.5,tiny=k<7;
+  const prop=mode==='prop';
+  let s=`<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width=".7" height=".7" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2=".7" stroke="var(--duct)" stroke-width=".12"/></pattern></defs><g transform="translate(${ox.toFixed(2)},${oy.toFixed(2)}) scale(${k.toFixed(4)})">`;
+  // slab
+  s+=`<polygon points="${pts(FOUND_IN)}" fill="${prop?'var(--circ)':'var(--store)'}"/>`;
+  // rooms
+  s+=`<g class="prop" style="opacity:${prop?1:0}">`+ROOMS.map(r=>r[4].map(q=>rect(q,`fill="var(--${r[3]})"`)).join('')).join('')+`</g>`;
+  // soffits and return duct
+  s+=SOFFITS.concat(RETURN).map(q=>rect(q,`fill="url(#hatch)" opacity="${prop?.55:.9}"`)).join('');
+  // beams
+  s+=BEAMS.map(q=>rect(q,`fill="var(--pine)" opacity="${prop?.55:.95}"`)).join('');
+  s+=rect(FLUSH,`fill="none" stroke="var(--pine)" ${sw(1.5)} stroke-dasharray="${fs(5)} ${fs(3)}"`);
+  // foundation
+  s+=`<path d="M${pts(FOUND_OUT)}Z M${pts(FOUND_IN)}Z" fill="var(--conc)" fill-rule="evenodd"/>`;
+  s+=WINDOWS.map(q=>rect(q,`fill="var(--bg)" stroke="var(--well)" ${sw(2)}`)).join('');
+  // existing framed walls, stair treads
+  s+=STAIRW.map(q=>rect(q,`fill="var(--wall)"`)).join('');
+  for(let x=51.3;x<57.7;x+=.806)s+=`<line x1="${x}" y1="27" x2="${x}" y2="30.33" stroke="var(--mute)" ${sw(.8)}/><line x1="${x}" y1="30.62" x2="${x}" y2="34.06" stroke="var(--mute)" ${sw(.8)} opacity=".5"/>`;
+  s+=`<line x1="57.75" y1="27" x2="57.75" y2="34.06" stroke="var(--mute)" ${sw(.8)}/>`;
+  // mechanicals
+  s+=MECH.map(m=>{let o=m.b?rect(m.b,`fill="var(--bg)" stroke="var(--mute)" ${sw(1)}`):`<circle cx="${m.c[0]}" cy="${m.c[1]}" r="${m.c[2]}" fill="var(--bg)" stroke="var(--mute)" ${sw(1)}/>`;
+    if(m.t&&!tiny){const c=m.b?[(m.b[0]+m.b[2])/2,(m.b[1]+m.b[3])/2]:m.c;o+=`<text x="${c[0]}" y="${c[1]}" dy=".35em" text-anchor="middle" font-size="${fs(m.t.length>4?10:11)}" fill="var(--mute)" stroke="var(--bg)" stroke-width="${fs(2)}">${m.t}</text>`;}return o;}).join('');
+  // proposed layer
+  let p='';
+  p+=FURN.map(f=>f.r?rect(f.r,`fill="none" stroke="var(--mute)" ${sw(.9)} opacity=".55"`):`<circle cx="${f.c[0]}" cy="${f.c[1]}" r="${f.c[2]}" fill="none" stroke="var(--mute)" ${sw(.9)} opacity=".55"/>`).join('');
+  p+=BUILTINS.map(b=>rect(b,`fill="var(--mill)"`)).join('');
+  p+=COLS.map(c=>rect([c[0]-.36,c[1]-.36,c[0]+.36,c[1]+.36],`fill="var(--mill)" stroke="var(--wall)" ${sw(1)}`)).join('');
+  p+=WALLS.map(q=>rect(q,`fill="var(--wall)"`)).join('');
+  p+=DOORS.map(([hx,hy,dx,dy,sx,sy,w])=>{
+    const gx=hx+dx*w,gy=hy+dy*w,t=.36;
+    const g=dx?[hx,hy-t,gx,hy+t]:[hx-t,hy,hx+t,gy];
+    const ex=hx+sx*w,ey=hy+sy*w,sweep=(dx*sy-dy*sx)>0?1:0;
+    return rect([Math.min(g[0],g[2]),Math.min(g[1],g[3]),Math.max(g[0],g[2]),Math.max(g[1],g[3])],`fill="var(--circ)"`)+
+      `<line x1="${hx}" y1="${hy}" x2="${ex}" y2="${ey}" stroke="var(--wall)" ${sw(1.4)}/><path d="M${gx},${gy} A${w},${w} 0 0 ${sweep} ${ex},${ey}" fill="none" stroke="var(--wall)" ${sw(.8)} stroke-dasharray="${fs(3)} ${fs(2)}"/>`;
+  }).join('');
+  // labels
+  const lab=(x,y,t,px,wt,col)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs(px)}" font-weight="${wt}" fill="${col||'var(--ink)'}" stroke="var(--bg)" stroke-width="${fs(3)}">${esc(t)}</text>`;
+  const spot={1:[17.2,11.6],2:[27,19.2],3:[17.3,21],4:[38.5,24.4],5:[53.4,16.7],6:[57,23.4],7:[48,22.6],8:[47.2,40.8],9:[35.5,40.9],10:[56.4,46.4],11:[23,29.4],12:[41.2,45.6]};
+  for(const r of ROOMS){const at=spot[r[0]];if(!at)continue;
+    const q=r[4][0],wpx=(q[2]-q[0])*k,name=small?r[2]:r[1],need=name.length*13*.5;
+    const shortFits=r[2]&&r[2].length*13*.5<=wpx-8;
+    if(tiny||need>wpx-8){p+=lab(at[0],at[1],!tiny&&!small&&shortFits?r[2]:String(r[0]),13,600);continue;}
+    p+=lab(at[0],at[1],name,small?13:15,600);
+    if(!small&&r[0]!==8)p+=lab(at[0],at[1]+16/k,r[0]===4||r[0]===10?fmt(area(r[4]))+' sq ft':dims(r[4]),12,400,'var(--mute)');}
+  if(!small){p+=lab(25.8,13.2,'TV',11,600,'var(--bg)').replace('stroke="var(--bg)"','stroke="none"');p+=lab(49.6,28.7,'Stair up',12,400,'var(--mute)');}
+  s+=`<g class="prop" style="opacity:${prop?1:0}">${p}</g>`;
+  // as-built labels and key dimension
+  let a='';
+  if(!prop){
+    a+=lab(28,8,'Unfinished basement',small?13:16,600,'var(--mute)');
+    if(!small){a+=lab(33,21.9,'Duct trunks',12,400,'var(--mute)');a+=lab(36,36.2,'Bath rough-in',12,400,'var(--mute)');}
+  }
+  // dimension: north wall to beam 1 and beam 2 (at x 11)
+  const dx=10.4,tick=y=>`<line x1="${dx-.35}" y1="${y}" x2="${dx+.35}" y2="${y}" stroke="var(--ink)" ${sw(1)}/>`;
+  a+=`<line x1="${dx}" y1=".668" x2="${dx}" y2="26.77" stroke="var(--ink)" ${sw(1)}/>`+tick(.668)+tick(14.23)+tick(26.77);
+  if(!tiny){const vt=(y,t)=>`<text transform="translate(${dx-.55},${y}) rotate(-90)" text-anchor="middle" font-size="${fs(12)}" fill="var(--ink)" stroke="var(--bg)" stroke-width="${fs(3)}">${t}</text>`;a+=vt(7.45,"13'-6¾\"")+vt(20.5,"12'-6½\"");}
+  s+=a;
+  // posts on top
+  s+=POSTS.map(([n,x,y])=>{const r=Math.max(.3,4/k),br=Math.max(.55,9/k),bx=x+br+r*.6,by=y-br-r*.6;
+    return rect([x-r,y-r,x+r,y+r],`fill="var(--post)" stroke="var(--bg)" ${sw(1)}`)+`<circle cx="${bx}" cy="${by}" r="${br}" fill="var(--post)" stroke="var(--bg)" ${sw(1.5)}/><text x="${bx}" y="${by}" dy=".36em" text-anchor="middle" font-size="${fs(12)}" font-weight="600" fill="#fff">${n}</text>`;}).join('');
+  s+=`<text x="${X0+.4}" y="${Y0+1.2}" font-size="${fs(12)}" fill="var(--mute)" stroke="none">N ↑</text></g>`;
+  svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+const setMode=m=>{mode=m;document.getElementById('bProp').setAttribute('aria-pressed',m==='prop');document.getElementById('bBuilt').setAttribute('aria-pressed',m!=='prop');draw();};
+document.getElementById('bProp').addEventListener('click',()=>setMode('prop'));
+document.getElementById('bBuilt').addEventListener('click',()=>setMode('built'));
+}
+</script>
+</body>
+</html>
