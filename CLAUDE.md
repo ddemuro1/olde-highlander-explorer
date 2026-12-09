@@ -65,3 +65,5 @@ estimated items in `site/js/sources.js` when it settles them.
   lengths, timing grades, serve grades and how points end; use it to check gameplay tuning before publishing.
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
   should win about half its points (rookie/rookie and club/club are near 48%).
+  `node tools/pickleball-shots.js` checks the flight model (spin lands on target, bounces, net clearance) and
+  the special shots (third-shot drop, reset, around the post, Erne); run it after touching the physics.
