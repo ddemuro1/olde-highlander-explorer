@@ -67,3 +67,10 @@ estimated items in `site/js/sources.js` when it settles them.
   should win about half its points (rookie/rookie and club/club are near 48%).
   `node tools/pickleball-shots.js` checks the flight model (spin lands on target, bounces, net clearance) and
   the special shots (third-shot drop, reset, around the post, Erne); run it after touching the physics.
+- Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
+  by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
+  capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
+  `view=talk:<persona>` opens a conversation in check mode. The artifact must declare `{sample:{}}` for AI replies.
+- What neighbors know about the time of year and Oconomowoc is `site/data/local-calendar.js`: seasons and recurring
+  events by month (worded "usually", so they stay true), plus dated news items that show only near their dates. Dated
+  items need refreshing every month or two (sources are listed at the top of the file); past ones can be deleted.
