@@ -753,6 +753,7 @@ function drawScene(preview=moving3D) {
     ground(frontageBed,'#73925a');
     for(const ring of socialParking.buffers)ground(ring,'#7e9c67');
     for(const ring of parkingSurfaces)ground(ring,parkingPaint,parkingEdge);
+    ground(socialBank,'#7e9c67');
     if(layers.streets)drawPavement(socialParkingTiles.entrances,parkingPaint);
     drawPavement(socialParkingTiles.service,parkingPaint);
     drawPavement(socialParkingTiles.dropoff,'#8f9390');

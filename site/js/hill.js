@@ -8,7 +8,7 @@ const hillColors={turf:'#8fb571',golf:'#89b073',gravel:'#c9c2ae',slideTurf:'#5e9
 // The "General Walking Corridor" routes on exhibit EHA1.1 (dashed bands on natural grass, not a paved surface):
 // down the east side of the aerial trek, along the lane between the bounce pillows and the games, and around the
 // toddler area. Centerlines traced by eye from the sheet and checked against it in the same registration as the
-// rest of the hill (within a few feet); the 14 ft width and the mown finish are illustrative.
+// rest of the hill (within a few feet); the 14 ft width and the worn stone-dust finish are illustrative (the sheet shows natural grass; the tint only makes the routes readable).
 const hillCorridorWidth=14;
 const hillCorridors=[
   [[863.8,1261.1],[871.6,1287.8],[880.3,1314.4],[888,1334.6],[893.8,1350.2]],
@@ -23,10 +23,12 @@ function hillStrip([a,b],width){
   return [[start[0]-uy*h,start[1]+ux*h],[end[0]-uy*h,end[1]+ux*h],[end[0]+uy*h,end[1]-ux*h],[start[0]+uy*h,start[1]-ux*h]];
 }
 const hillWalkStrips=hillCorridors.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],hillCorridorWidth)));
-hillColors.walkway='#a6c987';
+hillColors.walkway='#dbd0ae';hillColors.walkwayEdge='#a59a78';
+const hillWalkEdges=hillCorridors.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],hillCorridorWidth+2.4)));
 // Ground finishes, back to front. The 2D map and both 3D renderers share this list.
 const hillSurfaces=[
   [hillSite.fence,hillColors.turf],[hillSite.golfArea,hillColors.golf],
+  ...hillWalkEdges.map(strip=>[strip,hillColors.walkwayEdge]),
   ...hillWalkStrips.map(strip=>[strip,hillColors.walkway]),
   [hillSite.slidePark,hillColors.slideTurf],[hillSite.checkIn.turf,hillColors.slideTurf],
   [hillSite.trek.pad,hillColors.gravel],[hillSite.climb.pad,hillColors.gravel],

@@ -106,8 +106,10 @@ const slideBlue='#237ac1';
 const socialParking=social.parkingDetails;
 const parkingPaint='#666f71',parkingEdge='#c4c5b5',plantBed='#72915d';
 const parkingSurfaces=[social.plan.northParking,social.plan.eastParking];
+// The grass bank between the two lots on C1.1 (a retaining wall on each side), painted over the lots' edges.
+const socialBank=[[1138.9,1169.5],[1138.9,1106.2],[1171.7,1117.9],[1204.5,1129.6],[1237.4,1143.7],[1265.5,1160.0],[1296.0,1188.2],[1303.0,1199.9],[1274.9,1202.2],[1251.4,1190.5],[1223.3,1171.8],[1190.5,1160.1],[1150.6,1156.8]];
 const siteMarkings=socialParking.markings.filter(points=>points.every(point=>
-  parkingSurfaces.some(ring=>inside(point,ring))&&!socialParking.islands.some(ring=>inside(point,ring))));
+  parkingSurfaces.some(ring=>inside(point,ring))&&!socialParking.islands.some(ring=>inside(point,ring))&&!inside(point,socialBank)));
 // Use the C1.1 driveway locations and tie the aprons into the
 // coarser Snyder Way centerline in the neighborhood model.
 const socialStreetEdges=G.community.roads.filter(road=>road.name==='Snyder Way').flatMap(road=>openEdges(road.path));
@@ -139,7 +141,15 @@ const socialConcrete=[
   [[1107.73,1046],[1111.2,1013.48],[1102.48,1008.45],[1104.27,990.24],
     [1117.04,986.12],[1117.97,953.65],[1136.74,961.1],[1129.41,1040.41]],
   [[1068.32,963.63],[1067.91,933.79],[1044.29,918.64],[1042.24,901.8],
-    [1079.83,915.4],[1084.82,962.04]]
+    [1079.83,915.4],[1084.82,962.04]],
+  // Traced from the speckled concrete on C1.1, in the frame that fits the building outline (within about 5 ft):
+  // the front plaza along the south face with its ADA stalls, the concrete patio, the walk along the north edge of the
+  // west lot, and the two short walks from the service road to the building's west wall.
+  [[1113.2,1205.9],[1106.1,1178.9],[1105.6,1161.3],[1115.8,1024.2],[1118.1,928.1],[1128.2,928.1],[1129.9,951.5],[1122.9,1005.4],[1138.8,1007.8],[1142.3,1033.5],[1141.7,1120.3],[1139.4,1195.3],[1134.3,1205.8]],
+  [[1074.4,1024.2],[1070.8,962.1],[1082.5,960.9],[1114.2,975.0],[1115.4,1024.2]],
+  [[1123.1,1291.4],[1113.2,1205.9],[1134.3,1205.8],[1136.6,1268.0],[1129.6,1293.8]],
+  [[919.6,1275.1],[919.5,1237.6],[935.0,1237.6],[936.5,1275.1]],
+  [[1025.5,1284.4],[1025.5,1244.6],[1041.4,1244.6],[1041.5,1284.4]]
 ];
 const socialParkingTiles={
   entrances:communityTiles(socialEntrances),
@@ -161,7 +171,7 @@ function showSocialPlans(){
     '<p><a href="https://thesocialoconomowoc.com/" target="_blank" rel="noopener">The Social project website</a> lists the rooftop biergarten, event terrace and Adventure Hill program. Mini golf, the slides, aerial trek, net park, climbing walls, bounce pillows and family games are part of the proposal; only some are playable here.</p>'+
     '<p>July proposal: 282 on-site stalls, including 14 accessible stalls, plus 121 on-street spaces. The two outlined expansion areas account for 224 future stalls.</p>'+
     '<p class="note">LSP1.2 shows a planting strip along the road-facing north edge of the future lot. Its modeled outline follows the planting bed. A continuous raised berm and crest height there remain unverified. Lot lights and mix of open and enclosed blue slides illustrate the proposed uses. Larger-event stage placement is event-specific (packet p. 73).</p><p class="note">The driveway aprons tie into the approximate Snyder Way alignment. Parking stripes, planted islands and screening follow the July sheets. Individual plants, retaining-wall heights and materials are represented approximately. The grass knolls use proposed C2.0A contours.</p>'+
-    '<p class="note"><b>Hill activities.</b> Traced from exhibit EHA1.1, a preliminary drawing (allow about 8 ft): the fence, the aerial trek bays and posts, playground, climbing pad and posts, hill climbing, toddler area, two bounce pillows, game strips, check-in and storage containers, shade tables, slide lanes with their enclosed lengths, platforms and light poles. The three “General Walking Corridor” routes (dashed bands on natural grass) are traced by eye from the same sheet, within a few feet; their width and mown finish are illustrative. Estimated: heights and deck levels. Illustrative: colors, ropes, nets, climbing panels, play equipment, games and furnishings. The July minutes say the slide tubes will be two shades of blue and that smaller items may follow the main ones. The proposed kids’ zip line is not drawn, so it is not shown.</p><p class="note">The hill uses proposed contours up to 978 ft. Meadow colors and approximate woodland cover follow the north and west aerial views. Individual trees are illustrative. The small summit structure is illustrative. The slide ride’s obstacles, thistle tokens, arches and magic carpet are game additions. The purpose of the summit structure is unconfirmed. The Social footprint follows the city site plan. Façade and glazing use published concepts with approximate details.</p><p class="note"><b>Rooftop.</b> Placed from sheet A1.4 in the May 6, 2026 City packet, preliminary and not for construction: deck outline, guard rails, stage, ramp and stairs, restrooms, storage, food and drink room, canopy, stair tower and roof units. The sheet states about 17,906 sq ft of roof area and 1,193 people at tables and chairs; the July parking table lists 1,504 seats. Estimated: wall and canopy heights. Illustrative: the turf and its stripes, tables, seating and games. The sheet calls for a membrane roof with no turf, while the project website rendering shows turf. This view is separate from the HOA clubhouse and pool.</p>');
+    '<p class="note"><b>Hill activities.</b> Traced from exhibit EHA1.1, a preliminary drawing (allow about 8 ft): the fence, the aerial trek bays and posts, playground, climbing pad and posts, hill climbing, toddler area, two bounce pillows, game strips, check-in and storage containers, shade tables, slide lanes with their enclosed lengths, platforms and light poles. The three “General Walking Corridor” routes (dashed bands on natural grass) are traced by eye from the same sheet, within a few feet; their width and the worn stone-dust finish (drawn so the routes read; the sheet shows natural grass) are illustrative. Estimated: heights and deck levels. Illustrative: colors, ropes, nets, climbing panels, play equipment, games and furnishings. The July minutes say the slide tubes will be two shades of blue and that smaller items may follow the main ones. The proposed kids’ zip line is not drawn, so it is not shown.</p><p class="note">The hill uses proposed contours up to 978 ft. Meadow colors and approximate woodland cover follow the north and west aerial views. Individual trees are illustrative. The small summit structure is illustrative. The slide ride’s obstacles, thistle tokens, arches and magic carpet are game additions. The purpose of the summit structure is unconfirmed. The Social footprint follows the city site plan. Façade and glazing use published concepts with approximate details.</p><p class="note"><b>Rooftop.</b> Placed from sheet A1.4 in the May 6, 2026 City packet, preliminary and not for construction: deck outline, guard rails, stage, ramp and stairs, restrooms, storage, food and drink room, canopy, stair tower and roof units. The sheet states about 17,906 sq ft of roof area and 1,193 people at tables and chairs; the July parking table lists 1,504 seats. Estimated: wall and canopy heights. Illustrative: the turf and its stripes, tables, seating and games. The sheet calls for a membrane roof with no turf, while the project website rendering shows turf. This view is separate from the HOA clubhouse and pool.</p>');
   $('showSocial').onclick=()=>{$('dialog').close();focusSocial(false);};
   $('showSocialRoof').onclick=()=>{$('dialog').close();layers.social=true;if(!view3D)toggle3D(true);preset3D('SocialRoof');};
   $('showSocialHill').onclick=()=>{$('dialog').close();focusSocial(true);};
@@ -191,7 +201,7 @@ function socialTileFinishes(tiles){
     [pondOutlines,'#4c7f8b','green'],
     [communityRoadTiles,streetColor,'streets'],
     [[frontageBed],'#73925a'],[socialParking.buffers,'#7e9c67'],
-    [parkingSurfaces,parkingPaint],[socialParkingTiles.entrances,parkingPaint,'streets'],
+    [parkingSurfaces,parkingPaint],[[socialBank],'#7e9c67'],[socialParkingTiles.entrances,parkingPaint,'streets'],
     [socialParkingTiles.service,parkingPaint],[socialParkingTiles.dropoff,'#8f9390'],
     [socialParking.islands,plantBed],[socialParking.accessible,'#506f85'],
     [socialParkingTiles.markings,'#f5f2df','markings'],[socialParkingTiles.future,'#64764d'],
@@ -225,6 +235,7 @@ function drawSocialPlan(){
   poly(frontageBed,'#73925a');
   for(const ring of socialParking.berms)poly(ring,'#91a66c','#7c945f',.7);
   for(const ring of parkingSurfaces)poly(ring,parkingPaint,parkingEdge,1.6);
+  poly(socialBank,'#7e9c67');
   if(layers.streets)for(const {path,width} of socialEntrances)line(path,parkingPaint,width);
   line(socialParking.service,parkingPaint,12);
   line(socialParking.dropoff,'#8f9390',18);
@@ -260,6 +271,11 @@ function drawSocialFeatures(face,terrain,buildingBase,groupRoof){
   for(const {path,height,material} of socialParking.walls){
     const color={ledge:'#aa9b7c',block:'#aba59a',gravity:'#8c8a81'}[material];
     for(const [a,b] of openEdges(path))face([[...a,0],[...b,0],[...b,height],[...a,height]],color,'detail');
+    // A capstone so the wall reads from above instead of as a hairline.
+    for(const [a,b] of openEdges(path)){
+      const length=dist(a,b)||1,nx=(b[1]-a[1])/length*.9,ny=(a[0]-b[0])/length*.9;
+      face([[a[0]-nx,a[1]-ny,height],[b[0]-nx,b[1]-ny,height],[b[0]+nx,b[1]+ny,height],[a[0]+nx,a[1]+ny,height]],'#c2b9a4','detail');
+    }
   }
   const roof=plan.building.map(p=>setHeight(p,wallHeight));
   const roofSurface=face(roof,'#666866','detail');
