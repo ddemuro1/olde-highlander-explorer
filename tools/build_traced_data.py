@@ -166,10 +166,22 @@ def main():
         if door_box:
             walls = carve(walls, corridor); rects = carve(rects, corridor); door_rects = [door_box]
             fp_rects = fp_rects + [corridor + ['f']]
+        # profile for the exterior (context-homes.js drawNeighborHome): garage at x=0, front at y=0, main block set back by `step`
+        profile = None
+        if garage_mask.any() and door_box:
+            gy, gx = np.nonzero(garage_mask)
+            gx0, gx1, gfront = gx.min() * RES, (gx.max() + 1) * RES, (gy.max() + 1) * RES
+            garage_w = (gx1 - gx0) + 2                                 # door plus its jambs and the side walls
+            # the main block's front wall: the most common lowest footprint row outside the garage's columns
+            cols = [c for c in range(nx) if fp[:, c].any() and not (gx0 / RES - 8 <= c <= gx1 / RES + 8)]
+            lows = [int(np.nonzero(fp[:, c])[0].max()) + 1 for c in cols]
+            main_front = (np.bincount(lows).argmax() * RES) if lows else gfront
+            step = max(0.0, gfront - main_front)
+            profile = dict(w=R(W), d=R(H), garage=R(min(garage_w, W - 8)), step=R(min(step, H * .4)), garageRight=bool(gx0 + gx1 > W))
         out[s] = dict(builder=b, tier=r['calibration']['tier'], front=side, w=R(W), h=R(H), garage=r.get('garage_side'),
                       source=r['source']['url'], walls=[[R(v) for v in w[:4]] for w in walls],
                       skin=[[R(v) for v in q[:4]] + [q[4]] for q in rects], doors=[[R(v) for v in q[:4]] for q in door_rects],
-                      fp=[[R(v) for v in q[:4]] for q in fp_rects], rooms=rooms, flags=r.get('flags', []))
+                      fp=[[R(v) for v in q[:4]] for q in fp_rects], profile=profile, rooms=rooms, flags=r.get('flags', []))
         print('%-10s tier %s front %-6s %5.1f x %5.1f walls %3d skin %3d  door %s garage %s' % (
             s, r['calibration']['tier'], side, W, H, len(walls), len(rects), bool(door_rects), bool(garage_mask.any())))
     lot_map = {int(k): v['plan'].lower() for k, v in lots.items() if v['plan'].lower() in out}

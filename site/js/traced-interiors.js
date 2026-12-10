@@ -31,7 +31,7 @@ const TracedInteriors=(()=>{
     if(cached&&cached.home===home)return cached;
     const plan=data.plans[slug];
     const W=plan.w,H=plan.h,wp=home.profile.w,wantSmallX=!home.mirror;
-    const proper=(plan.garage!=='left')===wantSmallX;           // a turn (180°) keeps the plan's handedness; otherwise reflect it
+    const proper=(plan.profile?plan.profile.garageRight:plan.garage!=='left')===wantSmallX;           // a turn (180°) keeps the plan's handedness; otherwise reflect it
     const dx=wantSmallX?0:wp-W;
     // plan (px,py) -> house-local (X,Y) -> world
     const local=(px,py)=>[(proper?W-px:px)+dx,H-py];

@@ -84,3 +84,10 @@ function buildNeighborhoodCatalog(){
       ...neighborhoodFootprints.condos.map(row=>contextAttachedHome(row,'condo'))]
   };
 }
+
+// Plans traced from the builder's floor-plan images (tools/build_traced_data.py) set the exterior's own proportions,
+// so the shell and the walkable interior (js/traced-interiors.js) agree: width, depth, garage width and how far the garage stands forward.
+if(typeof TracedPlans!=='undefined')for(const [slug,plan] of Object.entries(TracedPlans.plans)){
+  const entry=detachedCatalog[slug[0].toUpperCase()+slug.slice(1)],p=plan.profile;
+  if(entry&&p&&!entry.reference)Object.assign(entry,{w:p.w,d:p.d,step:p.step,garage:p.garage});
+}
