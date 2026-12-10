@@ -149,6 +149,14 @@ estimated items in `site/js/sources.js` when it settles them.
   pace and every ball sound is panned and distance-filtered by where the ball is (`activitySound(name,level,pan,nearness)`); the crowd
   gasps at dives and gets, groans at long rallies lost, and a dead ball rattles the fence (`'fence'` event). Replays slow further around
   the deciding hit (`replay.keyAt`).
+- Pool life is `site/js/pool-life.js` (`PoolLife.draw`, called from `drawNeighborhoodActivity` in `residents.js` next to the
+  pool ripples, so it is in the 3D view and the pickleball scenery). It draws lap swimmers, neighbors chatting in the water,
+  inner tubes, a two-player shoot-around at each pool hoop, kids under the splash-pad shower and down the slide, a cannonball
+  jumper, loungers on the chairs and people at the tables. The splash pad's shower pours and its floor jets pulse; the jet spots
+  are a guess. There is no lifeguard at this pool. Everything is a function of the activity clock. `PoolLife.busy()` (0 to 1)
+  comes from WorldEnv: open about 9:30 to 20:30, empty in rain or snow or with snow on the ground (so auto weather in winter
+  keeps it empty), and thinner on cloudy days and in the morning and evening. Placement comes from `amenityModel` (pool rings,
+  `poolProps`, chairs, tables); `PoolLife.layout` shows what it derived. Past 230 ft the figures are simplified.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
