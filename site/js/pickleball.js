@@ -845,7 +845,8 @@ const Pickleball=(()=>{
         const flight=Math.max(.42,safeFlight(b,x,y,.12,shots.drive.spin),flightTime(b,x,y,shots.drive,1)*.8);
         launch(hitter,b,[x,y],shots.drive,1,b.stroke+1,flight,p.index);
         state.ball.replyQuality='weak';state.ball.special='erne';
-        p.dive.saved=true;state.diveSavedAt=state.clock;state.diveSavedBy=hitter;signal('diveSave');
+        p.dive.saved=true;state.diveSavedAt=state.clock;state.diveSavedBy=hitter;
+        state.trick={by:p.index,kind:'erne',at:state.clock,clean:true};signal('diveSave');
         state.returns++;state.streak++;
         state.feedback='Erne!';state.feedbackTime=state.clock+1.3;
         state.message='Erne! Put away from outside the post.';
@@ -858,7 +859,9 @@ const Pickleball=(()=>{
       launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight,p.index);
       if(hitter===0)state.ball.replyQuality='attack';
       p.dive.saved=true;state.rallyDive=hitter===0?'player':'cpu';
-      state.diveSavedAt=state.clock;state.diveSavedBy=hitter;signal('diveSave');
+      state.diveSavedAt=state.clock;state.diveSavedBy=hitter;
+      // Drawn like a trick shot: flash, swoosh and the name over the player (state.trick is drawing only).
+      state.trick={by:p.index,kind:'dive',at:state.clock,clean:true};signal('diveSave');
       if(hitter===0){state.returns++;state.streak++;}
       state.feedback=hitter===0?'Diving save':'Opponent diving save';state.feedbackTime=state.clock+1.25;
       state.message=hitter===0?'Lob saved. Recover for an attacking reply.':'Opponent saves it with a lob.';
@@ -2175,6 +2178,25 @@ function pickleballCourt(canvas,scenery){
         }
       }
       // Tweener or flick: a glowing swoosh along the paddle's path through the swing and follow-through.
+      // The paddle's real path (a dive carries the whole body, so earlier poses alone would miss it).
+      if(!ghost){
+        let hist=paddleHist.get(index);
+        if(!hist||clock<(hist.at(-1)?.t??-9))paddleHist.set(index,hist=[]);
+        if(hist.at(-1)?.t!==clock)hist.push({t:clock,a:world(offset(pose.paddle,.5,0)),b:world(offset(pose.paddle,-.42,0))});
+        while(hist.length&&hist[0].t<clock-.3)hist.shift();
+      }
+      const savedAt=lastState?.diveSavedAt??-9,diveSwing=!ghost&&dive?.saved&&clock-savedAt>=0&&clock-savedAt<.42;
+      if(diveSwing){
+        const hist=paddleHist.get(index).filter(h=>h.t>=savedAt-.12),fade=clamp(1-(clock-savedAt-.2)/.22,0,1);
+        g.save();g.globalCompositeOperation='lighter';
+        for(let i=1;i<hist.length;i++){
+          const w=i/hist.length,[a0,a1,b0,b1]=[hist[i-1].a,hist[i-1].b,hist[i].a,hist[i].b].map(q=>project(...q));
+          g.fillStyle='rgba(255,214,96,'+(.72*w*fade).toFixed(3)+')';
+          g.beginPath();g.moveTo(a0[0],a0[1]);g.lineTo(b0[0],b0[1]);g.lineTo(b1[0],b1[1]);g.lineTo(a1[0],a1[1]);g.closePath();g.fill();
+          line(g,a0,b0,'rgba(255,250,224,'+(.95*w*fade).toFixed(3)+')',Math.max(1.2,k*.1*w));
+        }
+        g.restore();
+      }
       const trickSwing=stroke&&(stroke.kind==='tweener'||stroke.kind==='flick')&&since>=0&&since<.42&&!ghost;
       const trickPrep=!ghost&&(prep?.kind==='tweener'||prep?.kind==='flick')&&prep.secondsLeft!==undefined&&prep.secondsLeft<.2;
       if(trickSwing||trickPrep){
@@ -2506,7 +2528,7 @@ function pickleballCourt(canvas,scenery){
     try{return scenery.view(camName,cam,W+2*margin,now,calm);}
     catch(error){console.warn('Court scenery unavailable',error);sceneryFailed=true;backgrounds.clear();return null;}
   }
-  const diveFx={trail:new Map(),skids:[],clock:-1},trickTrail=new Map();
+  const diveFx={trail:new Map(),skids:[],clock:-1},trickTrail=new Map(),paddleHist=new Map();
   let orbitBg=null;
   // Bullet time: a camera that circles a player frozen at a trick shot or a diving save, from behind them round
   // toward the sideline they are nearer, pushing in as it goes. o: {by, u (0 to 1), low (a dive: aim lower)}.
@@ -2716,6 +2738,7 @@ function pickleballCourt(canvas,scenery){
     trickFx(state,Boolean(view.replay),Boolean(orbit));
     if(orbit){
       g.setTransform(scale,0,0,scale,0,0);
+      animeFx(state,true,1,0,0);
       // Letterbox, a vignette, and a white flash at the cut in and out.
       const vignette=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.62);
       vignette.addColorStop(0,'rgba(8,14,18,0)');vignette.addColorStop(1,'rgba(8,14,18,.55)');
@@ -2729,6 +2752,7 @@ function pickleballCourt(canvas,scenery){
     if(!view.replay)for(const c of state.calls??[])callBubble(state,c);
     if(b&&state.phase==='rally'&&b.hitter===1&&!view.replay)shotName(state,b);
     g.setTransform(scale,0,0,scale,0,0);
+    animeFx(state,false,zk,zx,zy);
     if(view.replay){replayBadge(view.replay);return;}
     for(const p of state.players)if(p.stamina<.97)staminaBar(p);
     if(state.momentum!==undefined&&(state.momentum>0||state.zone))momentumBar(state);
@@ -2742,13 +2766,45 @@ function pickleballCourt(canvas,scenery){
     if(meter||serving)hud(state,meter,serving);
     if(view.paused)pausedBanner(view.paused);
   }
+  // Anime-style action for a trick shot, a diving save and a dive in flight: focus lines rushing in from the edges
+  // toward the player (redrawn at random each frame, so they flicker), and on the hit itself one inverted impact
+  // frame. Screen space; zk, zx, zy are the slow-motion zoom, so the lines meet on the player as drawn.
+  function animeFx(state,frozen,zk,zx,zy){
+    const t=state.trick,age=t?state.clock-t.at:9;
+    let who=null,power=0;
+    if(t&&state.players[t.by]&&age>=0&&age<.6){who=state.players[t.by];power=frozen?1:1-age/.6;}
+    for(const p of state.players)if(p.dive&&!p.dive.saved&&p.dive.age<(p.dive.erne?.55:.42)&&p.dive.age>.04&&power<.55){who=p;power=.55;}
+    // Running down a lob for a trick, as the ball arrives: lighter lines that build up.
+    const b=state.ball;
+    if(b&&state.phase==='rally'&&power<.45)for(const p of state.players){
+      if(state.clock>=(p.chaseUntil??-9)||!b.bounces||b.hitter===(p.team??p.index%2))continue;
+      const d=Math.hypot(b.x-p.x,b.y-p.y),near=.45*clamp((4.5-d)/2.5,0,1);
+      if(near>power){who=p;power=near;}
+    }
+    if(!who||power<=.02)return;
+    const low=who.dive?1.3:2.4,[px,py]=project(who.x,who.y,low);
+    const cx=clamp(px*zk+zx,40,W-40),cy=clamp(py*zk+zy,40,H-40);
+    const outer=Math.hypot(W,H),lines=frozen?84:64;
+    g.save();
+    for(let i=0;i<lines;i++){
+      const a=(i+Math.random()*.8)/lines*Math.PI*2,inner=H*(.2+Math.random()*.24)*(frozen?1.15:1),half=(.004+Math.random()*.011);
+      const ca=Math.cos(a),sa=Math.sin(a);
+      g.fillStyle=i%5===0?'rgba(20,28,34,'+(.35*power).toFixed(3)+')':'rgba(255,255,255,'+((.35+Math.random()*.4)*power).toFixed(3)+')';
+      g.beginPath();g.moveTo(cx+ca*inner,cy+sa*inner);
+      g.lineTo(cx+Math.cos(a-half)*outer,cy+Math.sin(a-half)*outer);g.lineTo(cx+Math.cos(a+half)*outer,cy+Math.sin(a+half)*outer);
+      g.closePath();g.fill();
+    }
+    // The impact frame: colours inverted for an instant at the contact.
+    if(!frozen&&age>=0&&age<.03&&t.clean){g.globalCompositeOperation='difference';g.fillStyle='#ffffff';g.fillRect(0,0,W,H);}
+    g.restore();
+  }
   // A tweener or flick: a gold flash and sparks at the contact, and the shot's name popping up over the player.
   function trickFx(state,replaying,frozen){
     const t=state.trick,p=t&&state.players[t.by];
     if(!p)return;
     const age=state.clock-t.at,stroke=p.strokePose;
     if(age<-.01||age>1.4)return;
-    if(stroke&&trickKind(stroke.kind)&&Math.abs(stroke.at-t.at)<.01&&age<.42){
+    if(stroke&&Math.abs(stroke.at-t.at)<.01&&age<.42){
       const [x,y,k]=project(...stroke.contact),grow=.4+age*5,fade=(1-age/.42)*(frozen?.45:1);
       g.save();g.globalCompositeOperation='lighter';
       const glow=g.createRadialGradient(x,y,0,x,y,k*grow*.9);
@@ -2766,9 +2822,20 @@ function pickleballCourt(canvas,scenery){
     const [x,y0,k]=project(p.x,p.y,7.4),team=p.team??t.by%2,y=Math.max(y0,frozen?H*.2:46);
     const pop=age<.12?1.7-.7*age/.12:1+.04*Math.sin(age*9)*Math.max(0,1-age),fade=clamp((1.4-age)/.3,0,1);
     const size=Math.round(clamp(k*(t.clean?.62:.44),16,t.clean?34:22)*pop);
-    const label=(t.kind==='tweener'?'Tweener':'Squash flick')+(t.clean?'!':'');
+    const label=({tweener:'Tweener',flick:'Squash flick',dive:'Diving save',erne:'Erne'}[t.kind]??'')+(t.clean?'!':'');
     g.save();g.globalAlpha=fade;g.translate(x,y-age*k*.5);g.rotate(-.07);
     g.font='900 italic '+size+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+    if(t.clean){
+      // A manga burst behind the name: a spiky star, white with an ink outline, jittering a little.
+      const tw=g.measureText(label.toUpperCase()).width,rx=tw*.66+size*.5,ry=size*1.15,spikes=18;
+      g.beginPath();
+      for(let i=0;i<spikes*2;i++){
+        const a=i/(spikes*2)*Math.PI*2,r=i%2?.78:1.08+.12*Math.sin(i*7.3+t.at*13+Math.floor(age*14));
+        const px=Math.cos(a)*rx*r,py=Math.sin(a)*ry*r;i?g.lineTo(px,py):g.moveTo(px,py);
+      }
+      g.closePath();g.fillStyle=team===0?'#fffdf0':'#fff1ea';g.fill();
+      g.lineWidth=Math.max(2,size*.1);g.strokeStyle='#172225';g.stroke();
+    }
     g.lineJoin='round';g.lineWidth=Math.max(3,size*.2);g.strokeStyle='#172225';g.strokeText(label.toUpperCase(),0,0);
     const fill=g.createLinearGradient(0,-size/2,0,size/2);
     if(team===0){fill.addColorStop(0,'#fff6c4');fill.addColorStop(1,'#ffbe3c');}else{fill.addColorStop(0,'#ffe2d6');fill.addColorStop(1,'#ff8a64');}

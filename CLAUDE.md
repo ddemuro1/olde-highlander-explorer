@@ -107,6 +107,10 @@ estimated items in `site/js/sources.js` when it settles them.
   (`trickFx()`). The dialog slows play as a chaser reaches the ball and after the contact (`trickSlowMotion()`), zooms toward a dive or
   trick while slow (`view.zoom`), and for a clean trick or a diving save runs bullet time once a rally: play freezes for `spinTime` while
   `orbitCamera()` circles the player (`view.orbit`, painted backdrop, letterbox; the camera never stands where a court corner is behind it).
+  Diving saves and Ernes set `state.trick` too (kind 'dive'/'erne': flash, "DIVING SAVE!"/"ERNE!", and a swoosh from the paddle's real
+  path, `paddleHist`). Anime style on all of them (`animeFx()`, screen space): flickering focus lines toward the player (lighter during
+  a dive's flight and as a chaser reaches the ball, full in bullet time), one inverted impact frame at a clean contact, and a manga
+  burst behind the name.
   After a point the ball keeps going (`deadBall()`: bounces, rolls, the net and fences), and a ball into the net shakes it
   (`state.netHit`, drawn in `net()`). Balance: club/club full about 52%, partial about 48%, off about 58%, rookie/rookie about 51%, pro/pro about 50% (sim seeds 3, 7, 11, 19).
   The scripted player lobs 12% of its deep shots wherever the opponent stands, so lob tuning shows up in these numbers.
