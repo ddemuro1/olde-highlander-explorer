@@ -79,13 +79,13 @@ estimated items in `site/js/sources.js` when it settles them.
   timing window is a quarter shorter (`quick()`), and the AI counters at the body or blocks soft. A drive from the back into a player at
   the net is walled (blocked, or punched at the hitter's feet). The serving team earns the net with a good third or fifth shot drop.
   Balance comes from `doublesError` ([partner, opponents] unforced-error scale, with `rookieDoublesError` and `doublesErrorFloor`) and
-  `doublesReach` and `doublesMatch` (perfect shots are matched more often in doubles): club about 50%, rookie about 51%, pro about 60% (it was
+  `doublesReach` and `doublesMatch` (perfect shots are matched more often in doubles): club about 54%, rookie about 50%, pro about 61% (pro was
   57% before heavy balls and sitters); seeds vary by about 4 points.
   In doubles each team has a man and a woman (`p.figure` 'f' for players 2 and 3: visor, ponytail, skort, narrower shoulders; drawing only).
   `placePlayers()` re-plants the animation's feet under each player at every serve, and the pose never lets a foot sit further from the
   hip than the leg reaches, so legs never stretch.
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
-  should win about half its points (rookie/rookie and club/club are near 48%).
+  should win about half its points (see the balance numbers below).
   The Pace setting (`picklePaces`) only scales the renderer's clock, so the engine and these tools are unaffected.
   `node tools/pickleball-shots.js` checks the flight model (spin lands on target, bounces, net clearance) and
   the special shots (third-shot drop, reset, around the post, Erne), plus scoring formats, serve sides and
@@ -96,7 +96,8 @@ estimated items in `site/js/sources.js` when it settles them.
   weaker, attackable reply and a short recovery (`p.lungeUntil`). Sprinting back on a lob over the person (`ball.over`) picks a chase
   stance: the body faces the back fence (`p.chaseUntil`) and the shot is a tweener (low) or flick (`special`, a high deep lob back).
   After a point the ball keeps going (`deadBall()`: bounces, rolls, the net and fences), and a ball into the net shakes it
-  (`state.netHit`, drawn in `net()`). Balance: club/club full about 52%, partial about 49%, off about 61%, rookie/rookie about 51%, pro/pro about 50% (sim seeds 3, 7, 11, 19).
+  (`state.netHit`, drawn in `net()`). Balance: club/club full about 52%, partial about 48%, off about 58%, rookie/rookie about 51%, pro/pro about 50% (sim seeds 3, 7, 11, 19).
+  The scripted player lobs 12% of its deep shots wherever the opponent stands, so lob tuning shows up in these numbers.
   Heavy balls and sitters: a perfect shot owes a weak reply (`replyQuality` 'weak') unless the receiver matches it (`levels[].match`,
   halved against a perfect topspin drive dipping at the feet of a player at the back); a matched reply is a heavy ball (`b.heavy`), and
   the AI also strikes one unprompted at `match`×1. Against a heavy ball the person's windows shrink (`quick()`), and anything less than
@@ -107,7 +108,7 @@ estimated items in `site/js/sources.js` when it settles them.
   sends the person's stance out there (any shot but a lob, `wideReach` extra reach), and `widePoint()`/`aroundPost()` wait for a contact
   wide enough for the shot to pass outside the post and land in. Lobs: a lob landing 3+ ft behind its taker sets `ball.over`; the AI then
   decides once (`b.smashSpot`) whether it can get under the ball before it drops to smash height at its backpedal pace, after a reaction
-  delay that grows with the lob's quality (`b.lobQuality`: perfect 1, good .55, poor .15). If not, it retreats behind the bounce, can't
+  delay that grows with the lob's quality (`b.lobQuality`: perfect 1, good .55, poor .15). If it can, the overhead on the run is a controlled drive; if not, it retreats behind the bounce, can't
   volley on the run, and scrambles (a defensive lob back or a weak reply). Kitchen: while a volley is on, `footwork()` sets `anim.guard`
   and keeps every foot 0.42 ft behind the kitchen line (the shoe tip reaches about 0.3 ft past the foot point); the pose honours it too.
   Player animation: `footwork()` in the engine plants and steps the feet (`p.anim`, drawing only, never affects play) and
