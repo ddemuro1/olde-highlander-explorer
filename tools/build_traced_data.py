@@ -260,7 +260,14 @@ def main():
         # profile for the exterior (context-homes.js drawNeighborHome): garage at x=0, front at y=0, main block set back by `step`
         profile = None
         if garage_mask.any() and door_box:
-            gy, gx = np.nonzero(garage_mask)
+            gmask = garage_mask
+            dc0, dc1 = int((door_box[0] - 1) / RES), int((door_box[2] + 1) / RES) + 1
+            if garage_mask[:, dc0:dc1].any() or (np.nonzero(garage_mask)[1].min() < dc0 < np.nonzero(garage_mask)[1].max()):
+                # the front door stands inside the garage mask's span (the mask wraps round it): the garage is the wider side of it
+                left, right = garage_mask.copy(), garage_mask.copy()
+                left[:, dc0:] = False; right[:, :dc1] = False
+                gmask = left if left.sum() >= right.sum() else right
+            gy, gx = np.nonzero(gmask)
             gx0, gx1, gfront = gx.min() * RES, (gx.max() + 1) * RES, (gy.max() + 1) * RES
             garage_w = (gx1 - gx0) + 2                                 # door plus its jambs and the side walls
             # the main block's front wall: the most common lowest footprint row outside the garage's columns
@@ -268,7 +275,8 @@ def main():
             lows = [int(np.nonzero(fp[:, c])[0].max()) + 1 for c in cols]
             main_front = (np.bincount(lows).argmax() * RES) if lows else gfront
             step = max(0.0, gfront - main_front)
-            profile = dict(w=R(W), d=R(H), garage=R(min(garage_w, W - 8)), step=R(min(step, H * .4)), garageRight=bool(gx0 + gx1 > W))
+            profile = dict(w=R(W), d=R(H), garage=R(min(garage_w, W - 8)), step=R(min(step, H * .4)), garageRight=bool(gx0 + gx1 > W),
+                           door=R((W - (door_box[0] + door_box[2]) / 2) if gx0 + gx1 > W else (door_box[0] + door_box[2]) / 2))   # door centre in the exterior's frame (garage at x=0)
         upper = build_upper(b, s, r, side, k, bw, bh, W, H)
         out[s] = dict(builder=b, tier=r['calibration']['tier'], front=side, w=R(W), h=R(H), garage=r.get('garage_side'),
                       source=r['source']['url'], walls=[[R(v) for v in w[:4]] for w in walls],

@@ -243,11 +243,12 @@ function drawAdjacentHome(profile,face,window){
     face([[left-.5,front-.55,eave],[right+.5,front-.55,eave],[right+.5,middle,peak],[left-.5,middle,peak]],roof);
     face([[left-.5,middle,peak],[right+.5,middle,peak],[right+.5,back+.55,eave],[left-.5,back+.55,eave]],roof);
   }
+  const refDoor=profile.door>garage+3?profile.door:garage+3.35;       // centre of the front door; follows the traced interior's opening (tools/build_traced_data.py)
   function porch(left,right,front,back,parent){
     face([[left,front,.22],[right,front,.22],[right,back,.22],[left,back,.22]],'#bbb9b1');
     face([[left-.2,front-.28,8.6],[right+.3,front-.28,8.6],[right+.3,back,10],[left-.2,back,10]],roof);
     for(const x of [left+.2,right-.55])box(x,x+.34,front+.18,front+.52,.22,8.6,trim);
-    panel(left+1.8,back-.025,left+4.9,back-.025,.2,7.1,'#5a5348',parent);
+    panel(refDoor-1.55,back-.025,refDoor+1.55,back-.025,.2,7.1,'#5a5348',parent);
   }
   function garageDoor(parent){
     const start=(garage-16)/2,end=start+16;
@@ -259,7 +260,7 @@ function drawAdjacentHome(profile,face,window){
   const garageEave=9.7;
   if(maple){
     const back=d-5, eave=19, front=step-4;
-    const entry=garage+13, bayLeft=w-22, bayRight=w-6;
+    const entry=Math.min(w-4,Math.max(garage+13,refDoor+5)), bayLeft=w-22, bayRight=w-6;
     const main=box(garage,w,step,back,0,eave);
     // The entry projects beneath the roof, while the rear dinette is a lower wing.
     const entryWall=box(garage,entry,front,step,0,10);
@@ -295,7 +296,7 @@ function drawAdjacentHome(profile,face,window){
     const wing=box(0,garage,0,step,0,garageEave);
     frontGable(0,garage,0,step+1,garageEave,15.1,gableCladding);
     garageDoor(wing.front);
-    porch(garage,w-11,step-5,step,lower.front);
+    porch(garage,Math.max(w-11,refDoor+4),step-5,step,lower.front);
     panel(w-11,step-.045,w,step-.045,0,2.5,stone,lower.front);
     frontGable(w-12,w,step,step+9,lowerEave,14,gableCladding);
     window(w-8.4,step-.09,2.85,5.8,4.7,lower.front);
@@ -378,15 +379,16 @@ function drawNeighborHome(home,face,terrain){
   const doorL=(garage-16)/2,doorR=doorL+16;
   quad([[doorL,-.04,.15],[doorR,-.04,.15],[doorR,-.04,7.4],[doorL,-.04,7.4]],home.profile.garageColor??dark,garageWall,2);
   for(const z of [2.1,4,5.9])quad([[doorL,-.07,z],[doorR,-.07,z],[doorR,-.07,z+.08],[doorL,-.07,z+.08]],'#aaa69b',garageWall,3);
-  const porch=Math.min(w-8,garage+13);
+  const dc=home.profile.door>garage+3?home.profile.door:garage+4.5;      // front-door centre: where the traced interior opens (tools/build_traced_data.py), else beside the garage
+  const porch=Math.min(w-4,Math.max(Math.min(w-8,garage+13),dc+6));
   quad([[garage,step-4,.2],[porch,step-4,.2],[porch,step,.2],[garage,step,.2]],'#bcb8aa');
   quad([[garage,step-4,8.6],[porch,step-4,8.6],[porch,step,9.7],[garage,step,9.7]],roof);
   const post=porch-.55;
   quad([[post,step-3.85,.2],[post+.4,step-3.85,.2],[post+.4,step-3.85,8.6],[post,step-3.85,8.6]],trim);
-  quad([[garage+3,step-.065,0],[garage+6,step-.065,0],[garage+6,step-.065,7],[garage+3,step-.065,7]],dark,frontWall);
+  quad([[dc-1.5,step-.065,0],[dc+1.5,step-.065,0],[dc+1.5,step-.065,7],[dc-1.5,step-.065,7]],dark,frontWall);
   // Porch light beside the front door: a dark backplate and a lens that lights from dusk to dawn.
-  quad([[garage+6.35,step-.08,5.2],[garage+6.85,step-.08,5.2],[garage+6.85,step-.08,6.6],[garage+6.35,step-.08,6.6]],'#2b2d2c',frontWall,2);
-  const porchLens=quad([[garage+6.45,step-.1,5.45],[garage+6.75,step-.1,5.45],[garage+6.75,step-.1,6.35],[garage+6.45,step-.1,6.35]],'#d9c8a7',frontWall,3);
+  quad([[dc+1.85,step-.08,5.2],[dc+2.35,step-.08,5.2],[dc+2.35,step-.08,6.6],[dc+1.85,step-.08,6.6]],'#2b2d2c',frontWall,2);
+  const porchLens=quad([[dc+1.95,step-.1,5.45],[dc+2.25,step-.1,5.45],[dc+2.25,step-.1,6.35],[dc+1.95,step-.1,6.35]],'#d9c8a7',frontWall,3);
   if(typeof WorldEnv3D!=='undefined'){
     const [fx,fy]=world(0,-1),[ox,oy]=world(0,0);
     WorldEnv3D.markLamp(porchLens,{out:[fx-ox,fy-oy]});

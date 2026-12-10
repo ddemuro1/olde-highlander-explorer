@@ -216,4 +216,6 @@ estimated items in `site/js/sources.js` when it settles them.
   `node tools/check-traced-reach.js` floods each house from its front door (all 11 reach 95-99% of the ground floor and the four two-story plans 96-97% of the upper floor, every labelled room included);
   `node tools/check-traced-enter.js` walks in from outside each front door with walk.js's real `canWalkTo` and solids (the reach check starts inside the door, so it cannot catch a house that is blocked from outside:
   walk.js builds its solids once at spawn from `home.outline` for catalog homes, so `ownsRing` must match `outline` as well as `ring`, and the door's approach strip is open ground in `canWalk`); all 142 must pass.
+  The exterior's front door must be where the interior opens: `profile.door` (door centre in the garage-at-x=0 frame, from `tools/build_traced_data.py`) reaches `drawNeighborHome` and the hand-drawn
+  Maple/Alpine (`drawAdjacentHome`, which otherwise keep their own size) through `neighborhood-homes.js`; a door the plan puts inside the garage's span falls back to beside the garage. Lowering graphics (Light) does not switch the interiors off; Classic does.
   check mode: `view=inside:lot-<n>` or `view=inside:lot-<n>@<room label>`.
