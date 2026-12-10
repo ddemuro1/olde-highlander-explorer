@@ -1,0 +1,303 @@
+{
+ "2": {
+  "plan": "Mulberry",
+  "builder": "tob",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "24": {
+  "plan": "McKinley",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "39": {
+  "plan": "Sheridan",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "40": {
+  "plan": "Wingra",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "41": {
+  "plan": "Caroline",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list",
+  "note": "site context table said Hudson; builder inventory says Caroline, which the reserve table also has"
+ },
+ "42": {
+  "plan": "Caroline",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "44": {
+  "plan": "Catalina",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "53": {
+  "plan": "Donovan",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "56": {
+  "plan": "Violet",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "57": {
+  "plan": "Caroline",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedReservePlans)"
+ },
+ "103": {
+  "plan": "Donovan",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "104": {
+  "plan": "Alexander",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "108": {
+  "plan": "Donovan",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "115": {
+  "plan": "Donovan",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "116": {
+  "plan": "Alexander",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "117": {
+  "plan": "Alexander",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "118": {
+  "plan": "Donovan",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "119": {
+  "plan": "Alexander",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "127": {
+  "plan": "Spencer",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "146": {
+  "plan": "Bradford",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "147": {
+  "plan": "Windsor",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "148": {
+  "plan": "Harrington",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "157": {
+  "plan": "Charleston",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedContextPlans)"
+ },
+ "159": {
+  "plan": "Wingra",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "178": {
+  "plan": "Catalina",
+  "builder": "harbor",
+  "confidence": "builder-inventory",
+  "source": "harborhomeswi.com Olde Highlander quick-move-in list"
+ },
+ "201": {
+  "plan": "Quentin",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "202": {
+  "plan": "Wesley",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "203": {
+  "plan": "Spencer",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "204": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "205": {
+  "plan": "Mitchell",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "206": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "207": {
+  "plan": "Quentin",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "208": {
+  "plan": "Wesley",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "209": {
+  "plan": "Mitchell",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "210": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "211": {
+  "plan": "Spencer",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "212": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "213": {
+  "plan": "Mitchell",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "214": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "215": {
+  "plan": "Quentin",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "216": {
+  "plan": "Wesley",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "217": {
+  "plan": "Mitchell",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "218": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "219": {
+  "plan": "Spencer",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "220": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "221": {
+  "plan": "Quentin",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "222": {
+  "plan": "Wesley",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "223": {
+  "plan": "Mitchell",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "224": {
+  "plan": "Oliver",
+  "builder": "harbor",
+  "confidence": "published",
+  "source": "site table (publishedTownPlans)"
+ },
+ "251": {
+  "plan": "Birchwood",
+  "builder": "tob",
+  "confidence": "construction-set",
+  "source": "Tim O'Brien Homes construction set (Lot 251)"
+ }
+}

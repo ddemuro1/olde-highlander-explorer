@@ -1,0 +1,4 @@
+rapidocr-onnxruntime
+numpy
+Pillow
+scipy

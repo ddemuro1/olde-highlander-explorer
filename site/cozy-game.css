@@ -377,3 +377,41 @@ body.game-welcome .mapwrap{height:100%;background:#789081}
 #passportShare{width:100%;box-sizing:border-box;font:14px/1.4 system-ui,sans-serif;border-radius:9px;padding:8px;resize:none}
 .passport-note{min-height:1.2em;margin:6px 0 0;color:#526b56}
 @media(max-width:480px){.passport-stamps{grid-template-columns:1fr 1fr}.game-modal.passport h2{font-size:25px}}
+/* Talking to a neighbor (js/neighbors.js) */
+#npcTalk{
+  position:absolute;left:50%;bottom:calc(clamp(16px,4vh,44px) + 84px);transform:translateX(-50%);
+  width:min(520px,calc(100% - 24px));pointer-events:auto;background:#f9f8ebf7;color:var(--game-ink);
+  border:1px solid #fff9;border-radius:18px;box-shadow:0 8px 30px #17261e4a;padding:12px 14px 10px;font-size:15px
+}
+#npcTalk[hidden]{display:none}
+#npcTalk .npc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:6px}
+#npcTalk .npc-head strong{display:block;font-size:16px}
+#npcTalk .npc-head small{display:block;opacity:.68;font-weight:600;font-size:12px}
+#npcTalk .npc-buttons{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+#npcTalk .npc-head button{min-height:34px;border-radius:10px;padding:4px 10px;font-weight:700}
+#npcTalk kbd{font:700 .72em system-ui;border:1px solid #24453346;border-radius:4px;padding:0 4px;margin-left:3px}
+#npcTalkHeard{margin:0 0 6px;font-size:13px;opacity:.65;font-style:italic}
+#npcTalkLine{min-height:2.6em;line-height:1.45}
+#npcTalkLine p{margin:0 0 4px}
+#npcTalkLine b{color:#2f6248}
+#npcTalkLine .thinking{opacity:.6;letter-spacing:3px;animation:npcDots 1s ease-in-out infinite alternate}
+@keyframes npcDots{from{opacity:.25}to{opacity:.8}}
+#npcTalkChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#npcTalkChips button{min-height:38px;border-radius:19px;padding:6px 13px;font-weight:650;background:#fffdf4;
+  border:1px solid var(--game-line);color:var(--game-ink)}
+#npcTalkChips button:hover{background:#eef2e3}
+#npcTalkChips button.play{background:var(--game-gold);border-color:#d7ab5f}
+#npcTalkForm{display:flex;gap:6px;margin-top:8px}
+#npcTalkForm[hidden]{display:none}
+#npcTalkForm input{flex:1;min-width:0;min-height:38px;border-radius:12px;border:1px solid var(--game-line);padding:6px 11px;
+  font:inherit;background:#fff}
+#npcTalkForm button{min-height:38px;border-radius:12px;padding:6px 14px;font-weight:700;background:var(--game-green);color:#fff;border:0}
+#npcTalkNote{margin:7px 0 0;font-size:11px;opacity:.55}
+#npcTalk.busy #npcTalkForm button{opacity:.5}
+#npcTalkVoice[aria-pressed=true]{background:#e6efe0}
+#npcTalkStop{background:var(--game-green);color:#fff;border:0}
+/* Wide screens: beside the neighbor rather than over them. */
+@media(min-width:900px){#npcTalk{left:auto;right:18px;transform:none;width:400px;bottom:clamp(16px,4vh,44px)}}
+@media(pointer:coarse){#npcTalk{bottom:126px}#npcTalk kbd{display:none}}
+@media(max-width:640px){#npcTalk{font-size:14px;padding:10px 11px 8px}}
+.golfing #npcTalk,.slide-riding #npcTalk{display:none}

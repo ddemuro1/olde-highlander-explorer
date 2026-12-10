@@ -27,10 +27,12 @@ else
   run rain-car       "hour=21&weather=rain&view=car&graphics=high&t=150"
   run late-night     "hour=1&view=orbit:orbitNeighborhood&graphics=high&t=150"
   run day            "hour=13&view=walk:home&graphics=high&t=150"
+  run talk-day       "hour=13&view=talk:priya&graphics=high&t=150"
   run inside-great    "hour=13&view=inside:great&graphics=high&t=150"
   run inside-loft     "hour=21&view=inside:loft&graphics=high&t=150"
   run inside-basement "hour=13&view=inside:basement&graphics=high&t=150"
   run inside-club-entry "hour=13&view=inside:club-entry&graphics=high&t=150"
   run inside-club-fire  "hour=20&view=inside:club-fire&graphics=high&t=150"
+  run inside-traced     "hour=13&view=inside:lot-157@great&graphics=high&t=150"
 fi
 exit $status

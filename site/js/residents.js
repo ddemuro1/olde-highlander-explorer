@@ -88,33 +88,34 @@ const solo=(color,skin,hair,scale=1)=>[{scale,color,skin,hair}];
 const trail=(path,more)=>({kind:'walk',layer:'trail',path,speed:4.2,rest:10,half:3.5,offset:1.1,...more});
 const walk=(path,more)=>({kind:'walk',layer:'walk',path,speed:4.3,rest:11,half:2.4,offset:.7,...more});
 const pair=(a,b)=>[{...a,offset:-.8},{...b,offset:.8,along:-.5}];
-/* Trails by the homes, pond and amenities are busiest; the planned northwest and
+/* `persona` names a neighbor you can talk to (data/neighbors.js, js/neighbors.js).
+   Trails by the homes, pond and amenities are busiest; the planned northwest and
    cross-neighborhood trails get only a few people. All counts are estimates. */
 const strollers=[
-  trail(mainRearTrail,{speed:4.0,phase:101,rest:13,people:walkingFamily}),
+  trail(mainRearTrail,{speed:4.0,phase:101,rest:13,people:walkingFamily,persona:'brennans'}),
   trail(mainRearTrail,{speed:4.65,phase:184,people:solo('#b98a64','#8a6148','#2c2928',1.04)}),
   trail(mainRearTrail,{kind:'bike',speed:13,phase:36,color:'#507d7f'}),
   trail(basinLoop,{loop:true,speed:4.25,phase:33,people:walkingFamily.slice(0,2)}),
-  trail(basinLoop,{loop:true,speed:8.6,phase:210,people:solo('#c05f4d','#c99e80','#6a4a31')}),
+  trail(basinLoop,{loop:true,speed:8.6,phase:210,people:solo('#c05f4d','#c99e80','#6a4a31'),persona:'dev'}),
   trail(basinLoop,{loop:true,speed:4.4,phase:290,people:solo('#6d8fa5','#966e52','#302922')}),
-  trail(pondLoop,{loop:true,speed:4.15,phase:86,people:solo('#79758f','#8f684f','#2f2a27',1.02)}),
+  trail(pondLoop,{loop:true,speed:4.15,phase:86,people:solo('#79758f','#8f684f','#2f2a27',1.02),persona:'harriet'}),
   trail(pondLoop,{loop:true,speed:3.8,phase:240,people:pair(walkingFamily[1],walkingFamily[2])}),
-  trail(pondApproach,{speed:4.3,phase:10,rest:8,people:solo('#86864c','#c39879','#473a35')}),
+  trail(pondApproach,{speed:4.3,phase:10,rest:8,people:solo('#86864c','#c39879','#473a35'),persona:'gus'}),
   trail(communityGreenway[4].path,{speed:4.4,phase:130,people:pair(walkingFamily[0],walkingFamily[1])}),
   trail(communityGreenway[4].path,{kind:'bike',speed:14,phase:470,color:'#8c5b86'}),
   trail(crossNeighborhood.path,{speed:4.5,phase:75,people:solo('#5f8a63','#b88963','#513932')}),
-  walk(streetSidewalk,{speed:4.1,phase:102,rest:14,people:solo('#a86a62','#aa7758','#34302d',.98)}),
+  walk(streetSidewalk,{speed:4.1,phase:102,rest:14,people:solo('#a86a62','#aa7758','#34302d',.98),persona:'priya'}),
   walk(streetSidewalk,{speed:4.45,phase:352,color:'#607a61'}),
-  walk(southSidewalk,{speed:4.2,phase:188,people:solo('#d8b45f','#c99e80','#8a6a3e')}),
+  walk(southSidewalk,{speed:4.2,phase:188,people:solo('#d8b45f','#c99e80','#8a6a3e'),persona:'walt'}),
   walk(highlanderWalks[0],{speed:8.4,phase:41,people:solo('#40808c','#8a6148','#2c2928')}),
   walk(highlanderWalks[1],{speed:4.35,phase:265,color:'#9a6f9c'}),
   walk(highlanderWalks[3],{speed:4.1,phase:57,color:'#b5655a'}),
   {kind:'walk',layer:'amenities',path:amenityModel.paths.find(path=>path.asphalt).path,half:3,offset:.9,
-    speed:3.9,phase:8,rest:9,people:pair(walkingFamily[1],walkingFamily[2])},
+    speed:3.9,phase:8,rest:9,people:pair(walkingFamily[1],walkingFamily[2]),persona:'jen-tasha'},
   {kind:'walk',layer:'amenities',path:amenityModel.paths[1].path,half:3,offset:.6,
     speed:4.45,phase:23,rest:10,color:'#768e7c'},
   {kind:'walk',layer:'social',path:[[1105,1156],[1117,1059],[1119,1048],[1119,1020],[1118,992],[1125,974]],
-    half:3,offset:.4,speed:4.3,phase:16,rest:12,people:pair(walkingFamily[0],walkingFamily[1])}
+    half:3,offset:.4,speed:4.3,phase:16,rest:12,people:pair(walkingFamily[0],walkingFamily[1]),persona:'ron-mo'}
 ];
 // Pavement pieces bucketed into 100 ft squares, so path checks only test nearby ones.
 const pavementCells=new Map();
@@ -202,7 +203,7 @@ function householdWalker(entry){
   const person=(k,scale=1)=>({scale,color:pickBy(shirtColors,id+':c'+k),pants:pickBy(['#3f4647','#384550','#49577e','#3d4c62'],id+':p'+k),
     skin:pickBy(skinTones,id+':s'+k),hair:pickBy(hairTones,id+':h'+k)});
   const people=r('pair')<.22?[{...person(0),offset:-.8},{...person(1,.7),offset:.8,along:-.6}]:[person(0)];
-  return {kind:'walk',layer:'walk',path,speed:3.9+.9*r('speed'),rest:6+12*r('rest'),homeRest:240+900*r('home'),
+  return {seed:id,kind:'walk',layer:'walk',path,speed:3.9+.9*r('speed'),rest:6+12*r('rest'),homeRest:240+900*r('home'),
     phase:r('phase')*4000,half:2.2,offset:.5,people,rank:.45+.55*r('rank')};
 }
 /* One entry per home with a mapped driveway: its garage door, the street end of the driveway and the
@@ -308,7 +309,14 @@ function liveActivity(time,layers){
   }
   const greeting=game.greeting;
   if(greeting&&performance.now()-greeting.time<2300)paused.add(greeting.id.replace(/-\d+$/,''));
-  const actors=neighborhoodWorld.sample(time,layers,{player:explorerObstacle(),held,paused,density:activityDensity()});
+  // A neighbor you are talking to stops and turns to face you (js/neighbors.js).
+  const talking=typeof Neighbors!=='undefined'?Neighbors.group:null;
+  if(talking)paused.add(talking);
+  let actors=neighborhoodWorld.sample(time,layers,{player:explorerObstacle(),held,paused,density:activityDensity()});
+  if(talking&&walkView.active){
+    const [px,py]=walkView.point;
+    actors=actors.map(a=>a.group===talking?{...a,yaw:Math.atan2(px-a.x,py-a.y)}:a);
+  }
   if(!bikeBumps.size)return actors;
   return actors.map(actor=>{
     const flight=bikeBumps.get(actor.id);
