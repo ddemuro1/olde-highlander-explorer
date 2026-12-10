@@ -1638,15 +1638,19 @@ function pickleballScenery(){
   return {
     // The view for this camera, rendered again when it is older than the interval its cost allows
     // (about a tenth of the time goes to it: 8 a second on a quick device, slower on a slow one).
-    view(name,cam,width,now=performance.now(),live=true){
+    view(name,cam,width,now=performance.now(),calm=true){
       const view=views.get(name);
-      if(view&&view.width===width&&(!live||!this.due(name,now)))return view;
+      if(view&&view.width===width&&!this.due(name,now,calm))return view;
       const fresh=render(name,cam,width);fresh.width=width;
       return fresh;
     },
-    due(name,now=performance.now()){
+    // Each refresh holds up a frame for its cost, so during a rally it waits for the ball to be travelling away
+    // from the person (calm false: no refresh) and comes about once a second; between points it is about 3 a second.
+    due(name,now=performance.now(),calm=true){
       const view=views.get(name);
-      return !view||now-view.at>=Math.min(4000,Math.max(125,cost*10));
+      if(!view)return true;
+      if(calm==='never')return false;
+      return now-view.at>=Math.min(4000,Math.max(calm?300:1000,cost*12));
     },
     get cost(){return cost;},
     get renders(){return renders;}
@@ -2401,9 +2405,12 @@ function pickleballCourt(canvas,scenery){
   // view: {camera, shake:[x,y], replay:{label}}. The camera's follow pans toward the near player and ball.
   // The 3D scenery for the current camera (pickleballScenery), or null to keep the painted stand-in.
   let sceneryFailed=false;
-  function sceneryView(now,live=true){
+  // How free the scenery is to refresh now (scenery.due): freely between points, now and then during a rally while
+  // the ball travels away from the person, never while it is coming at them.
+  const sceneryCalm=state=>!state||state.phase!=='rally'?true:state.ball?.hitter===0?false:'never';
+  function sceneryView(now,calm=true){
     if(!scenery||sceneryFailed)return null;
-    try{return scenery.view(camName,cam,W+2*margin,now,live);}
+    try{return scenery.view(camName,cam,W+2*margin,now,calm);}
     catch(error){console.warn('Court scenery unavailable',error);sceneryFailed=true;backgrounds.clear();return null;}
   }
   function draw(state,view={}){
@@ -2426,7 +2433,7 @@ function pickleballCourt(canvas,scenery){
     hx=W/2-pan;
     const [shakeX,shakeY]=view.shake??[0,0];
     g.setTransform(scale,0,0,scale,shakeX*scale,shakeY*scale);
-    const far=sceneryView(view.now);
+    const far=sceneryView(view.now,view.replay?'never':sceneryCalm(state));
     if(far){
       g.fillStyle='#8caa72';g.fillRect(-margin,0,W+2*margin,H);
       const {image}=far,k=far.scale,x=W/2-pan-image.width*k/2,y=hy-image.height*k/2;
@@ -2837,7 +2844,7 @@ function pickleballCourt(canvas,scenery){
       g.fillStyle=word==='PERFECT'?'#dcffae':word==='GOOD'?'#eef5df':'#ffbaa7';g.fillText(word,cx,top-15);
     }
   }
-  return {draw,review,reviewTimes,groundPoint,crowdBusy,sceneryDue:now=>Boolean(scenery&&!sceneryFailed&&scenery.due(camName,now)),scenery,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
+  return {draw,review,reviewTimes,groundPoint,crowdBusy,scenery,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
 }
 let closePickleball=null,pickleExpanded=true;
 // Pace slows the whole game clock (ball, players, timing windows and the opponent alike), so balance holds.
@@ -3236,7 +3243,7 @@ function startPickleball(mode='match'){
   }
   // Hit-stop and shake give perfect shots and smashes some weight.
   let hitStop=0,shake=0,shakeTime=0,lastLanding=null,lastLineCall=null;
-  let frame=0,last=null,carry=0,maxRally=0,lastDrawnPhase,wasDiving=false,lastGets=0;
+  let frame=0,last=null,carry=0,maxRally=0,lastGets=0;
   function cleanup(){
     cancelAnimationFrame(frame);
     court.dispose();
@@ -3337,12 +3344,9 @@ function startPickleball(mode='match'){
       shakeTime+=elapsed;
       const shaking=shake*Math.max(0,1-shakeTime/.28);
       const view={camera,shake:shaking?[(Math.random()-.5)*2*shaking,(Math.random()-.5)*2*shaking]:[0,0]};
-      const diving=state.players.some(p=>p.dive);
+      // Every frame is drawn: players walk back, the crowd reacts and the scenery moves between points too.
       if(replay)drawReplay(elapsed);
-      else if(state.phase==='rally'||myServe||diving||wasDiving||shaking||camera==='tv'||lastDrawnPhase!==state.phase||
-        state.landing&&state.clock-state.landing.at<1.2||court.crowdBusy(state)||court.sceneryDue(now)){
-        court.draw(state,view);lastDrawnPhase=state.phase;wasDiving=diving;
-      }
+      else court.draw(state,view);
     }else carry=0;
     last=document.hidden?null:now;
     frame=requestAnimationFrame(render);

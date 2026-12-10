@@ -137,7 +137,9 @@ estimated items in `site/js/sources.js` when it settles them.
   (`cameraFocal` is swapped for the render), so the game's flat court lies exactly over its 3D twin. The court fence and nets
   are flagged `courtShell` in `amenities.js` (1: fence and this court's net; 2: the second court's net, hidden only from the
   sideline camera) and hidden while it renders; the game draws its own fences where the real ones are (`pad`, `farFence`,
-  `sideFence`). It re-renders every 125 ms or ten times its cost, whichever is longer (`sceneryDue()`), so walkers and cars keep moving;
+  `sideFence`). It re-renders about 3 times a second between points (or every twelve times its cost, if longer) and about once a second
+  during a rally, only while the ball travels away from the person (`sceneryCalm()`, `scenery.due()`), so walkers and cars keep
+  moving without a render ever holding up a frame while the ball comes at them; the dialog draws every frame;
   the court canvas's night dimming is lifted off it (`WorldEnv3D.canvasBrightness()`), and court lights wash the paving after
   dark. If the render fails, the painted stand-in comes back.
   The crowd (`fans`, `crowd()`, drawing only): three neighbors on a bench by each net post and five standing behind the far fence (the
