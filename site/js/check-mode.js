@@ -11,7 +11,7 @@
                              car: on foot at the roadside, facing a car that is driving toward you
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great, greatStone, greatSide, greatWest, greatNorth, greatSouth,
                              kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
-                             suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementSouth, sump, bathRoughIn,
+                             suite, suiteBath, suiteCloset, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementSouth, sump, bathRoughIn,
                              basementStair)
                              or inside the clubhouse at one of ClubhouseInterior.spots (club-entry, club-lounge, club-arcade,
                              club-tables, club-kitchen, club-island, club-fire, club-pool, club-golf, club-hall, club-rest)

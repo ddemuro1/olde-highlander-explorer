@@ -1275,7 +1275,7 @@ const HouseInterior=(()=>{
     foyer:[47.5,41.2,0,47.5,20],great:[46.5,24.5,0,61,16.5],greatStone:[50,24,0,61,17,-.5],greatSide:[46,23,0,62,13,-.25],fireSouth:[59.5,24.5,0,61,20,-.05],fireNorth:[58.6,11.6,0,61.3,15.5,-.05],greatWest:[60,22,0,44,12,-.25],greatNorth:[53,25,0,53,8.5,-.45],greatSouth:[52,10,0,52,26,-.45],kitchen:[41.8,23,0,30.5,17],fridge:[42.2,18.2,0,42.2,26.5],island:[34,24.5,0,40,15],dinette:[40.5,12.5,0,33,3],
     primary:[28.5,9,0,13,7],primaryBath:[17,18.5,0,12.6,16.5],closet:[23,22,0,29,18],laundry:[24.5,33.5,0,22,28],rearFoyer:[33,30.5,0,30,28],
     powder:[37.1,35.9,0,41,31.8],flex:[42.6,38.6,0,34,46],study:[53,40,0,62,45,-.3],stairs:[48,28.4,0,58,28.4],garage:[24,52,-.5,8,38],
-    loft:[41,33.6,SECOND,56,25],landing:[46,32.6,SECOND,56,18],suite:[39.5,12,SECOND,36,0.5],suiteBath:[31.4,22.6,SECOND,39.7,17],
+    loft:[41,33.6,SECOND,56,25],landing:[46,32.6,SECOND,56,18],suite:[39.5,12,SECOND,36,0.5],suiteBath:[31.4,22.6,SECOND,39.7,17],suiteCloset:[34.95,21.2,SECOND,34.95,28.6],
     hallBath:[25.3,24.6,SECOND,29.8,21.5],bedroom2:[22.5,25,SECOND,12,19],bedroom3:[15,29.5,SECOND,22,34],bedroom4:[38,39,SECOND,38,49],
     upperLaundry:[28,33,SECOND,31,35.5],basement:[40,22,BASE_Z,56,22],mechanical:[34,27,BASE_Z,27,23],basementSouth:[37,45.5,BASE_Z,48,36.5],sump:[55,41.5,BASE_Z,61.2,46.8],bathRoughIn:[42,37.6,BASE_Z,35.5,44.5],basementStair:[47.5,28.6,BASE_Z,57,28.6]
   };
