@@ -14,10 +14,11 @@
    and hidden while the visitor is inside. Check mode: view=inside:lot-<number>. */
 'use strict';
 const TracedInteriors=(()=>{
-  const CEIL=9,SILL=2.9,HEAD=6.9,DOOR_H=6.8,RADIUS=1.1,tau=Math.PI*2;
+  const CEIL=9,FLOOR2=10,CEIL2=19,SILL=2.9,HEAD=6.9,DOOR_H=6.8,RADIUS=1.1,STEP=2.2,tau=Math.PI*2;
   const C={wall:'#ece8de',wallTop:'#d9d4c7',floor:'#b8a58a',garage:'#a9a8a2',ceil:'#f4f2ec',lintel:'#e3dfd3',gdoor:'#d8d5cb',frame:'#cfc9ba'};
   const data=typeof TracedPlans!=='undefined'?TracedPlans:null;
   const enabled=()=>!!data&&typeof THREE!=='undefined'&&typeof layers!=='undefined'&&layers.neighborHomes&&$('graphics').value!=='classic'&&!gpuFailed;
+  let zNow=0;                              // the visitor's floor height above the ground floor (0, up the stair, FLOOR2)
   const state={built:null,active:false,lot:null,shellHidden:false,shellScene:null,shells:[],shellFrame:0,badge:null,badgeKey:'',sheltered:0,lastLighting:null,area:null};
 
   // ---------------------------------------------------------------- which homes qualify, and where each plan sits
@@ -77,15 +78,16 @@ const TracedInteriors=(()=>{
     for(const r of e.plan.fp)for(let x=r[0];x<=r[2]+.01;x+=3)for(let y=r[1];y<=r[3]+.01;y+=3)top=Math.max(top,walkTerrain(e.world(x,y)));
     e.datum={key,value:top+.06};return e.datum.value;
   }
-  function solidsOf(e){
-    if(e.solids)return e.solids;
-    const p=e.plan,list=[];
-    for(const r of p.walls)list.push(r);
-    for(const r of p.skin)list.push(r);          // windows and the garage door are solid for walking
-    e.solids=list;return list;
+  const hasUpper=e=>!!(e.plan.upper&&e.plan.upper.stair);
+  function solidsOf(e,level){
+    const key=level===2?'solids2':'solids';
+    if(e[key])return e[key];
+    const p=level===2?e.plan.upper:e.plan;
+    e[key]=[...p.walls,...p.skin];               // windows and the garage door are solid for walking
+    return e[key];
   }
-  function blocked(e,x,y){
-    for(const r of solidsOf(e)){
+  function blocked(e,x,y,level=1){
+    for(const r of solidsOf(e,level)){
       if(x>r[0]-RADIUS&&x<r[2]+RADIUS&&y>r[1]-RADIUS&&y<r[3]+RADIUS){
         const dx=Math.max(r[0]-x,0,x-r[2]),dy=Math.max(r[1]-y,0,y-r[3]);
         if(dx*dx+dy*dy<RADIUS*RADIUS)return true;
@@ -93,19 +95,51 @@ const TracedInteriors=(()=>{
     }
     return false;
   }
+  // Stair: a ramp over the flight's box. Returns its height above the ground floor at (x,y), or null outside the box.
+  function rampZ(e,x,y){
+    if(!hasUpper(e))return null;
+    const st=e.plan.upper.stair,b=st.box;
+    if(x<b[0]||x>b[2]||y<b[1]||y>b[3])return null;
+    const a=st.axis==='y'?y:x,a0=st.axis==='y'?b[1]:b[0],a1=st.axis==='y'?b[3]:b[2];
+    const t=st.top>0?(a-a0)/(a1-a0):(a1-a)/(a1-a0);
+    return FLOOR2*Math.max(0,Math.min(1,t));
+  }
+  const inBox=(b,x,y,m=0)=>x>=b[0]-m&&x<=b[2]+m&&y>=b[1]-m&&y<=b[3]+m;
+  // Every floor height a visitor could stand at here: [{z,level}]. The ramp keeps its own wall-free zone.
+  function candidates(e,x,y){
+    const out=[],rz=rampZ(e,x,y);
+    if(rz!=null)return [{z:rz,level:rz<5?1:2}];
+    if(inFootprint(e,x,y)||nearDoor(e,x,y,1.2))out.push({z:0,level:1});
+    if(hasUpper(e)&&e.plan.upper.fp.some(r=>rectHas(r,x,y)))out.push({z:FLOOR2,level:2});
+    return out;
+  }
+  function pickLevel(e,x,y,zPrev){
+    let best=null;
+    for(const c of candidates(e,x,y)){
+      const d=Math.abs(c.z-zPrev);
+      if(d<=STEP&&(!best||d<best.d))best={...c,d};
+    }
+    return best;
+  }
   function canWalk(point){
     if(!enabled())return null;
     const e=nearest(point,6);if(!e)return null;
     const [x,y]=e.toPlan(point);
-    if(inFootprint(e,x,y))return !blocked(e,x,y);
-    if(nearDoor(e,x,y,1.2))return !blocked(e,x,y);
-    return null;
+    const cs=candidates(e,x,y);
+    if(!cs.length)return null;
+    const c=pickLevel(e,x,y,zNow);
+    if(!c)return false;                                    // inside the house but at the wrong height (a wall of stairs, a floor hole)
+    if(rampZ(e,x,y)!=null)return true;
+    return !blocked(e,x,y,c.level);
   }
   function floorAt(point){
+    const mine=typeof walkView!=='undefined'&&point===walkView.point;
     if(!enabled())return null;
     const e=nearest(point,6);if(!e)return null;
     const [x,y]=e.toPlan(point),datum=datumOf(e);
-    if(inFootprint(e,x,y))return datum;
+    const c=pickLevel(e,x,y,mine?zNow:0)||(candidates(e,x,y)[0]);
+    if(c){if(mine)zNow=c.z;return datum+c.z;}
+    if(mine)zNow=0;
     // just outside the front door: blend the ground up to the sill
     for(const r of e.plan.doors){
       const cx=(r[0]+r[2])/2,out=y-r[3];
@@ -136,6 +170,18 @@ const TracedInteriors=(()=>{
       return new T.Mesh(g,material);
     }
   }
+  function carve(rects,b){
+    const out=[];
+    for(const r of rects){
+      if(r[2]<=b[0]||r[0]>=b[2]||r[3]<=b[1]||r[1]>=b[3]){out.push(r);continue;}
+      if(r[1]<b[1])out.push([r[0],r[1],r[2],b[1]]);
+      if(r[3]>b[3])out.push([r[0],b[3],r[2],r[3]]);
+      const y0=Math.max(r[1],b[1]),y1=Math.min(r[3],b[3]);
+      if(r[0]<b[0])out.push([r[0],y0,b[0],y1]);
+      if(r[2]>b[2])out.push([b[2],y0,r[2],y1]);
+    }
+    return out;
+  }
   function build(host,T,e){
     const datum=datumOf(e),p=e.plan;
     const materials={
@@ -160,14 +206,34 @@ const TracedInteriors=(()=>{
       const g=garage&&Math.hypot(mid[0]-garage.at[0],mid[1]-garage.at[1])<8&&mid[1]>p.h-26;
       flat(r,.02,g?C.garage:C.floor);
     }
-    for(const r of p.fp)solid.quad(P(r[0],r[3],CEIL),P(r[2],r[3],CEIL),P(r[2],r[1],CEIL),P(r[0],r[1],CEIL),col(C.ceil));
+    const up=p.upper&&p.upper.stair?p.upper:null,hole=up?up.stair.box:null;
+    for(const r of hole?carve(p.fp,hole):p.fp)solid.quad(P(r[0],r[3],CEIL),P(r[2],r[3],CEIL),P(r[2],r[1],CEIL),P(r[0],r[1],CEIL),col(C.ceil));
+    if(up){
+      // second floor: slab with the stair opening, walls and window bands, ceiling; the flight itself is a ramp of treads
+      for(const r of carve(up.fp,hole)){flat(r,FLOOR2+.02,C.floor);solid.quad(P(r[0],r[1],FLOOR2-.9),P(r[2],r[1],FLOOR2-.9),P(r[2],r[3],FLOOR2-.9),P(r[0],r[3],FLOOR2-.9),col(C.ceil));}
+      for(const r of up.fp)solid.quad(P(r[0],r[3],CEIL2),P(r[2],r[3],CEIL2),P(r[2],r[1],CEIL2),P(r[0],r[1],CEIL2),col(C.ceil));
+      for(const r of up.walls)box(r,FLOOR2,CEIL2,C.wall,C.wallTop);
+      for(const r of up.skin){
+        box(r,FLOOR2,FLOOR2+SILL,C.wall,C.wallTop);box(r,FLOOR2+HEAD,CEIL2,C.wall,C.wallTop);
+        const horiz=(r[2]-r[0])>=(r[3]-r[1]),m=horiz?(r[1]+r[3])/2:(r[0]+r[2])/2;
+        if(horiz)glass.quad(P(r[0],m,FLOOR2+SILL),P(r[2],m,FLOOR2+SILL),P(r[2],m,FLOOR2+HEAD),P(r[0],m,FLOOR2+HEAD),col('#ffffff'));
+        else glass.quad(P(m,r[1],FLOOR2+SILL),P(m,r[3],FLOOR2+SILL),P(m,r[3],FLOOR2+HEAD),P(m,r[1],FLOOR2+HEAD),col('#ffffff'));
+      }
+      const st=up.stair,N=Math.round(FLOOR2/.62),long=st.axis==='y'?hole[3]-hole[1]:hole[2]-hole[0];
+      for(let i=0;i<N;i++){
+        const a0=i/N*long,a1=(i+1)/N*long,z=FLOOR2*(i+1)/N;
+        const lo=st.top>0?a0:long-a1,hi=st.top>0?a1:long-a0;
+        const r=st.axis==='y'?[hole[0],hole[1]+lo,hole[2],hole[1]+hi]:[hole[0]+lo,hole[1],hole[0]+hi,hole[3]];
+        box(r,Math.max(0,z-FLOOR2/N),z,'#b9ab94','#a6977d');
+      }
+    }
     for(const r of p.walls)box(r,0,CEIL,C.wall,C.wallTop);
     for(const r of p.skin){
       if(r[4]==='g'){box(r,0,CEIL,C.gdoor,C.wallTop);continue;}
       box(r,0,SILL,C.wall,C.wallTop);box(r,HEAD,CEIL,C.wall,C.wallTop);
       const horiz=(r[2]-r[0])>=(r[3]-r[1]),m=horiz?(r[1]+r[3])/2:(r[0]+r[2])/2;
       if(horiz)glass.quad(P(r[0],m,SILL),P(r[2],m,SILL),P(r[2],m,HEAD),P(r[0],m,HEAD),col('#ffffff'));
-      else glass.quad(P(r[0]+(r[2]-r[0])/2,r[1],SILL),P(m,r[3],SILL),P(m,r[3],HEAD),P(m,r[1],HEAD),col('#ffffff'));
+      else glass.quad(P(m,r[1],SILL),P(m,r[3],SILL),P(m,r[3],HEAD),P(m,r[1],HEAD),col('#ffffff'));
     }
     for(const r of p.doors)box([r[0]-.15,r[1],r[0],r[3]],0,DOOR_H,C.frame),box([r[2],r[1],r[2]+.15,r[3]],0,DOOR_H,C.frame),box(r,DOOR_H,CEIL,C.lintel);
     const group=new T.Group();group.name='tracedInterior:'+e.lot;
@@ -209,19 +275,19 @@ const TracedInteriors=(()=>{
   }
   function areaAt(e,x,y){
     let best=null,bd=Infinity;
-    for(const q of e.plan.rooms){const d=Math.hypot(q.at[0]-x,q.at[1]-y);if(d<bd){bd=d;best=q;}}
+    for(const q of (zNow>5&&hasUpper(e)?e.plan.upper.rooms:e.plan.rooms)){const d=Math.hypot(q.at[0]-x,q.at[1]-y);if(d<bd){bd=d;best=q;}}
     return best&&bd<14?best.name:'';
   }
   function updateBadge(show,e,x,y){
     const el=ensureBadge();
     el.hidden=!show;
     if(!show){state.badgeKey='';return;}
-    const name=areaAt(e,x,y),key=e.lot+'|'+name;
+    const name=areaAt(e,x,y),key=e.lot+'|'+name+'|'+(zNow>5?2:1);
     state.area=name||null;
     if(key===state.badgeKey)return;
     state.badgeKey=key;
     el.querySelector('.ib-room').textContent=name||('Lot '+e.lot);
-    el.querySelector('.ib-level').textContent='Lot '+e.lot+' · '+e.home.name;
+    el.querySelector('.ib-level').textContent='Lot '+e.lot+' · '+e.home.name+(zNow>5?' · upstairs':'');
     el.querySelector('.ib-note').textContent='Walls traced from the builder’s published floor plan; doors, stairs, fixtures and finishes are not modeled.';
     el.querySelector('.ib-prov').innerHTML=typeof srcBadge==='function'?srcBadge('illus','Traced from the public '+(e.plan.builder==='harbor'?'Harbor Homes':'Tim O’Brien Homes')+' plan image, tier '+e.plan.tier):'';
   }
@@ -240,7 +306,7 @@ const TracedInteriors=(()=>{
     const datum=datumOf(e);
     if(Math.abs(state.built.datum-datum)>.001){state.built.dispose();state.built=build(host,T,e);}
     const b=state.built,[x,y]=e.toPlan(player);
-    const want=inFootprint(e,x,y)||nearDoor(e,x,y,1.5);
+    const want=inFootprint(e,x,y)||nearDoor(e,x,y,1.5)||(hasUpper(e)&&e.plan.upper.fp.some(r=>rectHas(r,x,y)));
     b.group.visible=want;
     if(host.verge&&!host.verge.tracedWrapped){const update=host.verge.update;host.verge.update=(vx,vy,vis)=>update(vx,vy,vis&&!state.hideGrass);host.verge.tracedWrapped=true;}
     state.hideGrass=want;
@@ -267,38 +333,61 @@ const TracedInteriors=(()=>{
     const m=/^lot-(\d+)(?:@(.+))?$/.exec(name||'');if(!m||!data||typeof walkView==='undefined')return false;
     const e=allEntries().find(q=>q.lot===+m[1]);if(!e)return false;
     let s=spotFor(e);
-    if(m[2]){
-      const room=e.plan.rooms.find(q=>q.name.toLowerCase().includes(m[2].toLowerCase()));
+    if(m[2]==='stair'||m[2]==='landing'){
+      if(!hasUpper(e))return false;
+      const st=e.plan.upper.stair,b=st.box,cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,lo=st.top>0?-1:1,ey=st.axis==='y';
+      const bottom=ey?[cx,(st.top>0?b[1]:b[3])+lo*1.8]:[(st.top>0?b[0]:b[2])+lo*1.8,cy];
+      const top=ey?[cx,(st.top>0?b[3]:b[1])-lo*1.8]:[(st.top>0?b[2]:b[0])-lo*1.8,cy];
+      zNow=m[2]==='landing'?FLOOR2:0;
+      s={from:m[2]==='landing'?top:bottom,look:m[2]==='landing'?bottom:top};
+    }else if(m[2]){
+      const find=rs=>rs.find(q=>q.name.toLowerCase().includes(m[2].toLowerCase()));
+      let room=find(e.plan.rooms);zNow=0;
+      if(!room&&hasUpper(e)){room=find(e.plan.upper.rooms);if(room)zNow=FLOOR2;}
       if(!room)return false;
       s={from:room.at,look:[e.plan.w/2,e.plan.h/2]};
     }
+    if(!m[2])zNow=0;
     const w=e.world(...s.from),look=e.world(...s.look);
     walkView.point=w;walkView.air=null;
-    walkView.yaw=Math.atan2(look[0]-w[0],look[1]-w[1]);walkView.pitch=.02;
+    walkView.yaw=Math.atan2(look[0]-w[0],look[1]-w[1]);walkView.pitch=m[2]==='stair'?.3:m[2]==='landing'?-.25:.02;
     walkView.ground=walkFloor(w);
     return true;
   }
-  // Debug/test: flood the walkable cells from just outside the front door. Returns how much of the ground floor, and which rooms, can be reached.
+  // Debug/test: flood the walkable cells, with the same rules as canWalk/floorAt, from just outside the front door. Reports how much of each floor and
+  // which rooms can be reached, so a sealed room, a stair that does not connect or a door in the wrong place shows up as a low share.
   function reach(lot){
     const e=allEntries().find(q=>q.lot===lot);if(!e)return null;
     const p=e.plan,door=p.doors[0];if(!door)return {lot,error:'no door'};
-    const S=.5,key=(x,y)=>Math.round(x/S)+','+Math.round(y/S);
-    const ok=(x,y)=>{
-      if(inFootprint(e,x,y)||nearDoor(e,x,y,1.2))return !blocked(e,x,y);
-      return Math.abs(x-(door[0]+door[2])/2)<4&&y>door[3]&&y<door[3]+4;       // the strip in front of the door
+    const S=.5,key=(x,y,z)=>Math.round(x/S)+','+Math.round(y/S)+','+(z>5?2:1);
+    const step=(x,y,zPrev)=>{
+      const cs=candidates(e,x,y);
+      if(!cs.length)return Math.abs(x-(door[0]+door[2])/2)<4&&y>door[3]&&y<door[3]+4?{z:0}:null;     // the strip in front of the door
+      const c=pickLevel(e,x,y,zPrev);if(!c)return null;
+      return rampZ(e,x,y)!=null||!blocked(e,x,y,c.level)?c:null;
     };
-    const start=[(door[0]+door[2])/2,door[3]+1.2],seen=new Set([key(...start)]),q=[start];
+    const sx=(door[0]+door[2])/2,sy=door[3]+1.2,seen=new Map([[key(sx,sy,0),{x:sx,y:sy,z:0}]]),q=[{x:sx,y:sy,z:0}];
     while(q.length){
-      const [x,y]=q.pop();
+      const a=q.pop();
       for(const [dx,dy] of [[S,0],[-S,0],[0,S],[0,-S]]){
-        const nx=x+dx,ny=y+dy,k=key(nx,ny);
-        if(seen.has(k)||!ok(nx,ny))continue;seen.add(k);q.push([nx,ny]);
+        const nx=a.x+dx,ny=a.y+dy,c=step(nx,ny,a.z);
+        if(!c)continue;
+        const k=key(nx,ny,c.z);if(seen.has(k))continue;
+        const n={x:nx,y:ny,z:c.z};seen.set(k,n);q.push(n);
       }
     }
-    let total=0,got=0;
-    for(let x=0;x<=p.w;x+=S)for(let y=0;y<=p.h;y+=S)if(inFootprint(e,x,y)&&!blocked(e,x,y)){total++;if(seen.has(key(x,y)))got++;}
-    const rooms=p.rooms.filter(r=>{for(let dx=-2;dx<=2;dx+=S)for(let dy=-2;dy<=2;dy+=S)if(seen.has(key(r.at[0]+dx,r.at[1]+dy)))return true;return false;}).map(r=>r.name);
-    return {lot,plan:e.slug,walkable:total,reached:got,share:+(got/total).toFixed(3),roomsReached:rooms.length,roomsTotal:p.rooms.length,missed:p.rooms.filter(r=>!rooms.includes(r.name)).map(r=>r.name)};
+    const share=level=>{
+      const up=level===2,fp=up?p.upper.fp:p.fp,sol=up?1:0;let total=0,got=0;
+      for(let x=0;x<=p.w;x+=S)for(let y=0;y<=p.h;y+=S){
+        if(!fp.some(r=>rectHas(r,x,y))||(hasUpper(e)&&inBox(p.upper.stair.box,x,y)))continue;
+        if(blocked(e,x,y,level))continue;total++;if(seen.has(key(x,y,up?FLOOR2:0)))got++;
+      }
+      return {walkable:total,reached:got,share:total?+(got/total).toFixed(3):null};
+    };
+    const roomsOf=(rooms,z)=>rooms.filter(r=>{for(let dx=-2;dx<=2;dx+=S)for(let dy=-2;dy<=2;dy+=S)if(seen.has(key(r.at[0]+dx,r.at[1]+dy,z)))return true;return false;});
+    const g=roomsOf(p.rooms,0),res={lot,plan:e.slug,ground:share(1),roomsReached:g.length,roomsTotal:p.rooms.length,missed:p.rooms.filter(r=>!g.includes(r)).map(r=>r.name)};
+    if(hasUpper(e)){const u=roomsOf(p.upper.rooms,FLOOR2);res.upper=share(2);res.upperRooms=u.length+'/'+p.upper.rooms.length;res.upperMissed=p.upper.rooms.filter(r=>!u.includes(r)).map(r=>r.name);}
+    return res;
   }
   const lotFor=home=>{if(!data)return 0;const lot=home.lot?.number??home.id;return lot!=null&&entryFor(lot,home)?lot:0;};
   return {enabled,lotFor,reach,canWalk,floorAt,sync,goTo,ownsRing,needsFrame:()=>false,sheltered:()=>state.sheltered||0,

@@ -12,6 +12,8 @@ Usage: python3 -I tools/build_traced_data.py
 """
 import glob, json, os, sys
 import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from detect_stairs import detect as detect_stairs
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = 0.25          # raster cell, feet
@@ -42,7 +44,7 @@ def front_side(rooms, W, H):
     return side, d[side]
 
 
-def image_footprint(r, W, H):
+def image_footprint(r, W, H, origin=None):
     """Footprint from the drawing itself, as a boolean grid in feet (RES cells, original orientation): everything that is not
     page-white, closed and filled, with labels and dimension lines opened away, cut to the walled extent (so patios and porch
     aprons outside the walls drop out). The wall trace alone leaves holes at windows; this is closed."""
@@ -57,7 +59,7 @@ def image_footprint(r, W, H):
     if not n:
         return None
     m = lab == (int(np.argmax(ndi.sum(m, lab, range(1, n + 1)))) + 1)
-    ox, oy = r['origin_px']; sc = r['scale_px_per_ft']
+    ox, oy = origin or r['origin_px']; sc = r['scale_px_per_ft']
     ny, nx = int(H / RES), int(W / RES)
     ys = (oy + (np.arange(ny) + .5) * RES * sc).astype(int); xs = (ox + (np.arange(nx) + .5) * RES * sc).astype(int)
     ok = (ys[:, None] >= 0) & (ys[:, None] < m.shape[0]) & (xs[None, :] >= 0) & (xs[None, :] < m.shape[1])
@@ -110,6 +112,55 @@ def dilate(m, n):
         k[1:] |= m[:-1]; k[:-1] |= m[1:]; k[:, 1:] |= m[:, :-1]; k[:, :-1] |= m[:, 1:]
         m = k
     return m
+
+
+def build_upper(b, s, r, side, k, bw, bh, W, H):
+    """Second floor registered to the first (the builder exports both on one page frame, so the shift is the difference of the origins),
+    plus the stair flight both floors show."""
+    path = os.path.join(ROOT, 'plans/traced/%s-%s-2.json' % (b, s))
+    if not os.path.exists(path):
+        return None
+    r2 = json.load(open(path))
+    if abs(r2['scale_px_per_ft'] / r['scale_px_per_ft'] - 1) > .03:
+        print('  upper skipped: scales differ', r['scale_px_per_ft'], r2['scale_px_per_ft']); return None
+    f1, f2 = detect_stairs(r), detect_stairs(r2)
+    def iou(a, c):
+        iw = min(a[2], c[2]) - max(a[0], c[0]); ih = min(a[3], c[3]) - max(a[1], c[1])
+        if iw <= 0 or ih <= 0: return 0
+        return iw * ih / ((a[2] - a[0]) * (a[3] - a[1]) + (c[2] - c[0]) * (c[3] - c[1]) - iw * ih)
+    pairs = [(x, y) for x in f1 for y in f2 if iou(x['box'], y['box']) > .4]
+    if not pairs:
+        print('  upper skipped: no stair seen on both floors'); return None
+    flight = max(pairs, key=lambda p: p[0]['n'])[0]
+    sc = r['scale_px_per_ft']; ox, oy = r['origin_px']
+    dx, dy = (r2['origin_px'][0] - ox) / sc, (r2['origin_px'][1] - oy) / sc
+    walls = [[w[0] + dx, w[1] + dy, w[2] + dx, w[3] + dy] for w in r2['walls']]
+    walls, _, _, _ = rot(walls, [], side, bw, bh)
+    fp = image_footprint(r2, bw, bh, origin=(ox, oy))
+    if fp is None:
+        return None
+    fp = np.rot90(fp, k)
+    ny, nx = fp.shape
+    P = np.pad(fp, 3)
+    skin = (P & dilate(~P, 2))[3:-3, 3:-3] & ~dilate(cell_grid(walls, ny, nx), 1)
+    sb = [(flight['box'][0] - ox) / sc, (flight['box'][1] - oy) / sc, (flight['box'][2] - ox) / sc, (flight['box'][3] - oy) / sc]
+    (box,), _, _, _ = rot([sb], [], side, bw, bh)
+    axis = 'y' if (box[3] - box[1]) >= (box[2] - box[0]) else 'x'
+    free = fp & ~cell_grid(walls, ny, nx)
+    def band(x0, y0, x1, y1):
+        c = lambda v: max(0, int(v / RES))
+        return int(free[c(y0):max(c(y0), c(y1)), c(x0):max(c(x0), c(x1))].sum())
+    if axis == 'y':
+        lo, hi = band(box[0], box[1] - 3, box[2], box[1]), band(box[0], box[3], box[2], box[3] + 3)
+    else:
+        lo, hi = band(box[0] - 3, box[1], box[0], box[3]), band(box[2], box[1], box[2] + 3, box[3])
+    pts = [[q['at'][0] + dx, q['at'][1] + dy] for q in r2['rooms']]
+    _, pts, _, _ = rot([], pts, side, bw, bh)
+    rooms = [dict(name=q['name'], at=[R(p[0]), R(p[1])]) for q, p in zip(r2['rooms'], pts)]
+    return dict(rooms=rooms, walls=[[R(v) for v in w[:4]] for w in walls],
+                skin=[[R(v) for v in q[:4]] + [q[4]] for q in runs_to_rects(skin, 'w')],
+                fp=[[R(v) for v in q[:4]] for q in runs_to_rects(fp, 'f')],
+                stair=dict(box=[R(v) for v in box], axis=axis, top=1 if hi >= lo else -1, n=flight['n']))
 
 
 def main():
@@ -178,10 +229,11 @@ def main():
             main_front = (np.bincount(lows).argmax() * RES) if lows else gfront
             step = max(0.0, gfront - main_front)
             profile = dict(w=R(W), d=R(H), garage=R(min(garage_w, W - 8)), step=R(min(step, H * .4)), garageRight=bool(gx0 + gx1 > W))
+        upper = build_upper(b, s, r, side, k, bw, bh, W, H)
         out[s] = dict(builder=b, tier=r['calibration']['tier'], front=side, w=R(W), h=R(H), garage=r.get('garage_side'),
                       source=r['source']['url'], walls=[[R(v) for v in w[:4]] for w in walls],
                       skin=[[R(v) for v in q[:4]] + [q[4]] for q in rects], doors=[[R(v) for v in q[:4]] for q in door_rects],
-                      fp=[[R(v) for v in q[:4]] for q in fp_rects], profile=profile, rooms=rooms, flags=r.get('flags', []))
+                      fp=[[R(v) for v in q[:4]] for q in fp_rects], profile=profile, upper=upper, rooms=rooms, flags=r.get('flags', []))
         print('%-10s tier %s front %-6s %5.1f x %5.1f walls %3d skin %3d  door %s garage %s' % (
             s, r['calibration']['tier'], side, W, H, len(walls), len(rects), bool(door_rects), bool(garage_mask.any())))
     lot_map = {int(k): v['plan'].lower() for k, v in lots.items() if v['plan'].lower() in out}
