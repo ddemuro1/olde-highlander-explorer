@@ -406,6 +406,10 @@ function drawNeighborhoodActivity(time,eye,terrain,put,visible=()=>true){
       NeighborhoodMotion.drawActor({...actor,far:distance>(car?175:115),waving:gameWave(actor.id)},
         put,terrain,reducedMotion.matches);
   }
+  // Families, kids and the biergarten crowd at The Social (hill-folk.js).
+  if(layers.social&&dist(eye,social.center)<900)
+    for(const actor of HillFolk.sample(time,eye,terrain,visible,activityBudget().walkers))
+      NeighborhoodMotion.drawActor(actor,put,terrain,reducedMotion.matches);
   if(!layers.amenities||dist(eye,amenities.center)>390)return;
   for(const {x,y,length,phase} of poolRipples){
     const wave=Math.sin(time*1.8+phase),micro=Math.cos(time*.95+phase)*.47;

@@ -767,11 +767,16 @@ const NeighborhoodMotion=(()=>{
   const dogCoats=[['#c9a25f','#a8823f','#e3c88e'],['#7a5638','#5a3d27','#a58364'],['#38322f','#25211f','#6b625b'],['#e4ddd0','#c4b9a6','#f4efe6'],['#9a6a3c','#7b5128','#d6b07a']];
   function drawActor(actor,put,terrain,reduced){
     const {x,y,yaw,kind,color,step,scale=1,variant,far=false}=actor;
+    // Poses used by the hill and rooftop folk (hill-folk.js): sit, ride, cheer, climb, balance, toss, putt, drink.
+    // `dz` lowers the body (seated figures); `clock` is the activity time in seconds.
+    const pose=actor.pose,clock=actor.clock??clockNow;
+    let dz=0;
     const s=Math.sin(yaw),c=Math.cos(yaw),z0=terrain(x,y)+(actor.bumpLift||0);
     const tilt=actor.bumpTilt||0,tiltSin=Math.sin(tilt),tiltCos=Math.cos(tilt);
     const pivot=kind==='car'?2.3:2.8;
     function face(points,tint){
-      put(points.map(([r,f,z])=>{
+      put(points.map(([r,f,zz])=>{
+        const z=zz+dz;
         const forward=tilt?f*tiltCos-(z-pivot)*tiltSin:f;
         const height=tilt?pivot+f*tiltSin+(z-pivot)*tiltCos:z;
         return [x+(-r*c+forward*s)*scale,y+(r*s+forward*c)*scale,z0+height*scale];
@@ -842,8 +847,22 @@ const NeighborhoodMotion=(()=>{
     const parked=kind==='parked',cycling=kind==='bike'||parked;
     const swing=reduced||actor.moving===false?0:Math.sin(step),shift=cycling?.58:0;
     const shirt=[color,color],pants=actor.pants||'#384550',skin=actor.skin||'#c39879';
+    const seated=pose==='sit'||pose==='ride';
+    if(pose==='sit')dz=(actor.seat??2)-2.79;
+    else if(pose==='ride')dz=-1.9;
+    if(pose==='ride'){
+      const keep=dz,tube=actor.tube||'#e9795a';
+      dz=0;
+      for(const [r,f,w,d] of [[0,-1.2,2.8,.8],[0,1.2,2.8,.8],[-1.2,0,.8,1.6],[1.2,0,.8,1.6]])box(r,f,w,d,0,.85,[tube,tube]);
+      dz=keep;
+    }
     if(far&&!cycling){
-      box(0,0,.73,.54,.15,2.95,[pants,pants]);
+      if(seated){
+        const keep=dz,S=pose==='sit'?actor.seat??2:1.1;
+        dz=0;box(0,.7,.73,1.5,S-.1,S+.3,[pants,pants]);
+        if(pose==='sit')box(0,1.3,.6,.5,.1,S,[pants,pants]);
+        dz=keep;
+      }else box(0,0,.73,.54,.15,2.95,[pants,pants]);
       box(0,0,1.02,.62,2.9,4.66,shirt);
       box(0,0,.56,.54,4.65,5.55,[skin,skin]);
       return;
@@ -907,8 +926,76 @@ const NeighborhoodMotion=(()=>{
       segment([R,F-.75,1.7],[R+Math.sin(step*3.3+1)*.22,F-1.12,2.25],.07,coat);
       segment([-.61,swing*.46,3.3],[R,F+.5,1.75],.03,'#a03a2f');
     }
+    // A bent arm from the shoulder to a hand position (person-local feet), plus a held cup when asked.
+    function armTo(side,hand,bend=.2){
+      const sh=[side*.52,0,4.55],el=[(sh[0]+hand[0])/2+side*.14,(sh[1]+hand[1])/2-.08,(sh[2]+hand[2])/2-bend];
+      segment(sh,el,.12,color);segment(el,hand,.105,skin);
+      box(hand[0],hand[1],.2,.2,hand[2]-.1,hand[2]+.1,[skin,skin]);
+    }
+    const cup=h=>{const t=actor.cup||'#d9a441';box(h[0],h[1]+.05,.21,.21,h[2]-.02,h[2]+.3,[t,t]);};
+    const sipping=period=>{const p=((clock+hh(actor.id+'sip')*period)%period)/1.7;return p<1?Math.sin(Math.PI*p):0;};
+    function posedArm(side){
+      const ph=hh(actor.id+'arm')*20;
+      switch(pose){
+        case 'cheer':case 'ride':{
+          const w=Math.sin(clock*(pose==='ride'?5:8)+ph+side*1.7)*.25;
+          armTo(side,[side*.66+w*.5,.15,6.0+w*.6],.2);return true;
+        }
+        case 'climb':{
+          const k=Math.sin(step*.5+(side>0?0:Math.PI));
+          armTo(side,[side*.42,.8,5.0+.9*k],.1);return true;
+        }
+        case 'balance':armTo(side,[side*2.0,0,4.5+Math.sin(clock*1.6+ph+side)*.15],0);return true;
+        case 'putt':{
+          armTo(side,[side*.1,.7,3.3],.1);
+          if(side===1){
+            const a=actor.aim??.05,head=[.1+Math.sin(a)*3.1,.7,3.3-Math.cos(a)*3.1];
+            segment([.1,.7,3.3],head,.035,'#b9bdbd');
+            box(head[0],head[1],.55,.25,Math.max(.04,head[2]-.08),head[2]+.1,['#7f8686','#6f7676']);
+          }
+          return true;
+        }
+        case 'toss':{
+          if(side!==1){armTo(side,[-.5,.4,3.7],.2);return true;}
+          const p=actor.aim??0;
+          const hand=p<.55?[.45+.05*p,.5-.9*p/.55,3.4+1.5*p/.55]:p<.72?[.45,-.4+1.7*(p-.55)/.17,4.9-.3*(p-.55)/.17]
+            :[.45,1.3-.9*(p-.72)/.28,4.6-1.2*(p-.72)/.28];
+          armTo(side,hand,.1);
+          if(p<.72){const b=actor.bag||'#c8443c';box(hand[0],hand[1]+.1,.38,.38,hand[2]+.05,hand[2]+.22,[b,b]);}
+          return true;
+        }
+        case 'drink':{
+          if(side!==1)return false;
+          const k=sipping(10),hand=[.4-.15*k,.55+.1*k,3.4+1.5*k];
+          armTo(side,hand,.15);cup(hand);return true;
+        }
+      }
+      return false;
+    }
     for(const side of [-1,1]){
       const gait=swing*side;
+      if(seated){
+        const keep=dz;
+        dz=0;
+        if(pose==='sit'){
+          const S=actor.seat??2,hip=S+.19,reach=1.25+Math.max(0,hip-1.6)*.5;
+          segment([side*.23,0,hip],[side*.24,1.25,hip],.19,pants);
+          segment([side*.24,1.25,hip],[side*.24,reach,.2],.125,pants);
+          box(side*.24,reach+.1,.30,.54,.04,.22,['#3e4342','#303634']);
+        }else{
+          segment([side*.23,0,1.0],[side*.23,2.6,1.25],.17,pants);
+          box(side*.23,2.75,.30,.54,1.1,1.4,['#3e4342','#303634']);
+        }
+        dz=keep;
+        if(pose==='sit'){
+          // Hands rest on the table; the right hand lifts a cup now and then.
+          const rest=(actor.table??3)+.12-dz,k=side===1?sipping(9):0;
+          const hand=[side*.34-k*.1,1.15-.65*k,rest+k*1.5];
+          armTo(side,hand,.25);
+          if(side===1)cup(hand);
+        }else posedArm(side);
+        continue;
+      }
       if(cycling){
         const ankle=[side*.40,gait*.38,1.12+Math.cos(step+(side===1?0:Math.PI))*.38];
         const knee=[side*.39,.48+gait*.33,2.12+gait*.29];
@@ -932,15 +1019,18 @@ const NeighborhoodMotion=(()=>{
           box(palm[0],palm[1],.20,.16,5.24,5.53,[skin,skin]);
           continue;
         }
+        if(pose&&posedArm(side))continue;
         segment([side*.52,0,4.55],[side*.61,-gait*.46,3.29],.12,color);
         box(side*.61,-gait*.46,.20,.20,3.12,3.37,[skin,skin]);
       }
     }
+    // A ball on the green, for the putter.
+    if(pose==='putt'&&actor.ball!==false)box(.55,.7,.2,.2,0,.2,['#f2f0e6','#f2f0e6']);
   }
   function webGL(T){
     const geometry=new T.BufferGeometry();
     const buffers=['position','color'].map(name=>{
-      const attribute=new T.BufferAttribute(new Float32Array(360000),3).setUsage(T.DynamicDrawUsage);
+      const attribute=new T.BufferAttribute(new Float32Array(600000),3).setUsage(T.DynamicDrawUsage);
       geometry.setAttribute(name,attribute);return attribute;
     });
     // Lamp lenses (lit headlights and taillights) keep their full color at night: the night dimming in
