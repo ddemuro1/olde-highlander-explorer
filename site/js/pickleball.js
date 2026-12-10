@@ -1263,8 +1263,9 @@ const Pickleball=(()=>{
         if(heavy&&team===1)state.shotPlay.heavy++;
         // Pressure: a hard or well-placed ball, a stretched contact, running and fatigue all cost accuracy, and so do an
         // unanswered heavy ball, a dipping topspin drive and (most of all) a put-away.
+        // A smash after running back under a lob is not a set smash: it costs accuracy.
         const pressure=practice?0:clamp((1-cpuHit.quality)*.9+(weak?.45:0)+Math.hypot(pl.vx,pl.vy)/runLimit*.35+
-          (1-pl.stamina)*.5+(cpuHit.overhead?-.2:0)+(heat&&!matched&&!weak?.35*heat:0)+(dipping&&!matched?.2:0)+(putaway?.3:0)+(scrambling?.3:0),0,1.9);
+          (1-pl.stamina)*.5+(cpuHit.overhead?-.2:0)+(heat&&!matched&&!weak?.35*heat:0)+(dipping&&!matched?.2:0)+(putaway?.3:0)+(scrambling?.3:0)+(cpuHit.overhead&&overHead?.45:0),0,1.9);
         const scatter=level.spread*(.35+pressure)*(spin===shots.dink?.55:1);
         aim+=(random()-.5)*2*scatter;depth+=(random()-.5)*1.8*scatter;
         // Outright mistakes, more likely under pressure: into the net, long, wide, or a pop-up for the player.
