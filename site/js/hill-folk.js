@@ -254,6 +254,18 @@ const HillFolk=(()=>{
       add({id,zone:'hill',rank:.05+(lane*4+k)*.065,look:look(id,'kid'),at:social.slides[lane][0],
         eval:()=>null,slide:{lane,phase,tube}});
     }
+    // Families walking the corridors between the play areas (the dashed "General Walking Corridor" bands on the sheet).
+    hillCorridors.slice(0,2).forEach((path,ci)=>{
+      const track=NeighborhoodMotion.makeTrack(path);
+      for(let g=0;g<2;g++)for(let k=0;k<2;k++){
+        const id='hc'+ci+'-'+g+'-'+k,phase=rnd('hcp'+ci+g)*500;
+        add({id,zone:'hill',rank:.08+g*.2+ci*.1+k*.02,look:look(id,k?'kid':'adult'),at:path[0],
+          eval:T=>{
+            const m=shuttle(track,T,k?3.4:3,6+8*rnd(id+'r'),phase),side=(g?-1:1)*2.2,p=track.sample(m.s-k*3.3*m.dir,side,m.dir);
+            return {x:p.x,y:p.y,yaw:p.yaw,pose:'stand',moving:m.moving,speed:3,walk:m.walked,over:.1};
+          }});
+      }
+    });
     // Families on the greens.
     miniGolfPeople();
   }
