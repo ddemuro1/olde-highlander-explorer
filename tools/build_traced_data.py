@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Turn plans/traced/*.json into site/data/traced-plans.js for the plans that sit on a lot in tools/lot-plans.json.
+
+For each plan's first floor (what the app can walk) this
+  * rotates the drawing so the front (the side the Porch/Foyer labels are on) is at the bottom,
+  * finds the openings in the exterior wall: every gap in the outer wall is a window, except the widest gap that lines up
+    with the Garage label on the front wall (the overhead door) and the gap nearest the Foyer/Porch label (the front door),
+  * keeps walls, footprint rects and room labels in feet, origin at the top-left of the footprint, y down, front at the bottom.
+Doorways between rooms are already the gaps in the traced interior walls, so they need no detection.
+
+Usage: python3 -I tools/build_traced_data.py
+"""
+import glob, json, os, sys
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES = 0.25          # raster cell, feet
+R = lambda v: round(float(v), 2)
+
+
+def rot(rects, pts, side, W, H):
+    """Rotate so `side` ('bottom' default) is the front. Returns rects, pts, new W, H."""
+    def p(x, y):
+        return {'bottom': (x, y), 'top': (W - x, H - y), 'left': (H - y, x), 'right': (y, W - x)}[side]
+    def r(a):
+        (x0, y0), (x1, y1) = p(a[0], a[1]), p(a[2], a[3])
+        return [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)] + list(a[4:])
+    nW, nH = (W, H) if side in ('bottom', 'top') else (H, W)
+    return [r(a) for a in rects], [p(*q) for q in pts], nW, nH
+
+
+def front_side(rooms, W, H):
+    """Side whose edge the Porch labels sit closest to (Foyer as a fallback)."""
+    pts = [r['at'] for r in rooms if 'porch' in r['name'].lower()] or [r['at'] for r in rooms if 'foyer' in r['name'].lower()]
+    if not pts:
+        return 'bottom', None
+    x = sum(p[0] for p in pts) / len(pts); y = sum(p[1] for p in pts) / len(pts)
+    d = {'top': y, 'bottom': H - y, 'left': x, 'right': W - x}
+    side = min(d, key=d.get)
+    if d['bottom'] <= 1.6 * d[side] + 1.5:      # every plan so far is drawn front-down; only a clear case moves the front
+        side = 'bottom'
+    return side, d[side]
+
+
+def image_footprint(r, W, H):
+    """Footprint from the drawing itself, as a boolean grid in feet (RES cells, original orientation): everything that is not
+    page-white, closed and filled, with labels and dimension lines opened away, cut to the walled extent (so patios and porch
+    aprons outside the walls drop out). The wall trace alone leaves holes at windows; this is closed."""
+    from PIL import Image
+    from scipy import ndimage as ndi
+    im = np.array(Image.open(os.path.join(ROOT, r['source']['file'])).convert('RGB')).astype(int)
+    m = im.min(2) < 244
+    m = ndi.binary_closing(m, iterations=6)
+    m = ndi.binary_fill_holes(m)
+    m = ndi.binary_opening(m, structure=np.ones((3, 3)), iterations=max(6, int(r['scale_px_per_ft'] * 0.6)))
+    lab, n = ndi.label(m)
+    if not n:
+        return None
+    m = lab == (int(np.argmax(ndi.sum(m, lab, range(1, n + 1)))) + 1)
+    ox, oy = r['origin_px']; sc = r['scale_px_per_ft']
+    ny, nx = int(H / RES), int(W / RES)
+    ys = (oy + (np.arange(ny) + .5) * RES * sc).astype(int); xs = (ox + (np.arange(nx) + .5) * RES * sc).astype(int)
+    ok = (ys[:, None] >= 0) & (ys[:, None] < m.shape[0]) & (xs[None, :] >= 0) & (xs[None, :] < m.shape[1])
+    g = np.zeros((ny, nx), bool)
+    g[ok] = m[np.clip(ys, 0, m.shape[0] - 1)[:, None], np.clip(xs, 0, m.shape[1] - 1)[None, :]][ok]
+    return g
+
+
+def carve(rects, box):
+    """Remove box [x0,y0,x1,y1] from each rect (keeping extra fields), returning up to four pieces per rect."""
+    bx0, by0, bx1, by1 = box
+    out = []
+    for r in rects:
+        x0, y0, x1, y1, *rest = r
+        if x1 <= bx0 or x0 >= bx1 or y1 <= by0 or y0 >= by1:
+            out.append(r); continue
+        if y0 < by0: out.append([x0, y0, x1, by0] + rest)
+        if y1 > by1: out.append([x0, by1, x1, y1] + rest)
+        ya, yb = max(y0, by0), min(y1, by1)
+        if x0 < bx0: out.append([x0, ya, bx0, yb] + rest)
+        if x1 > bx1: out.append([bx1, ya, x1, yb] + rest)
+    return out
+
+
+def runs_to_rects(mask, kind):
+    """Merge a boolean grid into rects [x0,y0,x1,y1,kind]: horizontal runs, then stack identical runs vertically."""
+    rects, open_ = [], {}
+    for y in range(mask.shape[0] + 1):
+        row = mask[y] if y < mask.shape[0] else np.zeros(mask.shape[1], bool)
+        d = np.diff(np.concatenate([[0], row.astype(int), [0]]))
+        cur = set(zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]))
+        for k in list(open_):
+            if k not in cur:
+                y0 = open_.pop(k); rects.append([k[0] * RES, y0 * RES, k[1] * RES, y * RES, kind])
+        for k in cur:
+            open_.setdefault(k, y)
+    return rects
+
+
+def cell_grid(rects, ny, nx):
+    g = np.zeros((ny, nx), bool)
+    for x0, y0, x1, y1, *_ in rects:
+        g[max(0, int(round(y0 / RES))):int(round(y1 / RES)), max(0, int(round(x0 / RES))):int(round(x1 / RES))] = True
+    return g
+
+
+def dilate(m, n):
+    for _ in range(n):
+        k = m.copy()
+        k[1:] |= m[:-1]; k[:-1] |= m[1:]; k[:, 1:] |= m[:, :-1]; k[:, :-1] |= m[:, 1:]
+        m = k
+    return m
+
+
+def main():
+    lots = json.load(open(os.path.join(ROOT, 'tools/lot-plans.json')))
+    plans = sorted({(v['builder'], v['plan'].lower()) for v in lots.values() if v['plan'] != 'Birchwood'})   # Lot 251 keeps its own package
+    out = {}
+    for b, s in plans:
+        path = os.path.join(ROOT, 'plans/traced/%s-%s-1.json' % (b, s))
+        if not os.path.exists(path):
+            print('skip (no trace)', b, s); continue
+        r = json.load(open(path))
+        bw, bh = r['bbox_ft']
+        side, _ = front_side(r['rooms'], bw, bh)
+        fp = image_footprint(r, bw, bh)
+        if fp is None:
+            print('skip (no footprint)', b, s); continue
+        # rotate the walls, the footprint grid and the labels into the front-at-bottom frame
+        k = {'bottom': 0, 'right': 1, 'top': 2, 'left': 3}[side]
+        fp = np.rot90(fp, k)                     # rot90 turns counter-clockwise; checked against rot() below
+        walls, pts, W, H = rot(r['walls'], [q['at'] for q in r['rooms']], side, bw, bh)
+        rooms = [dict(name=q['name'], at=[R(p[0]), R(p[1])]) for q, p in zip(r['rooms'], pts)]
+        ny, nx = fp.shape
+        P = np.pad(fp, 3)                          # the page edge counts as outside
+        skin = (P & dilate(~P, 2))[3:-3, 3:-3]
+        skin &= ~dilate(cell_grid(walls, ny, nx), 1)
+        # front door: the front wall (traced or synthesised) around the Foyer/Porch label; garage door: the same around the Garage label
+        solid = skin | cell_grid(walls, ny, nx)
+        def front_row(cx, half):
+            c0, c1 = max(0, int((cx - half) / RES)), min(nx, int((cx + half) / RES))
+            rows = [int(np.nonzero(solid[:, c])[0].max()) for c in range(c0, c1) if solid[:, c].any()]
+            return (max(rows) if rows else None), c0, c1
+        gl = [q['at'] for q in rooms if q['name'].lower().startswith('garage')]
+        fl = [q['at'] for q in rooms if q['name'].lower() in ('foyer', 'porch', 'covered porch')]
+        garage_mask = np.zeros_like(skin); door_box = None
+        if gl:
+            yy, c0, c1 = front_row(gl[0][0], 8.5)
+            if yy is not None and (yy + 1) * RES > H - 8:
+                garage_mask[max(0, yy - 5):yy + 1, c0:c1] = True
+                garage_mask &= skin
+        corridor = None
+        if fl:
+            foy = [q['at'] for q in rooms if q['name'].lower() in ('foyer', 'lfoyer')]
+            fx, fy = max(foy or fl, key=lambda p: p[1])          # the foyer nearest the front (a plan can have a rear foyer too)
+            yy, c0, c1 = front_row(fx, 4)
+            if yy is not None and (yy + 1) * RES > H - 10:
+                ybot = (yy + 1) * RES
+                door_box = [fx - 1.5, ybot - 0.75, fx + 1.5, ybot]
+                # open a straight way from the foyer to the front door: whatever wall or window the traced front happens to put there
+                corridor = [fx - 1.5, min(fy, ybot - 3), fx + 1.5, ybot]
+        window = skin & ~garage_mask
+        rects = runs_to_rects(window, 'w') + runs_to_rects(garage_mask, 'g')
+        door_rects = []
+        fp_rects = runs_to_rects(fp, 'f')
+        if door_box:
+            walls = carve(walls, corridor); rects = carve(rects, corridor); door_rects = [door_box]
+            fp_rects = fp_rects + [corridor + ['f']]
+        out[s] = dict(builder=b, tier=r['calibration']['tier'], front=side, w=R(W), h=R(H), garage=r.get('garage_side'),
+                      source=r['source']['url'], walls=[[R(v) for v in w[:4]] for w in walls],
+                      skin=[[R(v) for v in q[:4]] + [q[4]] for q in rects], doors=[[R(v) for v in q[:4]] for q in door_rects],
+                      fp=[[R(v) for v in q[:4]] for q in fp_rects], rooms=rooms, flags=r.get('flags', []))
+        print('%-10s tier %s front %-6s %5.1f x %5.1f walls %3d skin %3d  door %s garage %s' % (
+            s, r['calibration']['tier'], side, W, H, len(walls), len(rects), bool(door_rects), bool(garage_mask.any())))
+    lot_map = {int(k): v['plan'].lower() for k, v in lots.items() if v['plan'].lower() in out}
+    js = ('/* Generated by tools/build_traced_data.py from plans/traced/*.json (raster traces of the public builder plans). Feet, origin at the\n'
+          '   top-left of the footprint, y down, front wall at the bottom. Do not edit. */\n'
+          'const TracedPlans=' + json.dumps(dict(plans=out, lots=lot_map), separators=(',', ':')) + ';\n')
+    open(os.path.join(ROOT, 'site/data/traced-plans.js'), 'w').write(js)
+    print('wrote site/data/traced-plans.js', len(js) // 1024, 'KB')
+
+
+main()

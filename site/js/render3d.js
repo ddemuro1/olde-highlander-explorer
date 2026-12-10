@@ -211,6 +211,7 @@ function graphicsFrame(terrain,quick,display,visible){
     SlideScene.sync(gpuCache,T,performance.now()/1000);
     HouseInterior.sync(gpuCache,T,terrain);
     ClubhouseInterior.sync(gpuCache,T,terrain);
+    TracedInteriors.sync(gpuCache,T,terrain);
     if(HouseInterior.needsFrame()||ClubhouseInterior.needsFrame())requestAnimationFrame(()=>draw());
     verge?.update(x,y,walkView.active||d<68);
     // The sharp ground patch sits a little ahead of the camera's target, where the eye is.
@@ -330,7 +331,7 @@ function graphicsFrame(terrain,quick,display,visible){
         b.uv.push(...(uvs?.[i]||[plane[i][0]/(s?.u||1),plane[i][1]/(s?.v||1)]));
       }
     }
-    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',f.clubShell?'club':!!f.houseShell,f.material==='glass'?f.win:null);
+    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',f.clubShell?'club':f.homeShell?'home:'+f.homeShell:!!f.houseShell,f.material==='glass'?f.win:null);
     WorldEnv3D.registerWindows(parent,windows);
     WorldEnv3D.registerFixtures(parent,faces.filter(f=>f.points&&f.material==='lamp'&&f.fixture).map(f=>f.fixture));
     treeList.forEach(([x,y,w,h,style,depth=w],i)=>{
@@ -420,7 +421,7 @@ function graphicsFrame(terrain,quick,display,visible){
         };
         mat.customProgramCacheKey=()=>'lit-windows';
       }
-      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell===true)mesh.userData.houseShell=true;if(b.shell==='club')mesh.userData.clubShell=true;parent.add(mesh);
+      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell===true)mesh.userData.houseShell=true;if(b.shell==='club')mesh.userData.clubShell=true;if(typeof b.shell==='string'&&b.shell.startsWith('home:'))mesh.userData.homeShell=+b.shell.slice(5);parent.add(mesh);
     }
   }
   // Swap in a new yard layer and repaint only the ground tiles the old or new yard touches.
