@@ -64,6 +64,8 @@ const Pickleball=(()=>{
   const doublesError=[.7,.45],rookieDoublesError=.62,doublesErrorFloor=[.028,.022];
   // Extra paddle reach for the AI in doubles: each player covers only half the court, so passing shots are rarer.
   const doublesReach=.15;
+  // In doubles a perfect shot is matched more often: two players cover the court, so the receiver is better set.
+  const doublesMatch=1.6;
   const lengths={one:{label:'One game',games:1},three:{label:'Best of 3',games:2}};
   const styles={
     allcourt:{label:'All-court',dink:1,drive:1,lob:1,slice:.23,net:.55,speedup:.55},
@@ -1138,7 +1140,7 @@ const Pickleball=(()=>{
         // costs accuracy. A perfect topspin drive that dips at the feet of a player at the back is harder to match.
         const dipping=Boolean(b.bounces)&&b.launchSpin>=.45&&b.z<1.75&&s*pl.y>13;
         const heat=b.replyQuality==='weak'&&!wall?1:b.heavy||0;
-        const matched=heat>0&&!practice&&!cpuHit.overhead&&!putaway&&random()<level.match*(dipping?.5:1)*(cpuHit.quality>.6?1:.6);
+        const matched=heat>0&&!practice&&!cpuHit.overhead&&!putaway&&random()<level.match*(mate?doublesMatch:1)*(dipping?.5:1)*(cpuHit.quality>.6?1:.6);
         if(matched&&team===1)state.shotPlay.matched++;
         const weak=b.replyQuality==='weak'&&!wall&&!matched,strong=b.replyQuality==='strong';
         // fore: the direction of the target player's forehand in court x (near players face +y).

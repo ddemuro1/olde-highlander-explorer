@@ -79,7 +79,8 @@ estimated items in `site/js/sources.js` when it settles them.
   timing window is a quarter shorter (`quick()`), and the AI counters at the body or blocks soft. A drive from the back into a player at
   the net is walled (blocked, or punched at the hitter's feet). The serving team earns the net with a good third or fifth shot drop.
   Balance comes from `doublesError` ([partner, opponents] unforced-error scale, with `rookieDoublesError` and `doublesErrorFloor`) and
-  `doublesReach`: a matching scripted player wins about half (club 50-54%, rookie about 49%, pro about 50%; seeds vary by about 4 points).
+  `doublesReach` and `doublesMatch` (perfect shots are matched more often in doubles): club about 50%, rookie about 51%, pro about 60% (it was
+  57% before heavy balls and sitters); seeds vary by about 4 points.
   In doubles each team has a man and a woman (`p.figure` 'f' for players 2 and 3: visor, ponytail, skort, narrower shoulders; drawing only).
   `placePlayers()` re-plants the animation's feet under each player at every serve, and the pose never lets a foot sit further from the
   hip than the leg reaches, so legs never stretch.
