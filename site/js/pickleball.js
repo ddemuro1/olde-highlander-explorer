@@ -1222,7 +1222,8 @@ const Pickleball=(()=>{
         const drop=!practice&&!battle&&!short&&deepCpu&&playerUp&&!attack&&random()<(mate&&b.stroke===1?.62:.42)*style.dink;
         // Lobbing over a team at the net is riskier in doubles (two players to cover the smash), so half as often.
         const lob=!battle&&!attack&&!speedup&&short&&playerUp&&random()<(strong?.23:.10)*style.lob*(mate?.5:1);
-        let spin=cpuHit.overhead?smash:lobBack?shots.lob:battleShot==='counter'||battleShot==='punch'?shots.drive:battleShot==='block'?shots.dink:lob?shots.lob:speedup?shots.drive:short||drop?shots.dink:practice||attackDrive?shots.drive:
+        // Running back under a lob, the overhead is a controlled drive rather than a full smash.
+        let spin=cpuHit.overhead?(overHead?shots.drive:smash):lobBack?shots.lob:battleShot==='counter'||battleShot==='punch'?shots.drive:battleShot==='block'?shots.dink:lob?shots.lob:speedup?shots.drive:short||drop?shots.dink:practice||attackDrive?shots.drive:
           !strong&&s*p.y<-14&&random()<.35*style.dink?shots.dink:random()<style.slice?shots.slice:shots.drive;
         const side=p.x>0?-1:1;
         // Reading the player: aim at the backhand rather than simply away.
