@@ -317,9 +317,11 @@ function drawNeighborHome(home,face,terrain){
     const p=world(mirror?w-x:x,y);
     return [...p,z+z0-terrain(...p)];
   };
+  // the exterior is hidden while the visitor is inside this lot's traced interior (traced-interiors.js)
+  const shellLot=typeof TracedInteriors!=='undefined'&&TracedInteriors.lotFor(home)||0;
   const quad=(pts,color,parent,layer=1)=>{
     const surface=face(pts.map(p=>vertex(...p)),color,'detail');
-    surface.paint=true;
+    surface.paint=true;if(shellLot)surface.homeShell=shellLot;
     if(parent)surface.depth=parent.depth-layer*.002;
     return surface;
   };

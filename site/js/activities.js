@@ -152,8 +152,8 @@ function stopActivity(){
   activeActivity=null;
   $('dialog').classList.remove('activity-dialog');
 }
-function activitySound(name){
-  if(explorerAudio.isEnabled())explorerAudio.effect(name);
+function activitySound(name,level,pan,nearness){
+  if(explorerAudio.isEnabled())explorerAudio.effect(name,level,pan,nearness);
 }
 const slideSaveKey='fieldplan-slide-best-v1';
 function readSlideBest(){
