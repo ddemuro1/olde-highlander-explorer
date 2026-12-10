@@ -85,7 +85,7 @@ const Pickleball=(()=>{
       serverPlayer:0,serverNumber:doubles?2:1,right:[0,1],
       players:doubles?[player(4,-23,0),player(-4,23,1),player(-4,-23,2),player(4,23,3)]:[player(4,-23,0),player(-4,23,1)],
       ball:null,shot:'drive',power:0,charge:0,returns:0,streak:0,after:0,feedback:'',feedbackTime:0,
-      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},shotPlay:{heavy:0,matched:0,sitters:0,putaways:0,putawayWon:0,lobsOver:0,angles:0,atp:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
+      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},shotPlay:{heavy:0,matched:0,sitters:0,putaways:0,putawayWon:0,lobsOver:0,angles:0,atp:0,tricks:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
       assist:assists[options.assist]!==undefined?options.assist:'full',serveMeter:null,serveGrade:'',lastFootwork:1,
       level:levels[options.level]?options.level:'club',style:styles[options.style]?options.style:'allcourt',
       scoring:scorings[options.scoring]?options.scoring:'sideout11',length:lengths[options.length]?options.length:'one',
@@ -286,7 +286,7 @@ const Pickleball=(()=>{
       state.ball.owner=stroke===0||state.players.length===2?ownerOf(1-hitter,stroke===0?-from.x:x):firstToBall(1-hitter,state.ball);
       if(stroke>0)announce(state.ball);
       // A lob that lands well behind the person: one they would have to turn and run down.
-      if(hitter===1&&shot.label==='Lob'&&y<state.players[0].y-3)state.ball.over=true;
+      if(hitter===1&&shot.label==='Lob'&&y<state.players[0].y-1.5)state.ball.over=true;
       // The same for the AI: a lob landing well behind the player it is meant for goes over their head.
       const taker=state.players[state.ball.owner];
       if(hitter!==1&&shot.label==='Lob'&&taker&&y>taker.y+3)state.ball.over=true;
@@ -485,7 +485,9 @@ const Pickleball=(()=>{
       // any shot but a lob, once the player is on that side; standing outside the sideline with Drive still waits for one.
       const waitWide=wideIntent(p)||intent.shot!=='lob'&&runsWide(p,ball,help);
       const immediate=shotContact(p,ball,-1,intent.shot);
-      if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
+      // Already running back after a lob that went over: keep running with it for the tweener or flick.
+      const runningBack=ball.over&&ball.kind==='lob'&&Boolean(ball.bounces)&&ball.vy<-2&&p.vy<-3;
+      if((ball.bounces||ball.stroke>=2)&&immediate&&!runningBack&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
         return {x:p.x,y:p.y,hand,wide:waitWide};
       const b={...ball};
       let best=null,cost=Infinity,wide=null,wideCost=Infinity,last=-1,chase=null,chaseCost=Infinity;
@@ -518,10 +520,10 @@ const Pickleball=(()=>{
         }
         // Chasing a lob that has bounced behind the player: run back with the ball, net behind you, and play it
         // facing the back fence. Low, it goes between the legs (a tweener); higher, a wrist flick over the shoulder.
-        if(!waitWide&&b.kind==='lob'&&b.bounces&&b.vy<-2&&b.y<-13&&b.z>.5&&b.z<4.3){
+        if(!waitWide&&b.kind==='lob'&&b.bounces&&b.vy<-2&&b.y<-11&&b.z>.45&&b.z<4.5){
           const flick=b.z>=2.3,x=clamp(b.x+(flick?hand*1.15:0),-13,13),y=clamp(b.y+(flick?.45:.6),-26.5,-2);
           const d=Math.hypot(x-p.x,y-p.y),value=d+t*2;
-          if(d<=help.reach+3&&d<=(t+.09)*help.speed*1.08&&value<chaseCost){chase={x,y,hand,chase:true};chaseCost=value;}
+          if(d<=help.reach+3.5&&d<=(t+.09)*help.speed*1.1&&value<chaseCost){chase={x,y,hand,chase:true};chaseCost=value;}
         }
         advance(b,step);
         if(b.z<=radius&&b.vz<0){
@@ -536,8 +538,9 @@ const Pickleball=(()=>{
       lunge=lunge?.spot??null;
       // Waiting for an around-the-post ball: keep waiting unless an ordinary contact is about to be the last.
       if(waitWide)return wide??(last<.3?best:null);
-      // Sprinting back after a lob over your head plays the tweener or flick (only then: it is your choice).
-      if(chase&&ball.over&&(down.has('shift')||stick.sprint))return chase;
+      // Running back after a lob over your head plays the tweener or flick: when sprinting, when already running
+      // back, when no set stance is in time, or when the set stance would mean backing up five feet or more.
+      if(chase&&ball.over&&(down.has('shift')||stick.sprint||runningBack||!best||best.y<p.y-5))return chase;
       return best??lunge;
     }
     function strikeTime(player,ball,position,speed=15,horizon=.84){
@@ -711,7 +714,8 @@ const Pickleball=(()=>{
       if(special==='drop'&&state.players.length>2&&b.stroke===1)state.teamPlay.drops++;
       const lunged=stance.lunge&&!special;
       launch(0,b,[x,y],special==='tweener'||special==='flick'?{...shots.lob,spin}:spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
-      if(special==='tweener'||special==='flick'){p.strokePose.kind=special;state.rallyTrick=special;p.chaseUntil=state.clock+swingTime+.15;}
+      if(special==='tweener'||special==='flick'){p.strokePose.kind=special;state.rallyTrick=special;p.chaseUntil=state.clock+swingTime+.15;
+        state.trick={by:p.index??0,kind:special,at:state.clock,clean};signal('trick');}
       // After a lunge the player needs a moment to push back up off the long step.
       if(lunged)p.lungeUntil=state.clock+.55;
       if(lunged||special==='tweener'||special==='flick')state.gets[lunged?'lunge':special]++;
@@ -1178,6 +1182,11 @@ const Pickleball=(()=>{
         const meet=interceptAt(pl,b,s,(practice?15.4:level.run)*.9,level.reach+doublesReach);
         if(meet){incomingX=meet[0];chaseDepth=meet[1];}
       }
+      // A lob that got over it and bounced away: run back with the ball, facing the back fence, to play a tweener or
+      // a flick (or a scrambled lob) just after it passes.
+      if(!practice&&b.over&&b.bounces&&takes&&reacting&&s*b.vy>2&&!pl.dive&&!b.overheld){
+        incomingX=clamp(b.x+b.vx*.1,-11.8,11.8);chaseDepth=clamp(s*b.y+.5,3,26.5);pl.chaseUntil=state.clock+.3;
+      }
       // Running back for a lob over its head is slower than running forward or across.
       const runLimit=(practice?15.4:level.run)*(.85+.15*pl.stamina)*(overHead&&s*pl.vy>0?.66:1);
       if(!practice)tire(pl,dt,false);
@@ -1212,7 +1221,9 @@ const Pickleball=(()=>{
         if(matched&&team===1)state.shotPlay.matched++;
         // Scrambling back for a lob that went over its head: a defensive lob back or a weak, floating reply.
         const scrambling=!practice&&b.over&&Boolean(b.bounces)&&!cpuHit.overhead;
-        const lobBack=scrambling&&random()<.5;
+        // Turned and running with the ball, it plays a tweener (low) or a squash flick (higher) back high and deep.
+        const trick=scrambling&&state.clock<(pl.chaseUntil??-9)&&s*b.y>s*pl.y-.8&&b.z<4.5&&random()<.55+.35*level.read?(b.z>=2.3?'flick':'tweener'):'';
+        const lobBack=scrambling&&(Boolean(trick)||random()<.5);
         if(scrambling&&team===1)state.shotPlay.lobsOver++;
         const weak=(b.replyQuality==='weak'&&!wall&&!matched)||scrambling&&!lobBack,strong=b.replyQuality==='strong'&&!scrambling;
         // fore: the direction of the target player's forehand in court x (near players face +y).
@@ -1298,6 +1309,11 @@ const Pickleball=(()=>{
             Math.max(natural,clear);
           launch(team,b,[aim,depth],shotType,power,b.stroke+1,flight,pl.index);
           if(mistake==='popup')state.ball.kind='lob';
+          if(trick){
+            pl.strokePose.kind=trick;pl.chaseUntil=state.clock+.4;state.shotPlay.tricks++;
+            state.trick={by:pl.index,kind:trick,at:state.clock,clean:!mistake};signal('trick');
+            if(team===0&&!mistake)state.rallyTrick=trick;
+          }
           if(heavy&&!mistake)state.ball.heavy=heavy;
           // A weak reply floats up: a sitter for the other side to put away.
           if(weak&&!mistake&&!tight){state.ball.sitter=true;if(team===1)state.shotPlay.sitters++;}
@@ -1392,6 +1408,10 @@ const Pickleball=(()=>{
           const hand=strike.contact[0]<p.x?-1:1;
           if(!stance)stance={manual:true};
           Object.assign(stance,{x:p.x,y:p.y,hand,contactAt:strike.at,lastAt:strike.last});
+          // Running back after a lob over your head, with the contact behind you: a tweener or a flick.
+          const [,cy,cz]=strike.contact;
+          stance.chase=Boolean(b.over&&b.kind==='lob'&&b.bounces&&b.vy<-2&&p.vy<-3&&!strike.overhead&&cy<-11&&cz>.45&&cz<4.5);
+          if(stance.chase)p.chaseUntil=Infinity;
           prepare(strike);
         }
       }else if(intent&&help&&stance?.lunge&&state.clock<stance.contactAt-.45){
@@ -1869,8 +1889,10 @@ function pickleballCourt(canvas,scenery){
   let cam=pickleCameras.classic,camName='classic',hx=W/2,pan=0,pixelRatio=0,bg=null;
   const backgrounds=new Map();
   let sin=Math.sin(cam.pitch),cos=Math.cos(cam.pitch),yawSin=0,yawCos=1;
+  // name: a preset, or a camera object (the bullet-time orbit, drawn as 'orbit').
   function useCamera(name){
-    cam=pickleCameras[name]??pickleCameras.classic;camName=name;
+    const custom=typeof name==='object';
+    cam=custom?name:pickleCameras[name]??pickleCameras.classic;camName=custom?'orbit':name;
     sin=Math.sin(cam.pitch);cos=Math.cos(cam.pitch);yawSin=Math.sin(cam.yaw);yawCos=Math.cos(cam.yaw);
   }
   // Distance in front of the camera, used to paint far things first.
@@ -1902,14 +1924,21 @@ function pickleballCourt(canvas,scenery){
     c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);
     c.strokeStyle=color;c.lineWidth=width;c.stroke();
   }
+  // Clipped to just in front of the camera (the orbit camera can stand on the paving inside the court's pad).
   function courtQuad(c,x0,y0,x1,y1,color){
-    shape(c,[project(x0,y0),project(x1,y0),project(x1,y1),project(x0,y1)],color);
+    const corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],near=.6,out=[];
+    corners.forEach((a,i)=>{
+      const b=corners[(i+1)%4],da=depth(...a),db=depth(...b);
+      if(da>=near)out.push(a);
+      if((da>=near)!==(db>=near)){const t=(near-da)/(db-da);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+    });
+    if(out.length>2)shape(c,out.map(([x,y])=>project(x,y)),color);
   }
   function drawBackground(canvas){
     const c=canvas.getContext('2d'),BW=W+2*margin;
     c.setTransform(pixelRatio,0,0,pixelRatio,0,0);
     // With the 3D scenery behind it, this layer is only the court and its fences; otherwise it paints a stand-in.
-    if(!scenery||sceneryFailed){
+    if(!scenery||sceneryFailed||camName==='orbit'){
       const sky=c.createLinearGradient(0,0,0,260);
       sky.addColorStop(0,'#81acd0');sky.addColorStop(.64,'#c4dde6');sky.addColorStop(1,'#eff0d9');
       c.fillStyle=sky;c.fillRect(0,0,BW,H);
@@ -1934,6 +1963,9 @@ function pickleballCourt(canvas,scenery){
         }
       }
       courtQuad(c,...pad,'#748d78');
+      // The bullet-time orbit paints this stand-in even with the 3D scenery: after dark, a night sky over it.
+      const night=camName==='orbit'?WorldEnv.get().night:0;
+      if(night>.05){c.fillStyle='rgba(12,22,44,'+(.55*night).toFixed(3)+')';c.fillRect(0,0,BW,H);}
     }
     // With the scenery, the paving around the court is the 3D map's own; this court lies over its twin there.
     const acrylic=c.createLinearGradient(0,172,0,H);
@@ -1944,6 +1976,7 @@ function pickleballCourt(canvas,scenery){
     courtQuad(c,-10,-7,10,7,kitchen);
     for(let i=0;i<3900;i++){
       const x=rand(i*2+101)*33-16.5,y=rand(i*2+102)*57-29;
+      if(depth(x,y)<.6)continue;
       const [px,py,d]=project(x,y);
       c.fillStyle=i%4===0?'#112d3c24':'#f5fff41f';
       c.fillRect(px,py,Math.max(.4,d*.030),Math.max(.35,d*.018));
@@ -2141,6 +2174,28 @@ function pickleballCourt(canvas,scenery){
           if(earlier)paddleFace(1,'rgba(226,246,212,'+(.32-i*.08)+')',earlier);
         }
       }
+      // Tweener or flick: a glowing swoosh along the paddle's path through the swing and follow-through.
+      const trickSwing=stroke&&(stroke.kind==='tweener'||stroke.kind==='flick')&&since>=0&&since<.42&&!ghost;
+      const trickPrep=!ghost&&(prep?.kind==='tweener'||prep?.kind==='flick')&&prep.secondsLeft!==undefined&&prep.secondsLeft<.2;
+      if(trickSwing||trickPrep){
+        const tips=[];
+        for(let i=0;i<=14;i++){
+          const back=clock-i*.02;
+          const earlier=trickSwing&&back>=stroke.at?(i?PickleballPose.sample(p,side,back,null):pose):
+            prep?PickleballPose.sample(p,side,back,{...prep,secondsLeft:prep.secondsLeft+i*.02}):null;
+          if(!earlier)break;
+          tips.push([point(offset(earlier.paddle,.5,0,earlier)),point(offset(earlier.paddle,-.42,0,earlier))]);
+        }
+        const fade=trickSwing?clamp(1-(since-.22)/.2,0,1):1-prep.secondsLeft/.2;
+        g.save();g.globalCompositeOperation='lighter';
+        for(let i=tips.length-1;i>0;i--){
+          const [a0,a1]=tips[i],[b0,b1]=tips[i-1],w=1-i/tips.length;
+          g.fillStyle='rgba(255,214,96,'+(.72*w*fade).toFixed(3)+')';
+          g.beginPath();g.moveTo(a0[0],a0[1]);g.lineTo(b0[0],b0[1]);g.lineTo(b1[0],b1[1]);g.lineTo(a1[0],a1[1]);g.closePath();g.fill();
+          line(g,a0,b0,'rgba(255,250,224,'+(.95*w*fade).toFixed(3)+')',Math.max(1.2,k*.1*w));
+        }
+        g.restore();
+      }
       // The grip, wrapped in the team colour, then the face inside a dark edge guard with a lighter sweet spot.
       capsule(pose.arms[1][2],offset(pose.paddle,-.46,0),.1,.09,kit[2],.2);
       paddleFace(1.05,'#16252499');
@@ -2253,7 +2308,7 @@ function pickleballCourt(canvas,scenery){
   // Screen boxes around the fans behind the far fence: the background leaves its fence out of them and the fence
   // is drawn there again over the fans, so they stand behind it.
   function fanBoxes(){
-    if(cam.yaw)return [];
+    if(cam.yaw||camName==='orbit')return [];
     return fans.filter(f=>!f.seat).map(f=>{
       const a=project(f.x-1.6,f.y,-.2),b=project(f.x+1.6,f.y,7.9);
       return [Math.floor(Math.min(a[0],b[0])),Math.floor(Math.min(a[1],b[1])),Math.ceil(Math.abs(b[0]-a[0]))+1,Math.ceil(Math.abs(a[1]-b[1]))+1];
@@ -2272,6 +2327,10 @@ function pickleballCourt(canvas,scenery){
     // Dives: everyone leans in with hands to their faces, then jumps up for a diving save by the near team.
     const saved=state.clock-(state.diveSavedAt??-9);
     if(state.phase==='rally'&&saved>=0&&saved<1.8)return state.diveSavedBy===0?{kind:'cheer',since:saved,span:1.8}:{kind:'clap',since:saved,span:1.5};
+    // A tweener or flick: "ooh" as it is played, then a cheer (near team) or applause if it was clean.
+    const tricked=state.clock-(state.trick?.at??-9);
+    if(state.phase==='rally'&&tricked>=0&&tricked<1.6)
+      return !state.trick.clean||tricked<.35?{kind:'ooh',since:tricked,span:1.6}:state.trick.by%2===0?{kind:'cheer',since:tricked-.35,span:1.25}:{kind:'clap',since:tricked-.35,span:1.25};
     const diving=state.clock-(state.diveAt??-9);
     if(state.phase==='rally'&&diving>=0&&diving<1.1)return {kind:'ooh',since:diving,span:1.1};
     const land=state.landing;
@@ -2447,16 +2506,42 @@ function pickleballCourt(canvas,scenery){
     try{return scenery.view(camName,cam,W+2*margin,now,calm);}
     catch(error){console.warn('Court scenery unavailable',error);sceneryFailed=true;backgrounds.clear();return null;}
   }
-  const diveFx={trail:new Map(),skids:[],clock:-1};
+  const diveFx={trail:new Map(),skids:[],clock:-1},trickTrail=new Map();
+  let orbitBg=null;
+  // Bullet time: a camera that circles a player frozen at a trick shot or a diving save, from behind them round
+  // toward the sideline they are nearer, pushing in as it goes. o: {by, u (0 to 1), low (a dive: aim lower)}.
+  // It never stands where any corner of the court would be behind it, so the court always draws whole.
+  function orbitCamera(state,o){
+    const p=state.players[o.by],team=p.team??o.by%2,back=team===0?-1:1,turn=Math.sign(p.x)||(team===0?1:-1);
+    const e=clamp(o.u,0,1),ease=e*e*(3-2*e),theta=(-.3+1.6*ease)*turn;
+    const dir=[Math.sin(theta),back*Math.cos(theta)],h=6.8-2.6*ease,fz=o.low?1.4:2.9;
+    const corners=[[-10.7,-22.7],[10.7,-22.7],[-10.7,22.7],[10.7,22.7]];
+    let R=17-4.5*ease,cx=0,cy=0;
+    for(let i=0;i<80;i++){
+      cx=p.x+dir[0]*R;cy=p.y+dir[1]*R;
+      if(corners.every(([x,y])=>(cx-x)*dir[0]+(cy-y)*dir[1]>1.5))break;
+      R+=.5;
+    }
+    const dist=Math.hypot(p.x-cx,p.y-cy);
+    return {x:cx,y:cy,z:h,yaw:Math.atan2(p.x-cx,p.y-cy),pitch:Math.atan2(h-fz,dist),focal:600+220*ease,follow:0};
+  }
+  const trickKind=k=>k==='tweener'||k==='flick';
   function draw(state,view={}){
     lastState=state;lastView=view;
-    useCamera(view.camera??'classic');
+    const orbit=view.orbit&&state.players[view.orbit.by]?view.orbit:null;
+    useCamera(orbit?orbitCamera(state,orbit):view.camera??'classic');
     const scale=Math.min(2,Math.max(1,Math.round(displayedWidth/900*(window.devicePixelRatio||1)*4)/4));
     if(pixelRatio!==scale){
       pixelRatio=scale;backgrounds.clear();
       canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
     }
-    bg=backgrounds.get(camName);
+    if(orbit){
+      // The orbit moves every frame: repaint its background (the painted stand-in, since the 3D scenery is
+      // rendered only from the game cameras).
+      if(!orbitBg||orbitBg.height!==canvas.height){orbitBg=document.createElement('canvas');orbitBg.width=Math.round((W+2*margin)*scale);orbitBg.height=canvas.height;}
+      orbitBg.getContext('2d').setTransform(1,0,0,1,0,0);orbitBg.getContext('2d').clearRect(0,0,orbitBg.width,orbitBg.height);
+      hx=W/2+margin;drawBackground(orbitBg);bg=orbitBg;
+    }else bg=backgrounds.get(camName);
     if(!bg){
       bg=document.createElement('canvas');bg.width=Math.round((W+2*margin)*scale);bg.height=canvas.height;
       hx=W/2+margin;drawBackground(bg);backgrounds.set(camName,bg);
@@ -2467,8 +2552,14 @@ function pickleballCourt(canvas,scenery){
     pan=view.snap?goal:pan+(goal-pan)*.08;
     hx=W/2-pan;
     const [shakeX,shakeY]=view.shake??[0,0];
-    g.setTransform(scale,0,0,scale,shakeX*scale,shakeY*scale);
-    const far=sceneryView(view.now,view.replay?'never':sceneryCalm(state));
+    // A slow-motion zoom toward the action (a dive, a tweener or a flick): the whole court scales about that point.
+    let zk=1,zx=0,zy=0;
+    if(!orbit&&view.zoom&&view.zoom.k>1.002){
+      const [fx,fy]=project(...view.zoom.at);
+      zk=view.zoom.k;zx=clamp(fx,60,W-60)*(1-zk);zy=clamp(fy,60,H-60)*(1-zk);
+    }
+    g.setTransform(scale*zk,0,0,scale*zk,(shakeX+zx)*scale,(shakeY+zy)*scale);
+    const far=orbit?null:sceneryView(view.now,view.replay?'never':sceneryCalm(state));
     if(far){
       g.fillStyle='#8caa72';g.fillRect(-margin,0,W+2*margin,H);
       const {image}=far,k=far.scale,x=W/2-pan-image.width*k/2,y=hy-image.height*k/2;
@@ -2516,7 +2607,7 @@ function pickleballCourt(canvas,scenery){
         line(g,a,e,'rgba(232,226,204,'+(.5*fade).toFixed(3)+')',Math.max(1,a[2]*w));
       }
     }
-    const fansNow=crowd(state);
+    const fansNow=orbit?{far:[],items:[]}:crowd(state);
     if(fansNow.far.length){
       for(const drawFan of fansNow.far)drawFan();
       g.save();g.beginPath();
@@ -2585,6 +2676,25 @@ function pickleballCourt(canvas,scenery){
         items.push({d:depth(h.x,h.y)+.002,draw:()=>{g.save();g.globalAlpha=alpha;athlete(ghost,team===0,h.t,null,true);g.restore();}});
       }
     });
+    // A tweener or flick: afterimages of the body through the run and the swing.
+    if(!view.replay&&!orbit)state.players.forEach((p,i)=>{
+      const trail=trickTrail.get(i)||[],stroke=p.strokePose;
+      const active=state.clock<(p.chaseUntil??-9)||trickKind(stroke?.kind)&&state.clock-stroke.at<.3;
+      if(!active||state.clock<(trail.at(-1)?.t??-9)){trail.length=0;}
+      if(active&&!(trail.at(-1)?.t===state.clock))trail.push({t:state.clock,x:p.x,y:p.y});
+      while(trail.length&&trail[0].t<state.clock-.25)trail.shift();
+      trickTrail.set(i,trail);
+    });
+    state.players.forEach((p,i)=>{
+      const stroke=p.strokePose,since=stroke?state.clock-stroke.at:9;
+      if(!trickKind(stroke?.kind)||since<-.01||since>.3)return;
+      const team=p.team??i%2,trail=trickTrail.get(i)||[];
+      for(const [lag,alpha] of [[.06,.28],[.12,.17],[.18,.09]]){
+        const h=trail.find(e=>e.t>=state.clock-lag-.01);
+        if(!h||h.t>state.clock-lag+.02)continue;
+        items.push({d:depth(h.x,h.y)+.002,draw:()=>{g.save();g.globalAlpha=alpha;athlete({...p,x:h.x,y:h.y},team===0,h.t,null,true);g.restore();}});
+      }
+    });
     if(b)items.push({d:depth(b.x,b.y)-.3,draw:()=>ball(b)});
     if(state.phase==='ready'){
       const p=state.players[serverPlayer],f=state.server===0?1:-1,swing=state.serveSwing;
@@ -2601,7 +2711,21 @@ function pickleballCourt(canvas,scenery){
       }
       items.push({d:depth(p.x,p.y)-.5,draw:()=>ball({x:at[0],y:at[1],z:at[2],trail:[]})});
     }
-    items.sort((a,c)=>c.d-a.d).forEach(item=>item.draw());
+    // The orbit camera stands on the court: leave out anything beside or behind it.
+    (orbit?items.filter(item=>item.d>1.2):items).sort((a,c)=>c.d-a.d).forEach(item=>item.draw());
+    trickFx(state,Boolean(view.replay),Boolean(orbit));
+    if(orbit){
+      g.setTransform(scale,0,0,scale,0,0);
+      // Letterbox, a vignette, and a white flash at the cut in and out.
+      const vignette=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.62);
+      vignette.addColorStop(0,'rgba(8,14,18,0)');vignette.addColorStop(1,'rgba(8,14,18,.55)');
+      g.fillStyle=vignette;g.fillRect(0,0,W,H);
+      const bar=H*.085*clamp(Math.min(orbit.u,1-orbit.u)/.08,0,1);
+      g.fillStyle='#05090b';g.fillRect(0,0,W,bar);g.fillRect(0,H-bar,W,bar);
+      const flash=Math.max(1-orbit.u/.07,1-(1-orbit.u)/.05,0);
+      if(flash>0){g.fillStyle='rgba(255,252,236,'+(.55*flash).toFixed(3)+')';g.fillRect(0,0,W,H);}
+      return;
+    }
     if(!view.replay)for(const c of state.calls??[])callBubble(state,c);
     if(b&&state.phase==='rally'&&b.hitter===1&&!view.replay)shotName(state,b);
     g.setTransform(scale,0,0,scale,0,0);
@@ -2617,6 +2741,39 @@ function pickleballCourt(canvas,scenery){
     }
     if(meter||serving)hud(state,meter,serving);
     if(view.paused)pausedBanner(view.paused);
+  }
+  // A tweener or flick: a gold flash and sparks at the contact, and the shot's name popping up over the player.
+  function trickFx(state,replaying,frozen){
+    const t=state.trick,p=t&&state.players[t.by];
+    if(!p)return;
+    const age=state.clock-t.at,stroke=p.strokePose;
+    if(age<-.01||age>1.4)return;
+    if(stroke&&trickKind(stroke.kind)&&Math.abs(stroke.at-t.at)<.01&&age<.42){
+      const [x,y,k]=project(...stroke.contact),grow=.4+age*5,fade=(1-age/.42)*(frozen?.45:1);
+      g.save();g.globalCompositeOperation='lighter';
+      const glow=g.createRadialGradient(x,y,0,x,y,k*grow*.9);
+      glow.addColorStop(0,'rgba(255,240,170,'+(.85*fade).toFixed(3)+')');glow.addColorStop(1,'rgba(255,190,70,0)');
+      g.fillStyle=glow;g.beginPath();g.arc(x,y,k*grow*.9,0,Math.PI*2);g.fill();
+      g.strokeStyle='rgba(255,236,160,'+(.9*fade).toFixed(3)+')';g.lineWidth=Math.max(1,k*.06*fade+.5);
+      g.beginPath();g.ellipse(x,y,k*grow,k*grow*.55,0,0,Math.PI*2);g.stroke();
+      for(let i=0;i<12;i++){
+        const a=i/12*Math.PI*2+t.at*7,r0=k*(.3+age*3.2),r1=r0+k*(.35+(i%3)*.18)*fade;
+        line(g,[x+Math.cos(a)*r0,y+Math.sin(a)*r0*.7],[x+Math.cos(a)*r1,y+Math.sin(a)*r1*.7],'rgba(255,226,120,'+fade.toFixed(3)+')',Math.max(1,k*.05));
+      }
+      g.restore();
+    }
+    if(replaying)return;
+    const [x,y0,k]=project(p.x,p.y,7.4),team=p.team??t.by%2,y=Math.max(y0,frozen?H*.2:46);
+    const pop=age<.12?1.7-.7*age/.12:1+.04*Math.sin(age*9)*Math.max(0,1-age),fade=clamp((1.4-age)/.3,0,1);
+    const size=Math.round(clamp(k*(t.clean?.62:.44),16,t.clean?34:22)*pop);
+    const label=(t.kind==='tweener'?'Tweener':'Squash flick')+(t.clean?'!':'');
+    g.save();g.globalAlpha=fade;g.translate(x,y-age*k*.5);g.rotate(-.07);
+    g.font='900 italic '+size+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+    g.lineJoin='round';g.lineWidth=Math.max(3,size*.2);g.strokeStyle='#172225';g.strokeText(label.toUpperCase(),0,0);
+    const fill=g.createLinearGradient(0,-size/2,0,size/2);
+    if(team===0){fill.addColorStop(0,'#fff6c4');fill.addColorStop(1,'#ffbe3c');}else{fill.addColorStop(0,'#ffe2d6');fill.addColorStop(1,'#ff8a64');}
+    g.fillStyle=t.clean?fill:'#e8eee4';g.fillText(label.toUpperCase(),0,0);
+    g.restore();
   }
   // A doubles call over a player's head: "Mine!", "Yours!", "Switch!". Your partner's are brighter.
   function callBubble(state,c){
@@ -2646,6 +2803,8 @@ function pickleballCourt(canvas,scenery){
     if(b.battle)name=b.battle>1?'Counter · hands battle':'Speed-up · hands battle';
     // Pressure on the ball: a sitter to put away, or a heavy ball that only a perfect reply turns around.
     if(b.tactic==='angle')name='Sharp angle';
+    const trickPose=hitter.strokePose?.kind;
+    if(trickPose==='tweener'||trickPose==='flick')name=trickPose==='tweener'?'Tweener!':'Squash flick!';
     if(b.sitter)name='Sitter · put it away';
     else if(b.heavy&&name)name='Heavy '+name.charAt(0).toLowerCase()+name.slice(1);
     if(!name)return;
@@ -2982,7 +3141,7 @@ function startPickleball(mode='match'){
   const tricks=(dive,sprint,callKey)=>[
     'Pressure: a perfect shot forces a floating Sitter (gold trail) unless they match it, which sends back a Heavy ball that only a perfect reply turns around. Drive or smash a sitter for a Put-away.',
     'Shots: drive is topspin and dips, slice stays low, a dink from deep is a third-shot drop, a dink on a hard volley is a reset.',
-    'Specials: a sharp angle wide of the post takes you out for an around-the-post shot; a perfect lob gets over a player at the net; on a lob over you, sprint back ('+sprint+') for a tweener or flick; '+dive+' on a wide volley at the kitchen line is an Erne.',
+    'Specials: a sharp angle wide of the post takes you out for an around-the-post shot; a perfect lob gets over a player at the net; on a lob over you, run back (or sprint, '+sprint+') for a tweener or flick; '+dive+' on a wide volley at the kitchen line is an Erne.',
     ...(mode==='doubles'?['Doubles: the forehand takes the middle. '+callKey+' calls "Mine!" or "Yours!". Serving, earn the net with a good third-shot drop; at the net a hard ball starts a hands battle with shorter windows.']:[])
   ];
   function syncGuide(){
@@ -3317,6 +3476,38 @@ function startPickleball(mode='match'){
   }
   // Live slow motion while anyone is flying through a dive: down to 38% speed in the air, back to full as the body
   // slides to a stop. Like the Pace setting it only scales the clock fed to the engine.
+  const clamp=Pickleball.clamp;
+  // A tweener or flick slows too: as a player running down a lob reaches the ball, and just after the contact.
+  function trickSlowMotion(){
+    let slow=1;
+    const b=state.ball,t=state.trick;
+    if(t){const a=state.clock-t.at;if(a>=0&&a<.6)slow=a<.2?.34:.34+.66*(a-.2)/.4;}
+    if(b&&state.phase==='rally')state.players.forEach((p,i)=>{
+      if(state.clock>=(p.chaseUntil??-9)||b.hitter===(p.team??i%2)||!b.bounces)return;
+      const d=Math.hypot(b.x-p.x,b.y-p.y);
+      if(d<4.5)slow=Math.min(slow,.4+.6*clamp((d-1.5)/3,0,1));
+    });
+    return slow;
+  }
+  // Who the slow motion is about: a diving player, or the one playing a trick shot.
+  function slowSubject(){
+    const diver=state.players.find(p=>p.dive);
+    if(diver)return [diver.x,diver.y,1.4];
+    const t=state.trick,b=state.ball;
+    if(t&&state.clock-t.at<.6&&state.clock>=t.at){const p=state.players[t.by];return [p.x,p.y,2.2];}
+    const chaser=b&&state.players.find(p=>state.clock<(p.chaseUntil??-9)&&Math.hypot(b.x-p.x,b.y-p.y)<4.5);
+    return chaser?[chaser.x,chaser.y,2.2]:null;
+  }
+  const zoom={k:1,at:[0,0,2]};
+  // Bullet time: at a clean tweener or flick, or a diving save, play freezes while the camera circles the player.
+  // Once a rally at most, and not in practice.
+  const spinTime=1.7;
+  let spin=null,spinServe=-1;
+  function startSpin(by,low){
+    if(spinServe===serveClock||state.mode==='practice'||!state.players[by])return;
+    // Play runs on a moment first, so the freeze catches the swing's follow-through (or the body in the air).
+    spinServe=serveClock;spin={by,low,t:0,from:state.clock+(low?.05:.1)};
+  }
   function diveSlowMotion(){
     let slow=1;
     for(const p of state.players){
@@ -3354,8 +3545,17 @@ function startPickleball(mode='match'){
       if(!dialog.open||closePickleball!==cleanup)return; // Start on the pad restarted the game.
       const elapsed=last===null?0:Math.min(.11,Math.max(0,(now-last)/1000));
       if(paused){last=now;frame=requestAnimationFrame(render);return;}
-      if(hitStop>0)hitStop=Math.max(0,hitStop-elapsed);
-      else carry+=elapsed*picklePaces[pace].scale*diveSlowMotion();
+      const slow=Math.min(diveSlowMotion(),trickSlowMotion());
+      const spinning=spin&&state.clock>=spin.from;
+      if(spin&&state.phase!=='rally'&&!spinning)spin=null;
+      if(spinning){spin.t+=elapsed;if(spin.t>=spinTime)spin=null;}
+      else if(hitStop>0)hitStop=Math.max(0,hitStop-elapsed);
+      else carry+=elapsed*picklePaces[pace].scale*slow;
+      // Zoom toward the action while it plays slowly, easing back out after.
+      const subject=slow<.97?slowSubject():null;
+      const zoomTo=subject?1+.42*clamp((1-slow)/.62,0,1):1,ease=1-Math.exp(-elapsed*(subject?5:3.5));
+      zoom.k+=(zoomTo-zoom.k)*ease;
+      if(subject)zoom.at=zoom.at.map((v,i)=>v+(subject[i]-v)*Math.min(1,ease*2));
       const step=1/120;
       while(carry>=step){engine.tick(step);carry-=step;}
       if(!replay)record();
@@ -3379,7 +3579,18 @@ function startPickleball(mode='match'){
         if(event==='dive')activitySound('court-gasp',.3);
         // The body hits the court: a jolt and a thud; a save gets the crowd going.
         if(event==='diveLand'){hitStop=.05;shake=5.5;shakeTime=0;activitySound('court-bounce',.5);if(pad)rumble(pad,.8,.5,200);continue;}
-        if(event==='diveSave'){activitySound(state.diveSavedBy===0?'court-cheer':'court-crowd',.28);continue;}
+        if(event==='diveSave'){
+          activitySound(state.diveSavedBy===0?'court-cheer':'court-crowd',.28);
+          const saver=state.players.findIndex(p=>p.dive?.saved);
+          if(saver>=0)startSpin(saver,true);
+          continue;
+        }
+        if(event==='trick'){
+          activitySound('court-gasp',.34);if(state.trick?.clean)activitySound('court-perfect',.5);
+          if(pad)rumble(pad,.5,.7,160);
+          if(state.trick?.clean)startSpin(state.trick.by,false);
+          continue;
+        }
         if(placedSounds.has(event)&&state.ball){
           const b=state.ball,speed=Math.hypot(b.vx,b.vy);
           const clamp=Pickleball.clamp,level=paddleSounds.has(event)?.43*clamp(.62+speed/70,.62,1.2):.43;
@@ -3431,7 +3642,8 @@ function startPickleball(mode='match'){
       if(state.phase==='rally'&&replay)stopReplay();
       shakeTime+=elapsed;
       const shaking=shake*Math.max(0,1-shakeTime/.28);
-      const view={camera,shake:shaking?[(Math.random()-.5)*2*shaking,(Math.random()-.5)*2*shaking]:[0,0]};
+      const view={camera,shake:shaking?[(Math.random()-.5)*2*shaking,(Math.random()-.5)*2*shaking]:[0,0],
+        zoom:zoom.k>1.002?{k:zoom.k,at:zoom.at}:null,orbit:spin&&state.clock>=spin.from?{by:spin.by,low:spin.low,u:spin.t/spinTime}:null};
       // Every frame is drawn: players walk back, the crowd reacts and the scenery moves between points too.
       if(replay)drawReplay(elapsed);
       else court.draw(state,view);

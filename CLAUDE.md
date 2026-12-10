@@ -98,8 +98,15 @@ estimated items in `site/js/sources.js` when it settles them.
   no crossing on a shuffle, split-step); run it after touching the physics, the rules or the animation.
   Gets: `findStance()` offers a lunge (`stance.lunge`) when no set stance is in time: it stops `assists[].lunge` feet short at
   running pace with `lungeArm` extra reach, stays provisional until 0.45 s before contact (a set stance replaces it), and costs a
-  weaker, attackable reply and a short recovery (`p.lungeUntil`). Sprinting back on a lob over the person (`ball.over`) picks a chase
-  stance: the body faces the back fence (`p.chaseUntil`) and the shot is a tweener (low) or flick (`special`, a high deep lob back).
+  weaker, attackable reply and a short recovery (`p.lungeUntil`). Running back on a lob over the person (`ball.over`: landing 1.5+ ft
+  behind them) picks a chase stance when sprinting, when already backing up (`p.vy<-3`), when no set stance is in time, or when the set
+  stance is 5+ ft back (also without assist): the body faces the back fence (`p.chaseUntil`) and the shot is a tweener (low) or flick
+  (`special`, a high deep lob back). The AI runs a bounced lob over it down the same way and plays one too when turned (`trick` in
+  `aiTurn()`, counted in `state.shotPlay.tricks`). Every trick sets `state.trick` {by, kind, at, clean} and signals 'trick'. Drawing
+  only: a gold swoosh along the paddle's path, afterimages (`trickTrail`), a flash with sparks at contact and the name popping up
+  (`trickFx()`). The dialog slows play as a chaser reaches the ball and after the contact (`trickSlowMotion()`), zooms toward a dive or
+  trick while slow (`view.zoom`), and for a clean trick or a diving save runs bullet time once a rally: play freezes for `spinTime` while
+  `orbitCamera()` circles the player (`view.orbit`, painted backdrop, letterbox; the camera never stands where a court corner is behind it).
   After a point the ball keeps going (`deadBall()`: bounces, rolls, the net and fences), and a ball into the net shakes it
   (`state.netHit`, drawn in `net()`). Balance: club/club full about 52%, partial about 48%, off about 58%, rookie/rookie about 51%, pro/pro about 50% (sim seeds 3, 7, 11, 19).
   The scripted player lobs 12% of its deep shots wherever the opponent stands, so lob tuning shows up in these numbers.
