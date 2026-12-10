@@ -120,6 +120,15 @@ estimated items in `site/js/sources.js` when it settles them.
   Drawing the figure is `athlete()` in the renderer: limbs are tapered `capsule()`s drawn by `chain()` in two passes (a dark outline, then
   the fill with a highlight on the lit side) so joints never show seams; parts are ordered by depth (far leg, back arm and paddle, torso,
   head, front arm). Shirt, shorts and accents come from the kit; `paddleColors` gives each player a paddle face.
+  Scenery: `pickleballScenery()` renders the real 3D map behind the court from each game camera's own spot, looking down
+  courts[0] from its south baseline (clubhouse, pool, playground and pond ahead, the second court to the left). It renders in
+  the frame of the court's surface (the map lays the court on a slope; `courtPlane()` fits it with rays), with the same lens
+  (`cameraFocal` is swapped for the render), so the game's flat court lies exactly over its 3D twin. The court fence and nets
+  are flagged `courtShell` in `amenities.js` (1: fence and this court's net; 2: the second court's net, hidden only from the
+  sideline camera) and hidden while it renders; the game draws its own fences where the real ones are (`pad`, `farFence`,
+  `sideFence`). It re-renders every 125 ms or ten times its cost, whichever is longer (`sceneryDue()`), so walkers and cars keep moving;
+  the court canvas's night dimming is lifted off it (`WorldEnv3D.canvasBrightness()`), and court lights wash the paving after
+  dark. If the render fails, the painted stand-in comes back.
   The crowd (`fans`, `crowd()`, drawing only): three neighbors on a bench by each net post and five standing behind the far fence (the
   background leaves its fence out of `fanBoxes()` and `draw()` puts it back over them). Heads follow the ball; `crowdMood(state)` picks the
   reaction from state alone (cheer and stand for a won highlight or the match, applause, a groan after a long rally lost, "ooh" at a close

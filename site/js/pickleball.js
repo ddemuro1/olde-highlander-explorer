@@ -1528,36 +1528,124 @@ const Pickleball=(()=>{
   }
   return {match,shots,clamp,kitchenLine,swingTime,diveTime,chargeTime,assists:Object.keys(assists),levels,styles,scorings,lengths};
 })();
-// Take a court-side view of the same hill mesh and landscape used by Explore.
-let pickleballHillCache;
-function pickleballHillBackdrop(){
-  const key=[W,H,ratio,elevationMode,routeLook.detail,routeLook.season,routeLook.afternoon,
-    $('graphics').value,Object.values(materialImages).filter(img=>img.naturalWidth).length].join('/');
-  if(pickleballHillCache?.key===key)return pickleballHillCache;
-  const savedCamera={...camera},wasWalking=walkView.active,wasFocused=focusView;
-  const savedLayers={social:layers.social,terrain:layers.terrain};
-  const previous=document.createElement('canvas');
-  previous.width=C.width;previous.height=C.height;
-  previous.getContext('2d').drawImage(C,0,0);
-  try{
-    const eye=centerOf(amenityModel.courts[0]),target=social.hillCenter;
-    const azimuth=gameAngle(eye,target)+.32,pitch=.025;
-    walkView.active=false;focusView=true;layers.social=true;layers.terrain=true;
-    Object.assign(camera,{azimuth,pitch,distance:1,z:13,
-      x:eye[0]+Math.sin(azimuth),y:eye[1]+Math.cos(azimuth)});
-    draw3D(true);
-    const image=document.createElement('canvas');
-    image.width=C.width;image.height=C.height;
-    image.getContext('2d').drawImage(C,0,0);
-    pickleballHillCache={key,image,horizon:(.5-cameraFocal()*Math.tan(pitch)/H)*image.height};
-    return pickleballHillCache;
-  }finally{
-    Object.assign(camera,savedCamera);Object.assign(layers,savedLayers);
-    walkView.active=wasWalking;focusView=wasFocused;
-    if(C.width!==previous.width||C.height!==previous.height){C.width=previous.width;C.height=previous.height;}
-    ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(previous,0,0);
-    ctx.setTransform(ratio,0,0,ratio,0,0);
+// The court's surroundings as Explore draws them: the 3D map seen from the game camera's own spot, looking down the
+// real court (from its south baseline toward the clubhouse, the pond and Adventure Hill). It is rendered again a few
+// times a second while play goes on, so walkers, cyclists and cars keep passing on the trails and streets.
+function pickleballScenery(){
+  const court=amenityModel.courts[0];
+  const center=[0,1].map(i=>court.reduce((n,p)=>n+p[i],0)/4);
+  // Court feet to map feet: +y runs from the near baseline to the far one, +x is to the right on screen.
+  const run=[court[3][0]-court[0][0],court[3][1]-court[0][1]],length=Math.hypot(...run);
+  const V=[run[0]/length,run[1]/length],U=[-V[1],V[0]];
+  const toMap=(x,y)=>[center[0]+x*U[0]+y*V[0],center[1]+x*U[1]+y*V[1]];
+  const views=new Map();
+  let shells=null,shellScene=null,cost=0,renders=0,previous=null;
+  // The court fence and the nets (flagged courtShell in amenities.js): the game draws its own.
+  function courtShells(){
+    const scene=typeof gpuCache!=='undefined'?gpuCache?.scene:null;
+    if(!scene)return [];
+    if(scene!==shellScene||!shells.every(m=>m.parent)){
+      shellScene=scene;shells=[];
+      scene.traverse(o=>{if(o.userData?.courtShell)shells.push(o);});
+    }
+    return shells;
   }
+  // The court's surface as the 3D view draws it: the map lays the court on the slope (about 2 ft lower at the clubhouse
+  // end), so the scenery is rendered in the frame of that plane, where the game's flat court lies over it exactly.
+  // Fitted once per scene by dropping rays on the court's four quarters: height = h0 + sx*x + sy*y in court feet.
+  let plane=null,planeScene=null;
+  function courtPlane(ground){
+    const scene=typeof gpuCache!=='undefined'?gpuCache?.scene:null;
+    if(plane&&scene===planeScene)return plane;
+    planeScene=scene;
+    const spots=[[8,20],[-8,20],[-8,-20],[8,-20]];
+    const heights=spots.map(([x,y])=>{
+      const spot=toMap(x,y),guess=ground(...spot);
+      if(!scene||typeof THREE==='undefined')return guess;
+      scene.updateMatrixWorld();
+      const ray=new THREE.Raycaster(new THREE.Vector3(spot[0],guess+300,spot[1]),new THREE.Vector3(0,-1,0),0,600);
+      const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.isMesh&&h.object.visible&&!h.object.userData.courtShell);
+      return hit&&Math.abs(hit.point.y-guess)<12?hit.point.y:guess;
+    });
+    plane={h0:heights.reduce((n,h)=>n+h,0)/4,
+      sx:spots.reduce((n,[x],i)=>n+x*heights[i],0)/(4*64),sy:spots.reduce((n,[,y],i)=>n+y*heights[i],0)/(4*400)};
+    return plane;
+  }
+  // width: the background's width in court-canvas pixels; cam: the game camera (court feet, radians, focal in those pixels).
+  function render(name,cam,width){
+    if(!(W>0&&H>0))throw Error('The 3D view has no size');
+    const started=performance.now();
+    const savedCamera={...camera},wasWalking=walkView.active,wasFocused=focusView;
+    const savedLayers={social:layers.social,terrain:layers.terrain},focalOf=cameraFocal;
+    // What Explore showed, put back afterwards (one canvas kept for every refresh).
+    previous??=document.createElement('canvas');
+    if(previous.width!==C.width||previous.height!==C.height){previous.width=C.width;previous.height=C.height;}
+    const saved=previous.getContext('2d');saved.clearRect(0,0,C.width,C.height);saved.drawImage(C,0,0);
+    // The sideline camera stands on the second court, so its net goes too.
+    const hide=cam.yaw?2:1,hidden=courtShells().filter(m=>m.visible&&m.userData.courtShell<=hide);
+    try{
+      walkView.active=false;focusView=true;layers.social=true;layers.terrain=true;
+      const ground=routeLook.detail?routeElevation:neighborhoodTerrain,{h0,sx,sy}=courtPlane(ground);
+      // The plane's axes in the 3D view's space (x east, y up, z north): across, along and up from the court.
+      const unit=v=>{const l=Math.hypot(...v);return v.map(n=>n/l);};
+      const across=unit([U[0],sx,U[1]]),along=unit([V[0],sy,V[1]]);
+      const up=unit([across[1]*along[2]-across[2]*along[1],across[2]*along[0]-across[0]*along[2],across[0]*along[1]-across[1]*along[0]]);
+      if(up[1]<0)up.forEach((n,i)=>up[i]=-n);
+      const point=(x,y,z)=>[0,1,2].map(i=>[center[0],h0,center[1]][i]+x*across[i]+y*along[i]+z*up[i]);
+      const eye=point(cam.x,cam.y,cam.z);
+      const flat=[0,1,2].map(i=>Math.sin(cam.yaw)*across[i]+Math.cos(cam.yaw)*along[i]);
+      const look=[0,1,2].map(i=>flat[i]*Math.cos(cam.pitch)-up[i]*Math.sin(cam.pitch));
+      const azimuth=Math.atan2(look[0],look[2]),pitch=Math.asin(-look[1]),level=Math.hypot(look[0],look[2]);
+      // Same lens as the game: the canvas width spans the background's width.
+      const focal=W*cam.focal/width;
+      cameraFocal=()=>focal;
+      Object.assign(camera,{azimuth,pitch,distance:1,z:eye[1]-ground(eye[0],eye[2])-Math.sin(pitch),
+        x:eye[0]+look[0]/level*Math.cos(pitch),y:eye[2]+look[2]/level*Math.cos(pitch)});
+      // Roll with the court too (three.js keeps the camera's up when it aims it).
+      if(gpuCache?.cam)gpuCache.cam.up.set(...up);
+      for(const m of hidden)m.visible=false;
+      hideCourtShell=hide;
+      draw3D(false);
+      let view=views.get(name);
+      if(!view||view.image.width!==C.width||view.image.height!==C.height){
+        const image=document.createElement('canvas');
+        image.width=C.width;image.height=C.height;
+        view={image};views.set(name,view);
+      }
+      const c=view.image.getContext('2d');
+      c.clearRect(0,0,C.width,C.height);c.drawImage(C,0,0);
+      // Court-canvas pixels per image pixel; the image center is the game camera's line of sight.
+      view.scale=cam.focal/(focal*C.width/W);view.at=performance.now();renders++;
+      return view;
+    }finally{
+      for(const m of hidden)m.visible=true;
+      hideCourtShell=0;
+      if(typeof gpuCache!=='undefined'&&gpuCache?.cam)gpuCache.cam.up.set(0,1,0);
+      cameraFocal=focalOf;
+      Object.assign(camera,savedCamera);Object.assign(layers,savedLayers);
+      walkView.active=wasWalking;focusView=wasFocused;
+      if(C.width!==previous.width||C.height!==previous.height){C.width=previous.width;C.height=previous.height;}
+      ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(previous,0,0);
+      ctx.setTransform(ratio,0,0,ratio,0,0);
+      cost=cost?cost*.7+(performance.now()-started)*.3:performance.now()-started;
+    }
+  }
+  return {
+    // The view for this camera, rendered again when it is older than the interval its cost allows
+    // (about a tenth of the time goes to it: 8 a second on a quick device, slower on a slow one).
+    view(name,cam,width,now=performance.now(),live=true){
+      const view=views.get(name);
+      if(view&&view.width===width&&(!live||!this.due(name,now)))return view;
+      const fresh=render(name,cam,width);fresh.width=width;
+      return fresh;
+    },
+    due(name,now=performance.now()){
+      const view=views.get(name);
+      return !view||now-view.at>=Math.min(4000,Math.max(125,cost*10));
+    },
+    get cost(){return cost;},
+    get renders(){return renders;}
+  };
 }
 
 /* Perspective court and joint-driven players, drawn over a cached outdoor backdrop. */
@@ -1759,7 +1847,7 @@ const pickleCameras={
   tv:{label:'TV',x:0,y:-37.5,z:8,yaw:0,pitch:.16,focal:640,follow:.55},
   side:{label:'Sideline',x:-36,y:0,z:10,yaw:Math.PI/2,pitch:.15,focal:560,follow:0}
 };
-function pickleballCourt(canvas,hill){
+function pickleballCourt(canvas,scenery){
   const clamp=Pickleball.clamp;
   // The background is drawn margin pixels wider on each side so the follow can slide it (a lens shift).
   const W=900,H=550,margin=130,hy=H*.435;
@@ -1805,39 +1893,34 @@ function pickleballCourt(canvas,hill){
   function drawBackground(canvas){
     const c=canvas.getContext('2d'),BW=W+2*margin;
     c.setTransform(pixelRatio,0,0,pixelRatio,0,0);
-    const sky=c.createLinearGradient(0,0,0,260);
-    sky.addColorStop(0,'#81acd0');sky.addColorStop(.64,'#c4dde6');sky.addColorStop(1,'#eff0d9');
-    c.fillStyle=sky;c.fillRect(0,0,BW,H);
-    for(let i=0;i<9;i++){
-      const x=rand(i+81)*BW,y=18+rand(i+37)*78;
-      const cloud=c.createRadialGradient(x,y,0,x,y,75);
-      cloud.addColorStop(0,'#fffdf5a0');cloud.addColorStop(1,'#fffdf500');
-      ellipse(c,x,y,110,24,cloud);
-    }
-    const horizon=project(cam.x+yawSin*600,cam.y+yawCos*600)[1];
-    c.fillStyle='#8caa72';c.fillRect(0,horizon,BW,H-horizon);
-    if(hill){
-      const {image,horizon:sourceHorizon}=hill;
-      const sourceScale=image.width/W,band=172;
-      const sourceY=Math.max(0,sourceHorizon-(horizon+19)*sourceScale);
-      const sourceHeight=Math.min(image.height-sourceY,band*sourceScale);
-      c.drawImage(image,0,sourceY,image.width,sourceHeight,0,0,BW,sourceHeight/sourceScale);
-      const verge=c.createLinearGradient(0,band-48,0,band);
-      verge.addColorStop(0,'#8caa7200');verge.addColorStop(1,'#8caa72');
-      c.fillStyle=verge;c.fillRect(0,band-48,BW,48);
-    }else for(let j=0;j<3;j++){
-      for(let i=0;i<57;i++){
-        const x=i*21+rand(i+j*400)*25-15, r=(14+rand(i+14+j*50)*22)*(j*.27+.62);
-        const base=horizon+j*12+rand(i+13)*5;
-        const tone=['#8aab80','#648a69','#476e55'][j];
-        for(let k=0;k<7;k++){
-          const px=x+(rand(i*19+k+j*100)-.5)*r*.93;
-          const ry=r*(.65+rand(i*2+k)*.5);
-          ellipse(c,px,base-ry*.65,r*.40,ry*.62,tone);
+    // With the 3D scenery behind it, this layer is only the court and its fences; otherwise it paints a stand-in.
+    if(!scenery||sceneryFailed){
+      const sky=c.createLinearGradient(0,0,0,260);
+      sky.addColorStop(0,'#81acd0');sky.addColorStop(.64,'#c4dde6');sky.addColorStop(1,'#eff0d9');
+      c.fillStyle=sky;c.fillRect(0,0,BW,H);
+      for(let i=0;i<9;i++){
+        const x=rand(i+81)*BW,y=18+rand(i+37)*78;
+        const cloud=c.createRadialGradient(x,y,0,x,y,75);
+        cloud.addColorStop(0,'#fffdf5a0');cloud.addColorStop(1,'#fffdf500');
+        ellipse(c,x,y,110,24,cloud);
+      }
+      const horizon=project(cam.x+yawSin*600,cam.y+yawCos*600)[1];
+      c.fillStyle='#8caa72';c.fillRect(0,horizon,BW,H-horizon);
+      for(let j=0;j<3;j++){
+        for(let i=0;i<57;i++){
+          const x=i*21+rand(i+j*400)*25-15, r=(14+rand(i+14+j*50)*22)*(j*.27+.62);
+          const base=horizon+j*12+rand(i+13)*5;
+          const tone=['#8aab80','#648a69','#476e55'][j];
+          for(let k=0;k<7;k++){
+            const px=x+(rand(i*19+k+j*100)-.5)*r*.93;
+            const ry=r*(.65+rand(i*2+k)*.5);
+            ellipse(c,px,base-ry*.65,r*.40,ry*.62,tone);
+          }
         }
       }
+      courtQuad(c,...pad,'#748d78');
     }
-    courtQuad(c,-17,-32,17,29,'#748d78');
+    // With the scenery, the paving around the court is the 3D map's own; this court lies over its twin there.
     const acrylic=c.createLinearGradient(0,172,0,H);
     acrylic.addColorStop(0,'#54879c');acrylic.addColorStop(.54,'#377a91');acrylic.addColorStop(1,'#256479');
     courtQuad(c,-10,-22,10,22,acrylic);
@@ -1856,18 +1939,30 @@ function pickleballCourt(canvas,hill){
     // The back fence leaves out the boxes where fans stand behind it; draw() puts it back over them.
     c.save();c.beginPath();c.rect(0,0,BW,H);
     for(const [x,y,w,h] of fanBoxes())c.rect(x,y,w,h);
-    c.clip('evenodd');fence(c,[-16,29],[16,29]);c.restore();
-    fence(c,[-16,4],[-16,29]);fence(c,[16,29],[16,4]);
+    c.clip('evenodd');fence(c,...farFence);c.restore();
+    fence(c,[sideFence,4],[sideFence,farFence[1][1]]);
   }
+  // The fenced pad around both clubhouse courts, in this court's feet (amenities.js fenceCourts): the far fence spans
+  // both courts, the near-side fence runs on the right, and the second court lies open to the left.
+  const pad=[-46.6,-27.6,20.6,28],farFence=[[-46.6,28],[20.6,28]],sideFence=20.6;
   function fence(c,a,b){
+    // Only the part well in front of the camera (the long far fence passes beside the sideline camera).
+    const near=6,da=depth(...a),db=depth(...b);
+    if(da<near&&db<near)return;
+    if(da<near||db<near){
+      const t=(near-da)/(db-da),cut=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+      if(da<near)a=cut;else b=cut;
+    }
     const at=(t,z)=>project(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z);
+    // Spacing in feet: chain-link diamonds about 0.4 ft apart, posts about every 5.4 ft.
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1]),mesh=.384/length,span=4*mesh,posts=Math.max(1,Math.round(length/5.4));
     shape(c,[at(0,0),at(1,0),at(1,7.8),at(0,7.8)],'#1b342119');
-    for(let t=0;t<1;t+=.012){
-      line(c,at(t,0),at(Math.min(1,t+.048),7.8),'#23423357',.55);
-      line(c,at(t,7.8),at(Math.min(1,t+.048),0),'#23423347',.55);
+    for(let t=0;t<1;t+=mesh){
+      line(c,at(t,0),at(Math.min(1,t+span),7.8),'#23423357',.55);
+      line(c,at(t,7.8),at(Math.min(1,t+span),0),'#23423347',.55);
     }
     for(const z of [0,3.8,7.8])line(c,at(0,z),at(1,z),'#36594a',1.35);
-    for(let t=0;t<1.01;t+=.17)line(c,at(t,0),at(t,8.05),'#3c5e4d',2);
+    for(let i=0;i<=posts;i++)line(c,at(i/posts,0),at(i/posts,8.05),'#3c5e4d',2);
   }
   function net(){
     // A ball into the net pushes the mesh out around where it hit; it springs back and settles in about a second.
@@ -2299,6 +2394,13 @@ function pickleballCourt(canvas,hill){
   resizeCourt.observe(canvas);
   let lastState=null,lastView={};
   // view: {camera, shake:[x,y], replay:{label}}. The camera's follow pans toward the near player and ball.
+  // The 3D scenery for the current camera (pickleballScenery), or null to keep the painted stand-in.
+  let sceneryFailed=false;
+  function sceneryView(now,live=true){
+    if(!scenery||sceneryFailed)return null;
+    try{return scenery.view(camName,cam,W+2*margin,now,live);}
+    catch(error){console.warn('Court scenery unavailable',error);sceneryFailed=true;backgrounds.clear();return null;}
+  }
   function draw(state,view={}){
     lastState=state;lastView=view;
     useCamera(view.camera??'classic');
@@ -2319,13 +2421,35 @@ function pickleballCourt(canvas,hill){
     hx=W/2-pan;
     const [shakeX,shakeY]=view.shake??[0,0];
     g.setTransform(scale,0,0,scale,shakeX*scale,shakeY*scale);
+    const far=sceneryView(view.now);
+    if(far){
+      g.fillStyle='#8caa72';g.fillRect(-margin,0,W+2*margin,H);
+      const {image}=far,k=far.scale,x=W/2-pan-image.width*k/2,y=hy-image.height*k/2;
+      g.drawImage(image,x,y,image.width*k,image.height*k);
+      // The court canvas is dimmed at night as a whole (WorldEnv3D.attach); the 3D view already is, so lift it back.
+      const lift=1/WorldEnv3D.canvasBrightness()-1;
+      if(lift>.02){
+        g.save();g.globalCompositeOperation='lighter';g.globalAlpha=Math.min(1,lift);
+        g.drawImage(image,x,y,image.width*k,image.height*k);g.restore();
+      }
+      // After dark the court lights wash the paving around this court, fading toward the fence.
+      const night=WorldEnv.get().night;
+      if(night>.05){
+        const [cx,cy]=project(0,0),reach=Math.abs(project(0,-22)[1]-project(0,22)[1])*1.25;
+        const glow=g.createRadialGradient(cx,cy,reach*.2,cx,cy,reach);
+        glow.addColorStop(0,'rgba(150,154,146,'+(.85*night).toFixed(3)+')');glow.addColorStop(1,'rgba(150,154,146,0)');
+        g.save();g.beginPath();
+        [project(pad[0],pad[1]),project(pad[2],pad[1]),project(pad[2],pad[3]),project(pad[0],pad[3])].forEach(([px,py],i)=>i?g.lineTo(px,py):g.moveTo(px,py));
+        g.closePath();g.clip();g.fillStyle=glow;g.fillRect(-margin,0,W+2*margin,H);g.restore();
+      }
+    }
     g.drawImage(bg,-margin-pan,0,W+2*margin,H);
     const fansNow=crowd(state);
     if(fansNow.far.length){
       for(const drawFan of fansNow.far)drawFan();
       g.save();g.beginPath();
       for(const [x,y,w,h] of fanBoxes())g.rect(x,y,w,h);
-      g.clip();fence(g,[-16,29],[16,29]);g.restore();
+      g.clip();fence(g,...farFence);g.restore();
     }
     if(state.target){
       const [x,y,k]=project(...state.target);
@@ -2578,7 +2702,7 @@ function pickleballCourt(canvas,hill){
       g.fillStyle=word==='PERFECT'?'#dcffae':word==='GOOD'?'#eef5df':'#ffbaa7';g.fillText(word,cx,top-15);
     }
   }
-  return {draw,groundPoint,crowdBusy,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
+  return {draw,groundPoint,crowdBusy,sceneryDue:now=>Boolean(scenery&&!sceneryFailed&&scenery.due(camName,now)),scenery,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
 }
 let closePickleball=null,pickleExpanded=true;
 // Pace slows the whole game clock (ball, players, timing windows and the opponent alike), so balance holds.
@@ -2622,7 +2746,7 @@ function startPickleball(mode='match'){
     '<footer class="pickle-footer"><button id="pickleBack">All activities</button>'+
     '<button id="pickleRestart">Restart</button></footer></section>');
   const dialog=$('dialog'),field=$('pickleCourt'),hit=$('pickleHit'),sound=$('pickleSound'),assistButton=$('pickleAssist');
-  const court=pickleballCourt(field,pickleballHillBackdrop()),scoreboard=$('pickleScore');
+  const court=pickleballCourt(field,pickleballScenery()),scoreboard=$('pickleScore');
   const shotSounds=new Set(['serve','drive','dink','lob','slice','swing','bounce','net','point','dive','perfect','clap','smash','fence']);
   // Paddle sounds get louder with the ball's pace, and every ball sound sits where the ball is (left-right, near-far).
   const paddleSounds=new Set(['serve','drive','dink','lob','slice','smash']),placedSounds=new Set([...paddleSounds,'bounce','net','fence']);
@@ -3054,7 +3178,7 @@ function startPickleball(mode='match'){
       const diving=state.players.some(p=>p.dive);
       if(replay)drawReplay(elapsed);
       else if(state.phase==='rally'||myServe||diving||wasDiving||shaking||camera==='tv'||lastDrawnPhase!==state.phase||
-        state.landing&&state.clock-state.landing.at<1.2||court.crowdBusy(state)){
+        state.landing&&state.clock-state.landing.at<1.2||court.crowdBusy(state)||court.sceneryDue(now)){
         court.draw(state,view);lastDrawnPhase=state.phase;wasDiving=diving;
       }
     }else carry=0;

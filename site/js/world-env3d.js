@@ -581,6 +581,11 @@ const WorldEnv3D=(()=>{
   }
   // Activities drawn on their own 2D canvas (pickleball): CSS filter for the light, and an overlay canvas
   // with a few rain streaks or flakes. Cleans itself up when the canvas leaves the page.
+  // How much attach() dims a game canvas for the night and the weather (its CSS brightness).
+  function canvasBrightness(){
+    const s=WorldEnv.get();
+    return (1-.5*s.night*(1-.25*s.moonLit))*(1-.12*Math.max(s.cloud,s.rain)*(1-s.night));
+  }
   function attach(target){
     if(!target||target.dataset.envAttached)return;
     target.dataset.envAttached='1';
@@ -594,7 +599,7 @@ const WorldEnv3D=(()=>{
     const tick=()=>{
       if(!target.isConnected){clearInterval(timer);layer.remove();return}
       const s=WorldEnv.get();
-      const bright=(1-.5*s.night*(1-.25*s.moonLit))*(1-.12*Math.max(s.cloud,s.rain)*(1-s.night)),sat=1-.3*s.night-.15*s.cloud;
+      const bright=canvasBrightness(),sat=1-.3*s.night-.15*s.cloud;
       const filter='brightness('+bright.toFixed(2)+') saturate('+sat.toFixed(2)+')'+(s.night>.2?' hue-rotate(-12deg)':'');
       if(filter!==filterKey){filterKey=filter;target.style.filter=filter}
       const w=target.offsetWidth,h=target.offsetHeight;
@@ -608,7 +613,7 @@ const WorldEnv3D=(()=>{
     const timer=setInterval(tick,70);
     tick();
   }
-  return {sync,paintSky,overlay,attach,envA,envB,envW,patchedAll,markWindow,defaultWindow,registerWindows,windowLit,markLamp,registerFixtures,
+  return {sync,paintSky,overlay,attach,canvasBrightness,envA,envB,envW,patchedAll,markWindow,defaultWindow,registerWindows,windowLit,markLamp,registerFixtures,
     stats:()=>(stats=true,{...lastStats}),
     carsSeen:()=>cars.length};
 })();
