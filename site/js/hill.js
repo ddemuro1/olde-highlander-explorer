@@ -23,6 +23,15 @@ function hillStrip([a,b],width){
   return [[start[0]-uy*h,start[1]+ux*h],[end[0]-uy*h,end[1]+ux*h],[end[0]+uy*h,end[1]-ux*h],[start[0]+uy*h,start[1]-ux*h]];
 }
 const hillWalkStrips=hillCorridors.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],hillCorridorWidth)));
+// Getting up to the slides. EHA1.1 draws no steps or ramp (the start platforms sit at grade, about half a foot up), so this is an
+// inferred route: in from the west walking corridor at the park's west fence, up along the west edge of the lanes to the first
+// start platform, then on up the west side of the park to the second. Width and finish are illustrative.
+const hillSlideAccess=[
+  [[964.6,1418.4],[979,1422],[980,1450],[980.5,1480],[985,1490]],
+  [[985,1490],[999,1512],[1006,1540],[1008,1590],[1019,1607]]
+];
+const hillSlideStrips=hillSlideAccess.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],5.5)));
+const hillSlideEdges=hillSlideAccess.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],7.6)));
 hillColors.walkway='#dbd0ae';hillColors.walkwayEdge='#a59a78';
 const hillWalkEdges=hillCorridors.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],hillCorridorWidth+2.4)));
 // Ground finishes, back to front. The 2D map and both 3D renderers share this list.
@@ -31,6 +40,8 @@ const hillSurfaces=[
   ...hillWalkEdges.map(strip=>[strip,hillColors.walkwayEdge]),
   ...hillWalkStrips.map(strip=>[strip,hillColors.walkway]),
   [hillSite.slidePark,hillColors.slideTurf],[hillSite.checkIn.turf,hillColors.slideTurf],
+  ...hillSlideEdges.map(strip=>[strip,hillColors.walkwayEdge]),
+  ...hillSlideStrips.map(strip=>[strip,hillColors.walkway]),
   [hillSite.trek.pad,hillColors.gravel],[hillSite.climb.pad,hillColors.gravel],
   [hillSite.toddler,hillColors.gravel],[hillSite.bounce.gravel,hillColors.gravel]
 ];
