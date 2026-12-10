@@ -38,12 +38,13 @@ const Pickleball=(()=>{
   const lungeReach=1.6,lungeArm=.6;
   // Opponent levels. react: seconds before it reads a shot; run: top speed (ft/s); reach: extra contact range;
   // spread: aim scatter (ft) at no pressure; width: how close to the sidelines it aims; error: base chance of
-  // an outright miss per shot, raised by pressure; serve: range of its serve meter release.
+  // an outright miss per shot, raised by pressure; serve: range of its serve meter release; match: chance of answering a
+  // perfect shot or a heavy ball with a perfect one of its own (it also strikes a heavy ball unprompted at about 40% of that).
   const levels={
-    rookie:{label:'Rookie',react:.33,run:10.3,reach:-.62,spread:2.6,width:5.2,deep:.4,error:.12,read:.1,serve:[.36,.86]},
-    club:{label:'Club',react:.25,run:11.4,reach:-.46,spread:1.9,width:6.4,deep:1.5,error:.072,read:.35,serve:[.5,.86]},
-    pro:{label:'Pro',react:.18,run:12.45,reach:-.32,spread:1.3,width:7.45,deep:2.6,error:.036,read:.6,serve:[.6,.86]},
-    elite:{label:'Elite',react:.13,run:13.2,reach:-.2,spread:.9,width:8.25,deep:3.2,error:.018,read:.85,serve:[.66,.86]}
+    rookie:{label:'Rookie',react:.33,run:10.3,reach:-.62,spread:2.6,width:5.2,deep:.4,error:.09,read:.1,serve:[.36,.86],match:.1},
+    club:{label:'Club',react:.25,run:11.4,reach:-.46,spread:1.9,width:6.4,deep:1.5,error:.045,read:.35,serve:[.5,.86],match:.34},
+    pro:{label:'Pro',react:.18,run:12.45,reach:-.32,spread:1.3,width:7.45,deep:2.6,error:.027,read:.6,serve:[.6,.86],match:.42},
+    elite:{label:'Elite',react:.13,run:13.2,reach:-.2,spread:.9,width:8.25,deep:3.2,error:.0135,read:.85,serve:[.66,.86],match:.56}
   };
   // Styles shape shot choice and court position: dink and drive weight short and deep choices, lob is
   // the lob rate, net how keen it is to take the kitchen line, speedup how often it attacks a high ball.
@@ -82,7 +83,7 @@ const Pickleball=(()=>{
       serverPlayer:0,serverNumber:doubles?2:1,right:[0,1],
       players:doubles?[player(4,-23,0),player(-4,23,1),player(-4,-23,2),player(4,23,3)]:[player(4,-23,0),player(-4,23,1)],
       ball:null,shot:'drive',power:0,charge:0,returns:0,streak:0,after:0,feedback:'',feedbackTime:0,
-      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
+      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},shotPlay:{heavy:0,matched:0,sitters:0,putaways:0,putawayWon:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
       assist:assists[options.assist]!==undefined?options.assist:'full',serveMeter:null,serveGrade:'',lastFootwork:1,
       level:levels[options.level]?options.level:'club',style:styles[options.style]?options.style:'allcourt',
       scoring:scorings[options.scoring]?options.scoring:'sideout11',length:lengths[options.length]?options.length:'one',
@@ -117,8 +118,13 @@ const Pickleball=(()=>{
         key('w','s')+key('arrowup','arrowdown')+stick.move[1]+stick.aim[1]]);
     }
     // Tiredness narrows the perfect window by up to a fifth.
-    // In a hand battle at the net every window is a quarter shorter: there is no time to wait on the ball.
-    const quick=()=>state.ball?.battle&&state.phase==='rally'?.75:1;
+    // In a hand battle at the net every window is a quarter shorter: there is no time to wait on the ball. A heavy
+    // ball from the opponents (a perfect shot) shortens them too; a sitter (a weak, floating reply) widens them.
+    const quick=()=>{
+      const b=state.ball;
+      if(!b||state.phase!=='rally')return 1;
+      return (b.battle?.75:1)*(b.hitter===1&&b.heavy?1-.3*b.heavy:1)*(b.hitter===1&&b.sitter?1:1);
+    };
     const perfectNow=()=>perfectWindow*(.8+.2*state.players[0].stamina)*(state.zone?1.18:1)*quick();
     const goodNow=()=>goodWindow*quick(),overholdNow=()=>overholdWindow*quick();
     function clearShot(){
@@ -197,6 +203,7 @@ const Pickleball=(()=>{
     function finish(winner,reason){
       if(state.phase!=='rally')return;
       state.highlight=highlightOf(winner===0);
+      if(winner===0&&state.ball?.special==='putaway')state.shotPlay.putawayWon++;
       state.lastRally=state.ball?state.ball.stroke+1:0;
       state.phase='point';state.streak=0;state.after=0;
       clearShot();
@@ -267,7 +274,7 @@ const Pickleball=(()=>{
       const g=lift(shot.spin,Math.hypot(x-from.x,y-from.y)/t);
       state.ball={x:from.x,y:from.y,z:from.z,vx:(x-from.x)/t,vy:(y-from.y)/t,
         vz:(radius-from.z+.5*g*t*t)/t,hitter,by,stroke,bounces:0,land:[x,y],rot:0,
-        spin:shot.spin,kind:shot.label.toLowerCase(),serveSide:Math.sign(from.x),trail:[]};
+        spin:shot.spin,launchSpin:shot.spin,kind:shot.label.toLowerCase(),serveSide:Math.sign(from.x),trail:[]};
       const player=state.players[by];
       // Who should take it: the receiver diagonally across for a serve; in doubles whoever can reach it first
       // (the forehand down the middle when it is close), otherwise whoever covers where it lands.
@@ -617,6 +624,8 @@ const Pickleball=(()=>{
       if(hit.overhead)flight=Math.max(safeFlight(b,x,y,.24,spin),flight);
       let reply=perfect?'weak':early?'attack':'strong',special='';
       const clean=perfect||good;
+      // Against a heavy ball only a perfect reply turns the pressure around: a good one is neutral, anything less is attacked.
+      if(b.heavy&&!perfect&&!early)reply=good?undefined:'attack';
       // Around the post: a ball wide of the post can be driven back outside it, below net height.
       const side=Math.sign(b.x),wide=Math.abs(b.x)>11.4&&-b.y<12&&b.z<4.2;
       if(wide&&!overheld&&!hit.overhead&&shot!==shots.lob){
@@ -660,6 +669,13 @@ const Pickleball=(()=>{
         flight=Math.max(natural*.85,safeFlight(b,x,y,perfect?.32:good?.6:1.15,spin));
         reply=perfect?'weak':good?undefined:'attack';
       }
+      // A sitter punished: a clean drive, volley or smash on a weak, floating reply is a put-away, fast and hard to return.
+      if(!special&&b.sitter&&clean&&!overheld&&!stance.lunge&&(hit.overhead||shot===shots.drive||shot===shots.slice)){
+        special='putaway';
+        flight=Math.max(flight*.88,safeFlight(b,x,y,.15,spin));
+        reply='putaway';
+        state.shotPlay.putaways++;
+      }
       if(special==='drop'&&state.players.length>2&&b.stroke===1)state.teamPlay.drops++;
       const lunged=stance.lunge&&!special;
       launch(0,b,[x,y],special==='tweener'||special==='flick'?{...shots.lob,spin}:spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
@@ -671,6 +687,8 @@ const Pickleball=(()=>{
       Object.assign(p.strokePose,{timing:early?'early':overheld||grade==='Late release'?'late':'',footwork});
       state.ball.replyQuality=reply;
       state.ball.special=special;
+      // A perfect drive or smash is a heavy ball (drawn with a bolder trail).
+      if(special==='putaway'||perfect&&(hit.overhead||shot===shots.drive||shot===shots.slice))state.ball.heavy=special==='putaway'?1:.8;
       const enteredZone=shiftMomentum(overheld||early||grade==='Late release'?-.3:perfect?(special?.16:.09):good?0:0);
       if(footwork<.55)shiftMomentum(-.1);
       if(overheld){
@@ -689,12 +707,15 @@ const Pickleball=(()=>{
       if(!overheld){state.returns++;state.streak++;}
       state.feedbackTime=state.clock+1.12;
       const balance=lunged?'':footwork<.55?' · Off balance':footwork<.8?' · Stretched':'';
-      const named={atp:'Around the post',reset:'Reset',drop:'Drop',tweener:'Tweener',flick:'Squash flick'}[special]??(lunged?'Lunge':'');
-      state.feedback=grade+(named?' · '+named:'')+balance+(enteredZone?' · In the zone':'');
+      const named={atp:'Around the post',reset:'Reset',drop:'Drop',tweener:'Tweener',flick:'Squash flick',putaway:'Put-away'}[special]??(lunged?'Lunge':'');
+      state.feedback=grade+(named?' · '+named:'')+(b.heavy&&perfect?' · Matched':b.heavy&&!early?' · Under pressure':'')+balance+(enteredZone?' · In the zone':'');
       state.message=special==='tweener'?(clean?'Tweener! Between the legs and back in play. Get back in position.':'Tweener floated short. Get ready.'):
         special==='flick'?(clean?'Squash flick! Back over your shoulder and deep.':'Flick floated short. Get ready.'):
         lunged&&!overheld?(clean?'Lunge get. Push back up and recover.':'Stretched lunge. Recover fast.'):
         special==='atp'?'Around the post! Low and outside the net post.':
+        special==='putaway'?'Put-away! The sitter is punished.':
+        b.heavy&&perfect?'Matched their heavy ball. The pressure is back on them.':
+        b.heavy&&!early&&!overheld?'Heavy ball: only a perfect reply turns it around. Get ready.':
         special==='reset'?(clean?'Reset. Pace soaked up into the kitchen.':'Reset popped up. Get ready.'):
         special==='drop'?(perfect?'Perfect drop. Follow it in to the kitchen.':good?'Drop shot. Move up.':'Drop floated. Expect an attack.'):
         footwork<.55&&!overheld?'Off balance. Set your feet earlier for a cleaner shot.':overheld?(shot===shots.dink?'Held too long. Dink stayed low.':'Held too long. Shot is sailing long.'):
@@ -1103,15 +1124,23 @@ const Pickleball=(()=>{
       }else{
         move(pl,incomingX,s*chaseDepth,dt,runLimit,s,reacting&&!b.bounces&&b.stroke>=2&&s*b.y>-3);
       }
-      const attack=b.replyQuality==='attack';
-      const cpuHit=!pl.dive&&takes&&!b.overheld&&shotClock>(atNet?Math.max(.18,level.react*.6+.06):Math.max(.30,level.react+.1))&&
+      // A sitter from the other team is there to be attacked; a put-away is hard to get to at all.
+      const attack=b.replyQuality==='attack'||Boolean(b.sitter),putaway=b.replyQuality==='putaway';
+      const cpuHit=!pl.dive&&takes&&!b.overheld&&shotClock>(atNet?Math.max(.18,level.react*.6+.06):Math.max(.30,level.react+.1))+(putaway?.1:0)&&
         (b.bounces||b.stroke>=2&&!kitchenFault(pl,s))
-        ? shotContact(pl,b,s,attack||b.kind==='lob'&&!practice?'drive':null,attack?.38:practice?.20:level.reach+(mate?doublesReach:0)):null;
+        ? shotContact(pl,b,s,attack||b.kind==='lob'&&!practice?'drive':null,attack?.38:practice?.20:level.reach+(mate?doublesReach:0)-(putaway?.2:0)):null;
       if(cpuHit){
         // Doubles: a drive from the back into a player at the kitchen line is easy to volley. Even a well-struck
         // one is blocked soft into the kitchen or punched back at the deep hitter's feet.
         const hitter=state.players[b.by],wall=mate&&!practice&&!b.bounces&&b.kind==='drive'&&s*pl.y<11.5&&-s*hitter.y>13&&!cpuHit.overhead&&!b.battle;
-        const weak=b.replyQuality==='weak'&&!wall,strong=b.replyQuality==='strong';
+        // Heat: a perfect shot from the other side (a 'weak' reply is owed) or a heavy ball. The receiver may match it
+        // with a perfect shot of its own; if not, a perfect shot forces a weak, floating reply (a sitter) and a heavy ball
+        // costs accuracy. A perfect topspin drive that dips at the feet of a player at the back is harder to match.
+        const dipping=Boolean(b.bounces)&&b.launchSpin>=.45&&b.z<1.75&&s*pl.y>13;
+        const heat=b.replyQuality==='weak'&&!wall?1:b.heavy||0;
+        const matched=heat>0&&!practice&&!cpuHit.overhead&&!putaway&&random()<level.match*(dipping?.5:1)*(cpuHit.quality>.6?1:.6);
+        if(matched&&team===1)state.shotPlay.matched++;
+        const weak=b.replyQuality==='weak'&&!wall&&!matched,strong=b.replyQuality==='strong';
         // fore: the direction of the target player's forehand in court x (near players face +y).
         const fore=p.team===0?1:-1;
         const short=s*b.y<8.5,attackDrive=attack&&!short,deepCpu=s*pl.y>13,playerUp=s*p.y>-12;
@@ -1153,20 +1182,25 @@ const Pickleball=(()=>{
           else{tactic='middle';aim=(foes[0].x+foes[1].x)/2+(random()-.5)*1.2;}
           state.teamPlay[tactic]++;
         }
-        // Pressure: a hard or well-placed ball, a stretched contact, running and fatigue all cost accuracy.
+        // A heavy ball of its own: answering heat with a perfect shot, or now and then from a neutral ball.
+        const heavy=matched?.75:!practice&&!weak&&!battle&&!attack&&!cpuHit.overhead&&(spin===shots.drive||spin===shots.slice)&&
+          random()<level.match*1?.55:0;
+        if(heavy&&team===1)state.shotPlay.heavy++;
+        // Pressure: a hard or well-placed ball, a stretched contact, running and fatigue all cost accuracy, and so do an
+        // unanswered heavy ball, a dipping topspin drive and (most of all) a put-away.
         const pressure=practice?0:clamp((1-cpuHit.quality)*.9+(weak?.45:0)+Math.hypot(pl.vx,pl.vy)/runLimit*.35+
-          (1-pl.stamina)*.5+(cpuHit.overhead?-.2:0),0,1.6);
+          (1-pl.stamina)*.5+(cpuHit.overhead?-.2:0)+(heat&&!matched&&!weak?.35*heat:0)+(dipping&&!matched?.2:0)+(putaway?.3:0),0,1.9);
         const scatter=level.spread*(.35+pressure)*(spin===shots.dink?.55:1);
         aim+=(random()-.5)*2*scatter;depth+=(random()-.5)*1.8*scatter;
         // Outright mistakes, more likely under pressure: into the net, long, wide, or a pop-up for the player.
         // On a run of three or more rallies the opponent gets careful: fewer outright misses.
         const careful=team===1&&state.cpuRun>=3?.7:1;
         // Doubles rallies are mostly short exchanges, so outright errors are scaled down to keep the balance.
-        let mistake=practice||cpuHit.overhead&&pressure<.4?'':random()<level.error*careful*sloppy*(battle?1+.3*b.battle:1)*(.5+pressure*1.7)?
+        let mistake=practice||heavy||cpuHit.overhead&&pressure<.4?'':random()<level.error*careful*sloppy*(battle?1+.3*b.battle:1)*(putaway?1.6:1)*(.5+pressure*1.7)?
           ['net','net','long','wide','popup'][Math.floor(random()*5)]:'';
         if(mistake==='long')depth=22.6+random()*2.2;
         if(mistake==='wide')aim=Math.sign(aim||1)*(10.5+random()*1.5);
-        let shotType=spin;
+        let shotType=heavy&&spin===shots.drive?{...shots.drive,spin:shots.drive.spin+.12}:spin;
         if(mistake==='popup'){shotType=shots.lob;depth=8+random()*4;aim=clamp(aim*.5,-5,5);}
         depth=clamp(depth,2,26);
         // A low kitchen contact needs enough loft to clear the tape.
@@ -1175,11 +1209,14 @@ const Pickleball=(()=>{
           // A dink played too fine catches the tape.
           const tight=!mistake&&short&&!attack&&!practice&&random()<(weak?.09:strong?.023:cpuHit.quality<.5?.08:.042)*Math.min(1.5,level.error/.036)*sloppy;
           const power=mistake==='popup'?.3:battleShot==='punch'?.7:battleShot==='counter'?.95:battleShot==='block'?.32:speedup||attack?.96:drop?.3:weak?.28:strong?.81:.42;
-          const natural=flightTime(b,aim,-s*depth,shotType,power)*(attack||speedup||battleShot==='counter'?.82:weak||drop?1.16:strong?.92:1);
+          const natural=flightTime(b,aim,-s*depth,shotType,power)*(attack||speedup||battleShot==='counter'?.82:weak?1.16:drop?1.16:strong||heavy?.9:1);
           const flight=mistake==='net'?Math.max(.24,safeFlight(b,aim,depth,-.55,shotType.spin)):tight?Math.max(.24,safeFlight(b,aim,depth,-.32,shotType.spin)):
             Math.max(natural,clear);
           launch(team,b,[aim,depth],shotType,power,b.stroke+1,flight,pl.index);
           if(mistake==='popup')state.ball.kind='lob';
+          if(heavy&&!mistake)state.ball.heavy=heavy;
+          // A weak reply floats up: a sitter for the other side to put away.
+          if(weak&&!mistake&&!tight){state.ball.sitter=true;if(team===1)state.shotPlay.sitters++;}
           if(tactic)state.ball.tactic=tactic;
           // After a drop or a soft shot from the back, follow it in; a deep lob from the player sends it back.
           if(!practice){
@@ -2156,9 +2193,11 @@ function pickleballCourt(canvas,hill){
     if(!b)return;
     // The trail shows the spin: warm for topspin, cool for slice, pale yellow for flat shots.
     const spin=b.spin||0,tint=spin>.15?'255,178,96':spin<-.15?'140,206,255':'244,239,161';
+    // A heavy ball (a perfect shot) leaves a wider, brighter trail; a sitter floats with a gold one.
+    const heavy=b.heavy?1+.6*b.heavy:1,trail=b.sitter?'255,226,110':tint;
     for(const [i,t] of b.trail.entries()){
       const [x,y,k]=project(t.x,t.y,t.z);
-      ellipse(g,x,y,.096*k,.096*k,'rgba('+tint+','+(i+1)*(Math.abs(spin)>.15?.055:.041)+')');
+      ellipse(g,x,y,.096*k*heavy,.096*k*heavy,'rgba('+trail+','+Math.min(.7,(i+1)*(Math.abs(spin)>.15||b.sitter?.055:.041)*(b.heavy?1.5:1))+')');
     }
     const [x,y,k]=project(b.x,b.y,b.z);
     // The ball squashes for an instant on the court and on the paddle.
@@ -2319,13 +2358,16 @@ function pickleballCourt(canvas,hill){
     if(b.kind==='serve')name=b.spin>.2?'Flat serve':b.spin<-.2?'Spin serve':'Serve';
     // A hand battle at the net: quick hands, a shorter green window.
     if(b.battle)name=b.battle>1?'Counter · hands battle':'Speed-up · hands battle';
+    // Pressure on the ball: a sitter to put away, or a heavy ball that only a perfect reply turns around.
+    if(b.sitter)name='Sitter · put it away';
+    else if(b.heavy&&name)name='Heavy '+name.charAt(0).toLowerCase()+name.slice(1);
     if(!name)return;
     const [x,y,k]=project(b.x,b.y,b.z);
     g.globalAlpha=Math.min(1,(.95-age)/.25);
     g.font='800 '+Math.round(clamp(k*.4,12,16))+'px system-ui';g.textAlign='center';g.textBaseline='middle';
     const w=g.measureText(name).width+16;
     g.fillStyle='#132a2bd0';g.beginPath();g.roundRect(x-w/2,y-k*.5-24,w,21,7);g.fill();
-    g.fillStyle=b.spin>.15?'#ffd2a2':b.spin<-.15?'#bfe4ff':'#f2f0d8';g.fillText(name,x,y-k*.5-13);
+    g.fillStyle=b.sitter?'#ffe46e':b.heavy?'#ff9f7a':b.spin>.15?'#ffd2a2':b.spin<-.15?'#bfe4ff':'#f2f0d8';g.fillText(name,x,y-k*.5-13);
     g.globalAlpha=1;
   }
   function pausedBanner(hint){
@@ -2519,7 +2561,9 @@ function startPickleball(mode='match'){
   };
   syncSound();
   let padConnected=false;
-  const tricks=(dive,callKey)=>'Drive is topspin: it dips and kicks up. Slice floats and stays low. Dink from deep for a third-shot drop, '+
+  const tricks=(dive,callKey)=>'Drive is topspin: it dips and kicks up, and a perfect one dipping at the feet of a player at the back is hard to answer. Slice floats and stays low. '+
+    'A perfect shot forces a weak, floating reply (a Sitter, with a gold trail and a wider green window) unless the opponent matches it: then a Heavy ball comes back, '+
+    'with a shorter window, and only a perfect reply turns it around. Drive, slice or smash a sitter cleanly for a Put-away. Dink from deep for a third-shot drop, '+
     'or on a hard volley to reset. Stand outside the sideline with Drive to go around the post. At the kitchen line, '+
     'press '+dive+' as a volley flies wide to leap around the corner for an Erne. Perfect shots and won rallies build momentum: '+
     'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it. '+

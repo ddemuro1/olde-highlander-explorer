@@ -95,7 +95,13 @@ estimated items in `site/js/sources.js` when it settles them.
   weaker, attackable reply and a short recovery (`p.lungeUntil`). Sprinting back on a lob over the person (`ball.over`) picks a chase
   stance: the body faces the back fence (`p.chaseUntil`) and the shot is a tweener (low) or flick (`special`, a high deep lob back).
   After a point the ball keeps going (`deadBall()`: bounces, rolls, the net and fences), and a ball into the net shakes it
-  (`state.netHit`, drawn in `net()`). Balance with lunges: club/club full about 53%, partial about 49% (sim seeds 3, 7, 11, 19).
+  (`state.netHit`, drawn in `net()`). Balance: club/club full about 52%, partial about 49%, off about 61%, rookie/rookie about 51%, pro/pro about 50% (sim seeds 3, 7, 11, 19).
+  Heavy balls and sitters: a perfect shot owes a weak reply (`replyQuality` 'weak') unless the receiver matches it (`levels[].match`,
+  halved against a perfect topspin drive dipping at the feet of a player at the back); a matched reply is a heavy ball (`b.heavy`), and
+  the AI also strikes one unprompted at `match`×1. Against a heavy ball the person's windows shrink (`quick()`), and anything less than
+  perfect is no longer a strong reply. A weak AI reply floats up as a sitter (`b.sitter`: gold trail, wider window); a clean drive, slice
+  or smash on it is a put-away (`special` 'putaway': faster, less reach for the AI, more misses). The sim reports these counts
+  (`state.shotPlay`). Level error rates were lowered by a quarter (club by more) to pay for the person's new edge.
   Player animation: `footwork()` in the engine plants and steps the feet (`p.anim`, drawing only, never affects play) and
   `PickleballPose` builds the rig from it. `p.anim.gaze` is what the head follows (the ball in play), `p.anim.turn` turns
   the whole body (walking back between points, `walkBack()`), and `p.react` is the reaction to the last point. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of

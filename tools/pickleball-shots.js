@@ -80,6 +80,7 @@ function play(setup,{shot='drive',release=0,dive=null,ticks=400,when=null}={}){
   Object.assign(state.players[0],setup.player,{vx:0,vy:0});
   Object.assign(state.players[1],setup.cpu??{x:0,y:12},{vx:0,vy:0});
   engine.physics.launch(1,setup.from,setup.target,setup.shotType,setup.power??.6,setup.stroke??3,setup.flight);
+  if(setup.mark)Object.assign(state.ball,setup.mark);
   state.shot=shot;
   let pressed=false,swing=null,feedback='';
   for(let i=0;i<ticks;i++){
@@ -169,6 +170,33 @@ const cpuDrive={label:'Drive',speed:37,depth:18,flight:.78,spin:.36},cpuDink={la
   // A short dink angled away from a player at the kitchen line, a stride beyond a set stance.
   const r=play({player:{x:-2,y:-8.5},cpu:{x:2,y:8},from:{x:2,y:8,z:1.6},target:[8,3.6],shotType:cpuDink,flight:.9,stroke:4},{shot:'dink'});
   check('a short angle a stride out of reach is lunged for',r.message&&/Lunge|lunge/.test(r.message+r.feedback),r.feedback+' | '+r.message);
+}
+// 6c. Heavy balls and sitters: a perfect shot owes a weak reply unless it is matched; a sitter can be put away.
+{
+  const rally={player:{x:1,y:-19},from:{x:-1,y:19,z:2.2},target:[1.3,19.2],shotType:cpuDrive,flight:1.15,stroke:3};
+  const sitter=play({...rally,mark:{sitter:true}},{shot:'drive'});
+  check('a clean drive on a sitter is a put-away that lands in',sitter.ball?.special==='putaway'&&sitter.ball.replyQuality==='putaway'&&sitter.land&&!sitter.net&&
+    sitter.land.y>0&&sitter.land.y<=22&&Math.abs(sitter.land.x)<=10,sitter.feedback+' | '+(sitter.land&&sitter.land.y.toFixed(1)));
+  const matched=play({...rally,mark:{heavy:.75}},{shot:'drive',release:.015});
+  check('a perfect reply to a heavy ball turns it around (weak reply owed, "Matched")',matched.ball?.replyQuality==='weak'&&/Matched/.test(matched.feedback),matched.feedback);
+  const pressed=play({...rally,mark:{heavy:.75}},{shot:'drive',release:.08});
+  check('a good but not perfect reply to a heavy ball is no longer a strong one',pressed.ball&&pressed.ball.replyQuality!=='strong'&&pressed.ball.replyQuality!=='weak',
+    pressed.feedback+' · reply '+pressed.ball?.replyQuality);
+  const plain=play(rally,{shot:'drive',release:.08});
+  check('the same good reply to an ordinary ball is a strong one',plain.ball?.replyQuality==='strong',plain.feedback+' · reply '+plain.ball?.replyQuality);
+  // The opponent answering a perfect drive: mostly a floating sitter, sometimes matched with a heavy ball.
+  let sitters=0,heavies=0,tries=0;
+  for(let seed=1;seed<=120;seed++){
+    const engine=Pickleball.match('match',rng(seed),{assist:'full',level:'club'}),{state}=engine;
+    state.phase='rally';
+    Object.assign(state.players[0],{x:0,y:-18,vx:0,vy:0});Object.assign(state.players[1],{x:0,y:19,vx:0,vy:0});
+    engine.physics.launch(0,{x:0,y:-18,z:2.2},[(seed%5-2)*1.5,18],cpuDrive,.7,3,1.1);
+    state.ball.replyQuality='weak';
+    for(let i=0;i<500&&state.phase==='rally'&&state.ball.hitter===0;i++)engine.tick(step);
+    if(state.ball.hitter===1){tries++;if(state.ball.sitter)sitters++;if(state.ball.heavy)heavies++;}
+  }
+  check('a club opponent answers a perfect shot mostly with a sitter, sometimes matching it with a heavy ball',
+    tries>80&&sitters/tries>.4&&heavies/tries>.1&&heavies<sitters,sitters+' sitters, '+heavies+' heavy of '+tries);
 }
 {
   const engine=engineAt(5),{state}=engine;
