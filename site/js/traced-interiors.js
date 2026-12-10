@@ -74,7 +74,7 @@ const TracedInteriors=(()=>{
   const rectHas=(r,x,y)=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3];
   const inFootprint=(e,x,y)=>e.plan.fp.some(r=>rectHas(r,x,y));
   const nearDoor=(e,x,y,m)=>e.plan.doors.some(r=>x>=r[0]-m&&x<=r[2]+m&&y>=r[1]-m&&y<=r[3]+m+1.5);
-  const ownsRing=ring=>{for(const e of entries.values())if(e.ring===ring)return true;return false;};
+  const ownsRing=ring=>{for(const e of allEntries())if(e.ring===ring||e.home.outline===ring||e.home.ring===ring)return true;return false;};   // walk.js's solids use home.outline for catalog homes and home.ring for neighborHomes, and it builds them once, before every entry exists
 
   // ---------------------------------------------------------------- floor datum and collision
   function datumOf(e){
@@ -248,12 +248,15 @@ const TracedInteriors=(()=>{
     }
     return best;
   }
+  // The walk path to the front door. The exterior's outline is the plan's bounding box, so a recessed porch (or a garage that stands forward) leaves
+  // the doorstep inside the solid outline: this strip, a door wide and out to the box's front edge, is open ground instead.
+  const approach=(e,x,y)=>e.plan.doors.some(r=>Math.abs(x-(r[0]+r[2])/2)<=2.6&&y>=r[3]-.2&&y<=Math.max(e.plan.h+3,r[3]+7));
   function canWalk(point){
     if(!enabled())return null;
     const e=nearest(point,6);if(!e)return null;
     const [x,y]=e.toPlan(point);
     const cs=candidates(e,x,y);
-    if(!cs.length)return null;
+    if(!cs.length)return approach(e,x,y)?true:null;
     const c=pickLevel(e,x,y,zNow);
     if(!c)return false;                                    // inside the house but at the wrong height (a wall of stairs, a floor hole)
     if(rampZ(e,x,y)!=null)return true;
@@ -545,7 +548,9 @@ const TracedInteriors=(()=>{
   }
   const lotFor=home=>{if(!data)return 0;const lot=home.lot?.number??home.id;return lot!=null&&entryFor(lot,home)?lot:0;};
   const layout=lot=>{const e=allEntries().find(q=>q.lot===lot);if(!e)return null;solidsOf(e,1);return {fixtures:fixturesOf(e,1).concat(hasUpper(e)?fixturesOf(e,2).map(f=>({...f,up:true})):[]),doorways:doorwaysOf(e,1),doorways2:hasUpper(e)?doorwaysOf(e,2):[]};};
-  return {enabled,lotFor,reach,layout,canWalk,floorAt,sync,goTo,ownsRing,needsFrame:()=>false,sheltered:()=>state.sheltered||0,
+  // world points 5 ft outside and 4 ft inside the front door, for tools/check-traced-enter.js
+  const doorPoints=lot=>{const e=allEntries().find(q=>q.lot===+lot),d=e&&e.plan.doors[0];if(!d)return null;const cx=(d[0]+d[2])/2;return {out:e.world(cx,d[3]+5),inn:e.world(cx,d[1]-4)};};
+  return {enabled,lotFor,reach,layout,doorPoints,canWalk,floorAt,sync,goTo,ownsRing,needsFrame:()=>false,sheltered:()=>state.sheltered||0,
     lots:()=>allEntries().map(e=>e.lot),
     state:()=>({built:!!state.built,active:state.active,lot:state.lot,shellHidden:state.shellHidden,area:state.area,
       triangles:state.built?.triangles??0,shellMeshes:state.shells.length,homes:allEntries().length})};
