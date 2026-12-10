@@ -83,11 +83,131 @@ const TracedInteriors=(()=>{
     e.datum={key,value:top+.06};return e.datum.value;
   }
   const hasUpper=e=>!!(e.plan.upper&&e.plan.upper.stair);
+
+  // ---------------------------------------------------------------- doorways and fixtures (illustrative)
+  // Doorways: a gap of 2-4.2 ft between two collinear wall rects. Each gets a header over it and a leaf standing open against the wall.
+  function doorwaysOf(e,level){
+    const key=level===2?'doorways2':'doorways';
+    if(e[key])return e[key];
+    const walls=(level===2?e.plan.upper:e.plan).walls,out=[];
+    for(const horiz of [true,false]){
+      const lines=new Map();
+      for(const r of walls){
+        const thick=horiz?r[3]-r[1]:r[2]-r[0],len=horiz?r[2]-r[0]:r[3]-r[1];
+        if(thick>1.2||len<1.2)continue;
+        const c=Math.round((horiz?(r[1]+r[3])/2:(r[0]+r[2])/2)*2)/2;
+        if(!lines.has(c))lines.set(c,[]);lines.get(c).push(horiz?[r[0],r[2],r[1],r[3]]:[r[1],r[3],r[0],r[2]]);
+      }
+      for(const [c,segs] of lines){
+        segs.sort((a,b)=>a[0]-b[0]);
+        for(let i=0;i+1<segs.length;i++){
+          const g0=segs[i][1],g1=segs[i+1][0],w=g1-g0;
+          if(w>=2&&w<=4.2)out.push({horiz,a0:g0,a1:g1,t0:Math.min(segs[i][2],segs[i+1][2]),t1:Math.max(segs[i][3],segs[i+1][3])});
+        }
+      }
+    }
+    e[key]=out;return out;
+  }
+  // The room round a label: flood the floor from it with every doorway closed. Open-plan space leaks through its open sides and exceeds
+  // the cap, so those labels get no fixtures. Returns distances from the label to the extents {w,e,n,s}, or all 16 for "not enclosed".
+  function roomBox(e,level,x,y){
+    const p=level===2?e.plan.upper:e.plan,S=.5,cap=1700;
+    const walls=[...p.walls,...doorwaysOf(e,level).map(d=>d.horiz?[d.a0,d.t0,d.a1,d.t1]:[d.t0,d.a0,d.t1,d.a1])];
+    const solid=(px,py)=>walls.some(r=>px>=r[0]-.1&&px<=r[2]+.1&&py>=r[1]-.1&&py<=r[3]+.1);
+    const seen=new Set(),q=[[x,y]],key=(a,b)=>Math.round(a/S)+','+Math.round(b/S);
+    let x0=x,x1=x,y0=y,y1=y;seen.add(key(x,y));
+    while(q.length){
+      const [cx,cy]=q.pop();
+      x0=Math.min(x0,cx);x1=Math.max(x1,cx);y0=Math.min(y0,cy);y1=Math.max(y1,cy);
+      if(seen.size>cap)return {w:16,e:16,n:16,s:16};
+      for(const [dx,dy] of [[S,0],[-S,0],[0,S],[0,-S]]){
+        const nx=cx+dx,ny=cy+dy,k=key(nx,ny);
+        if(seen.has(k)||solid(nx,ny))continue;
+        if(!p.fp.some(r=>rectHas(r,nx,ny)))return {w:16,e:16,n:16,s:16};     // leaked outside the footprint
+        seen.add(k);q.push([nx,ny]);
+      }
+    }
+    return {w:x-x0+S/2,e:x1-x+S/2,n:y-y0+S/2,s:y1-y+S/2};
+  }
+  const FIX={cab:['#6d5d4d','#dcd8d0'],wood:['#7b6249','#8d7357'],white:['#ecebe6','#f4f3ef'],app:['#c9ccce','#d9dcde'],sofa:['#6c7880','#7e8a92'],dark:['#24282b','#2f3437'],bed:['#8a7358','#8a7358'],linen:['#e4dfd2','#efebe0']};
+  function fixturesOf(e,level){
+    const key=level===2?'fixtures2':'fixtures';
+    if(e[key])return e[key];
+    const p=level===2?e.plan.upper:e.plan,list=[];
+    const add=(r,z0,z1,k,solidFlag=true)=>list.push({r,z0,z1,k,solid:solidFlag&&z1>1.2});
+    const wallsHit=(r)=>p.walls.some(w=>r[0]<w[2]&&r[2]>w[0]&&r[1]<w[3]&&r[3]>w[1]);
+    const place=(r,z0,z1,k,solidFlag=true)=>{if(r[2]-r[0]>.3&&r[3]-r[1]>.3&&!wallsHit(r)&&!(level===1&&e.plan.doors.some(d=>r[0]<d[2]+1&&r[2]>d[0]-1&&r[1]<d[3]+2&&r[3]>d[1]-2)))add(r,z0,z1,k,solidFlag);};
+    const stair=hasUpper(e)?e.plan.upper.stair.box:null;
+    for(const q of p.rooms){
+      const n=q.name.toLowerCase(),[x,y]=q.at,b=roomBox(e,level,x,y);
+      if(Math.max(b.w,b.e,b.n,b.s)>=16)continue;                 // an open-plan space has no walls round the label to place against
+      const W=b.w+b.e,D=b.n+b.s;if(W<4||D<4||W*D>420)continue;
+      const x0=x-b.w,x1=x+b.e,y0=y-b.n,y1=y+b.s;
+      if(stair&&x1>stair[0]-1&&x0<stair[2]+1&&y1>stair[1]-1&&y0<stair[3]+1)continue;
+      // the wall nearest the label, as a side
+      const sides=[['w',b.w],['e',b.e],['n',b.n],['s',b.s]].sort((a,c)=>a[1]-c[1]),near=sides[0][0];
+      // a box of size (along, depth) flush to a side wall at a position t along it (0..1 of the free run)
+      const flush=(side,along,depth,t=.5)=>{
+        if(side==='n'||side==='s'){const lo=x0+.3,hi=x1-.3,cx=Math.min(hi-along/2,Math.max(lo+along/2,lo+(hi-lo)*t));
+          return side==='n'?[cx-along/2,y0,cx+along/2,y0+depth]:[cx-along/2,y1-depth,cx+along/2,y1];}
+        const lo=y0+.3,hi=y1-.3,cy=Math.min(hi-along/2,Math.max(lo+along/2,lo+(hi-lo)*t));
+        return side==='w'?[x0,cy-along/2,x0+depth,cy+along/2]:[x1-depth,cy-along/2,x1,cy+along/2];
+      };
+      if(/kitchen/.test(n)){
+        const long=W>=D?'n':'w';
+        place(flush(near,Math.min(10,Math.max(W,D)-3),2),0,3,'cab');
+        if(Math.min(W,D)>=9){const c=[(x0+x1)/2,(y0+y1)/2];place(W>=D?[c[0]-3.2,c[1]-1.5,c[0]+3.2,c[1]+1.5]:[c[0]-1.5,c[1]-3.2,c[0]+1.5,c[1]+3.2],0,3,'cab');}
+      }else if(/bath|pwd|powder/.test(n)){
+        const a=sides.find(sd=>sd[1]>2)||sides[0];
+        if(/pwd|powder/.test(n)||Math.min(W,D)<6){place(flush(near,1.6,2.1,.5),0,1.3,'white');}
+        else{place(flush(near,4.2,1.8,.3),0,2.7,'cab');place(flush(sides[1][0],1.4,2.2,.7),0,1.3,'white');place(flush(sides[3][0],5,2.5,.5),0,1.8,'white');}
+      }else if(/laundry/.test(n)){
+        place(flush(near,2.3,2.4,.25),0,3,'app');place(flush(near,2.3,2.4,.75),0,3,'app');
+      }else if(/primary$|suite|bed/.test(n)&&!/bath/.test(n)){
+        if(Math.min(W,D)>=9){
+          const head=sides[0][0];                        // headboard on the nearest wall
+          const bed=flush(head,5,6.7,.5);
+          place(bed,0,1.9,'bed');
+          const g=head==='n'||head==='s'?[bed[0]+.2,bed[1]+(head==='n'?.2:4.8),bed[2]-.2,bed[3]-(head==='n'?4.8:.2)]:[bed[0]+(head==='w'?.2:4.8),bed[1]+.2,bed[2]-(head==='w'?4.8:.2),bed[3]-.2];
+          place(g,1.9,2.1,'linen',false);
+        }
+      }else if(/great|living|family/.test(n)){
+        if(Math.min(W,D)>=11){
+          const wall=W>=D?(b.n<b.s?'n':'s'):(b.w<b.e?'w':'e');
+          const tv=flush(wall,5,1.4,.5);place(tv,0,2,'dark');
+          const sofa=wall==='n'?[tv[0]+.2,tv[3]+8,tv[2]-.2,tv[3]+11]:wall==='s'?[tv[0]+.2,tv[1]-11,tv[2]-.2,tv[1]-8]:wall==='w'?[tv[2]+8,tv[1]+.2,tv[2]+11,tv[3]-.2]:[tv[0]-11,tv[1]+.2,tv[0]-8,tv[3]-.2];
+          place(sofa,0,2.8,'sofa');
+        }
+      }else if(/dinette|dining|nook/.test(n)){
+        if(Math.min(W,D)>=8)place(W>=D?[x-3.2,y-1.8,x+3.2,y+1.8]:[x-1.8,y-3.2,x+1.8,y+3.2],0,2.5,'wood');
+      }else if(/wic|closet|linen|pantry/.test(n)){
+        if(Math.min(W,D)>=3.5)place(flush(near,Math.max(W,D)-1.5,1.1),4.6,4.75,'wood',false);
+      }
+    }
+    e[key]=list;return list;
+  }
+
+  // A fixture is solid only if walking round it still reaches (nearly) everything the empty house reaches: one that closes a passage
+  // (a sofa in a hall, a table in a doorway) stays as scenery. Runs once per house, on first use.
+  function vetFixtures(e){
+    e.vetted=true;
+    const all=[...fixturesOf(e,1),...(hasUpper(e)?fixturesOf(e,2):[])].filter(f=>f.solid);
+    const reset=()=>{delete e.solids;delete e.solids2;};
+    for(const f of all)f.solid=false;reset();
+    let base=flood(e).size;
+    for(const f of all){
+      f.solid=true;reset();
+      const got=flood(e).size,area=(f.r[2]-f.r[0])*(f.r[3]-f.r[1]);
+      if(got<base-(area+14)/.25){f.solid=false;reset();}else base=got;
+    }
+    reset();
+  }
   function solidsOf(e,level){
+    if(!e.vetted&&!e.vetting){e.vetting=true;try{vetFixtures(e);}finally{e.vetting=false;}}
     const key=level===2?'solids2':'solids';
     if(e[key])return e[key];
     const p=level===2?e.plan.upper:e.plan;
-    e[key]=[...p.walls,...p.skin];               // windows and the garage door are solid for walking
+    e[key]=[...p.walls,...p.skin,...fixturesOf(e,level).filter(f=>f.solid).map(f=>f.r)];   // windows, the garage door and the big fixtures are solid for walking
     return e[key];
   }
   function blocked(e,x,y,level=1){
@@ -238,6 +358,17 @@ const TracedInteriors=(()=>{
       }
     }
     for(const r of p.walls)box(r,0,CEIL,C.wall,C.wallTop);
+    const dressing=(level,z)=>{
+      for(const f of fixturesOf(e,level)){const k=FIX[f.k];box(f.r,z+f.z0,z+f.z1,k[0],k[1]);}
+      for(const d of doorwaysOf(e,level)){
+        const hdr=d.horiz?[d.a0,d.t0,d.a1,d.t1]:[d.t0,d.a0,d.t1,d.a1];
+        box(hdr,z+DOOR_H,z+(level===2?CEIL2-FLOOR2:CEIL),C.lintel);
+        // an open leaf standing against the wall on its +side, hinged at the low end
+        const w=Math.min(2.6,d.a1-d.a0-.2),tc=d.t1+.05,leaf=d.horiz?[d.a0+.05,tc,d.a0+.05+.12,tc+w]:[tc,d.a0+.05,tc+w,d.a0+.05+.12];
+        box(leaf,z+.05,z+DOOR_H-.1,'#e9e4d6','#d9d3c3');
+      }
+    };
+    dressing(1,0);if(up)dressing(2,FLOOR2);
     for(const r of p.skin){
       if(r[4]==='g'){box(r,0,CEIL,C.gdoor,C.wallTop);continue;}
       box(r,0,SILL,C.wall,C.wallTop);box(r,HEAD,CEIL,C.wall,C.wallTop);
@@ -298,7 +429,7 @@ const TracedInteriors=(()=>{
     state.badgeKey=key;
     el.querySelector('.ib-room').textContent=name||('Lot '+e.lot);
     el.querySelector('.ib-level').textContent='Lot '+e.lot+' · '+e.home.name+(zNow>5?' · upstairs':'');
-    el.querySelector('.ib-note').textContent='Walls traced from the builder’s published floor plan; doors, stairs, fixtures and finishes are not modeled.';
+    el.querySelector('.ib-note').textContent='Walls traced from the builder’s published floor plan; doorways, stairs and finishes are approximate; furniture is mostly not modeled.';
     el.querySelector('.ib-prov').innerHTML=typeof srcBadge==='function'?srcBadge('illus','Traced from the public '+(e.plan.builder==='harbor'?'Harbor Homes':'Tim O’Brien Homes')+' plan image, tier '+e.plan.tier):'';
   }
 
@@ -364,12 +495,9 @@ const TracedInteriors=(()=>{
     walkView.ground=walkFloor(w);
     return true;
   }
-  // Debug/test: flood the walkable cells, with the same rules as canWalk/floorAt, from just outside the front door. Reports how much of each floor and
-  // which rooms can be reached, so a sealed room, a stair that does not connect or a door in the wrong place shows up as a low share.
-  function reach(lot,detail){
-    const e=allEntries().find(q=>q.lot===lot);if(!e)return null;
-    const p=e.plan,door=p.doors[0];if(!door)return {lot,error:'no door'};
-    const S=.5,key=(x,y,z)=>Math.round(x/S)+','+Math.round(y/S)+','+(z>5?2:1);
+  // Flood the walkable cells (the same rules as canWalk/floorAt) from just outside the front door: Map of "x,y,level" -> {x,y,z}.
+  function flood(e){
+    const p=e.plan,door=p.doors[0],S=.5,key=(x,y,z)=>Math.round(x/S)+','+Math.round(y/S)+','+(z>5?2:1);
     const step=(x,y,zPrev)=>{
       const cs=candidates(e,x,y);
       if(!cs.length)return Math.abs(x-(door[0]+door[2])/2)<4&&y>door[3]&&y<door[3]+4?{z:0}:null;     // the strip in front of the door
@@ -387,6 +515,15 @@ const TracedInteriors=(()=>{
       }
     }
     const res0={};
+    return seen;
+  }
+  // Debug/test: flood the walkable cells, with the same rules as canWalk/floorAt, from just outside the front door. Reports how much of each floor and
+  // which rooms can be reached, so a sealed room, a stair that does not connect or a door in the wrong place shows up as a low share.
+  function reach(lot,detail){
+    const e=allEntries().find(q=>q.lot===lot);if(!e)return null;
+    const p=e.plan,door=p.doors[0];if(!door)return {lot,error:'no door'};
+    const S=.5,key=(x,y,z)=>Math.round(x/S)+','+Math.round(y/S)+','+(z>5?2:1);
+    const seen=flood(e);
     const share=level=>{
       const up=level===2,fp=up?p.upper.fp:p.fp,sol=up?1:0;let total=0,got=0;
       for(let x=0;x<=p.w;x+=S)for(let y=0;y<=p.h;y+=S){
@@ -401,7 +538,8 @@ const TracedInteriors=(()=>{
     return res;
   }
   const lotFor=home=>{if(!data)return 0;const lot=home.lot?.number??home.id;return lot!=null&&entryFor(lot,home)?lot:0;};
-  return {enabled,lotFor,reach,canWalk,floorAt,sync,goTo,ownsRing,needsFrame:()=>false,sheltered:()=>state.sheltered||0,
+  const layout=lot=>{const e=allEntries().find(q=>q.lot===lot);if(!e)return null;solidsOf(e,1);return {fixtures:fixturesOf(e,1).concat(hasUpper(e)?fixturesOf(e,2).map(f=>({...f,up:true})):[]),doorways:doorwaysOf(e,1),doorways2:hasUpper(e)?doorwaysOf(e,2):[]};};
+  return {enabled,lotFor,reach,layout,canWalk,floorAt,sync,goTo,ownsRing,needsFrame:()=>false,sheltered:()=>state.sheltered||0,
     lots:()=>allEntries().map(e=>e.lot),
     state:()=>({built:!!state.built,active:state.active,lot:state.lot,shellHidden:state.shellHidden,area:state.area,
       triangles:state.built?.triangles??0,shellMeshes:state.shells.length,homes:allEntries().length})};
