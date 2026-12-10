@@ -15,6 +15,10 @@
 'use strict';
 const TracedInteriors=(()=>{
   const CEIL=9,FLOOR2=10,CEIL2=19,SILL=2.9,HEAD=6.9,DOOR_H=6.8,RADIUS=.62,STEP=2.2,tau=Math.PI*2;
+  const FLOORS={wood:'#b8a58a',carpet:'#c9bfae',tile:'#c3cbcc',concrete:'#a9a8a2'};
+  // floor finish from the nearest room label: the traces carry names only, so this is a guess by room type
+  const floorClass=n=>{n=n.toLowerCase();
+    return /garage/.test(n)?'concrete':/bath|pwd|powder|laundry|rear|mud|lkl/.test(n)?'tile':/bed|primary|suite|wic|loft|flex|study|den|office|linen|closet|hall$/.test(n)?'carpet':'wood';};
   const C={wall:'#ece8de',wallTop:'#d9d4c7',floor:'#b8a58a',garage:'#a9a8a2',ceil:'#f4f2ec',lintel:'#e3dfd3',gdoor:'#d8d5cb',frame:'#cfc9ba'};
   const data=typeof TracedPlans!=='undefined'?TracedPlans:null;
   const enabled=()=>!!data&&typeof THREE!=='undefined'&&typeof layers!=='undefined'&&layers.neighborHomes&&$('graphics').value!=='classic'&&!gpuFailed;
@@ -199,18 +203,22 @@ const TracedInteriors=(()=>{
       solid.quad(P(x0,y0,z1),P(x1,y0,z1),P(x1,y1,z1),P(x0,y1,z1),col(topColor||wallColor));
     };
     const flat=(r,z,color)=>solid.quad(P(r[0],r[1],z),P(r[2],r[1],z),P(r[2],r[3],z),P(r[0],r[3],z),col(color));
-    // floors: the garage slab under the Garage label, wood elsewhere
-    const garage=p.rooms.find(q=>q.name.toLowerCase().startsWith('garage'));
-    for(const r of p.fp){
-      const mid=[(r[0]+r[2])/2,(r[1]+r[3])/2];
-      const g=garage&&Math.hypot(mid[0]-garage.at[0],mid[1]-garage.at[1])<8&&mid[1]>p.h-26;
-      flat(r,.02,g?C.garage:C.floor);
-    }
+    // floors in 2 ft cells, finished by the nearest room label
+    const cells=(rects,rooms,z)=>{
+      for(const r of rects)for(let x=r[0];x<r[2]-.001;x+=2)for(let y=r[1];y<r[3]-.001;y+=2){
+        const c=[Math.min(x+2,r[2]),Math.min(y+2,r[3])],mx=(x+c[0])/2,my=(y+c[1])/2;
+        let best=null,bd=Infinity;
+        for(const q of rooms){const d=Math.hypot(q.at[0]-mx,q.at[1]-my);if(d<bd){bd=d;best=q;}}
+        flat([x,y,c[0],c[1]],z,FLOORS[best?floorClass(best.name):'wood']);
+      }
+    };
+    cells(p.fp,p.rooms,.02);
     const up=p.upper&&p.upper.stair?p.upper:null,hole=up?up.stair.box:null;
     for(const r of hole?carve(p.fp,hole):p.fp)solid.quad(P(r[0],r[3],CEIL),P(r[2],r[3],CEIL),P(r[2],r[1],CEIL),P(r[0],r[1],CEIL),col(C.ceil));
     if(up){
       // second floor: slab with the stair opening, walls and window bands, ceiling; the flight itself is a ramp of treads
-      for(const r of carve(up.fp,hole)){flat(r,FLOOR2+.02,C.floor);solid.quad(P(r[0],r[1],FLOOR2-.9),P(r[2],r[1],FLOOR2-.9),P(r[2],r[3],FLOOR2-.9),P(r[0],r[3],FLOOR2-.9),col(C.ceil));}
+      cells(carve(up.fp,hole),up.rooms,FLOOR2+.02);
+      for(const r of carve(up.fp,hole)){solid.quad(P(r[0],r[1],FLOOR2-.9),P(r[2],r[1],FLOOR2-.9),P(r[2],r[3],FLOOR2-.9),P(r[0],r[3],FLOOR2-.9),col(C.ceil));}
       for(const r of up.fp)solid.quad(P(r[0],r[3],CEIL2),P(r[2],r[3],CEIL2),P(r[2],r[1],CEIL2),P(r[0],r[1],CEIL2),col(C.ceil));
       for(const r of up.walls)box(r,FLOOR2,CEIL2,C.wall,C.wallTop);
       for(const r of up.skin){
