@@ -9,6 +9,8 @@
                              orbit:<button id> uses a 3D viewpoint button (orbitNeighborhood, orbitOverview,
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
+                             talk:<persona> stands in front of a neighbor from data/neighbors.js (any one if no
+                             persona is named) and opens the conversation, with the written lines (never Claude)
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great, greatStone, greatSide, greatWest, greatNorth, greatSouth,
                              kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
                              suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementSouth, sump, bathRoughIn,
@@ -97,6 +99,12 @@
         setupDone=true;draw();
         return;
       }
+      if(kind==='talk'){
+        gameView('explore');
+        meetNeighbor(target,Date.now());
+        setupDone=true;draw();
+        return;
+      }
       if(kind==='inside'){
         gameView('explore');
         const goInside=t=>HouseInterior.goTo(t)||(typeof ClubhouseInterior!=='undefined'&&ClubhouseInterior.goTo(t))||TracedInteriors.goTo(t);
@@ -180,6 +188,24 @@
     setTimeout(()=>{ready=true;draw()},2600);
   }
 
+  // Stand a few feet in front of a neighbor, facing them, and start talking.
+  function meetNeighbor(persona,started){
+    const actor=liveActivity(neighborhoodTime(),layers).find(a=>{
+      const p=Neighbors.personaOf(a);return p&&(!persona||p.id===persona);
+    });
+    if(!actor){
+      if(Date.now()-started<40000)setTimeout(()=>meetNeighbor(persona,started),400);
+      else{errors.push('check: no neighbor '+(persona||'')+' in view');ready=true}
+      return;
+    }
+    freeze();
+    const fx=Math.sin(actor.yaw),fy=Math.cos(actor.yaw),point=[actor.x+fx*12,actor.y+fy*12];
+    walkView.point=point;walkView.ground=walkFloor(point);walkView.air=null;
+    walkView.yaw=Math.atan2(actor.x-point[0],actor.y-point[1]);walkView.pitch=-.06;
+    if(!Neighbors.open(actor))errors.push('check: could not talk to '+actor.group);
+    draw();
+    setTimeout(()=>{ready=true;draw()},3500);
+  }
   // The badge.
   let badge=null;
   function paint(){

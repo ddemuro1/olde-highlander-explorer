@@ -88,15 +88,35 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog{width:min(940px,96vw
 .pickle-board{color:#eef8ee;padding:7px 12px;background:#23413e;border-radius:8px;font-size:14px;font-weight:750;white-space:pre-wrap}
 .pickle-board[data-result="win"]{background:#396343;color:#f2ffd5;box-shadow:inset 0 0 0 1px #9bc57c}
 .pickle-board[data-result="loss"]{background:#50413b;color:#ffede2}
-#pickleCourt{display:block;width:min(100%,85dvh);aspect-ratio:900/550;justify-self:center;background:#69896f;border-radius:10px;touch-action:none;cursor:crosshair}
+.pickle-stage{position:relative;width:min(100%,85dvh);justify-self:center}
+#pickleCourt{display:block;width:100%;aspect-ratio:900/550;background:#69896f;border-radius:10px;touch-action:none;cursor:crosshair}
+.pickle-settings{display:flex;flex-wrap:wrap;gap:6px;padding:8px;background:#1f3b39;border:1px solid #3c5c57;border-radius:9px}
+.pickle-settings[hidden]{display:none}
+.pickle-settings button{min-height:36px;font-size:14px}
+.pickle-touch{position:absolute;inset:0;pointer-events:none;user-select:none;-webkit-user-select:none}
+.pickle-touch[hidden]{display:none}
+.pickle-stick-zone{position:absolute;left:0;bottom:0;width:40%;height:68%;pointer-events:auto;touch-action:none}
+.pickle-stick{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;border-radius:50%;background:#10282a59;border:2px solid #e8f3df66;left:22%;top:66%;opacity:.55;transition:opacity .15s}
+.pickle-stick.active{opacity:1}
+.pickle-stick span{position:absolute;left:50%;top:50%;width:42px;height:42px;margin:-21px 0 0 -21px;border-radius:50%;background:#e9f4dfd9;box-shadow:0 2px 6px #0006}
+.pickle-touch-shots{position:absolute;right:8px;bottom:8px;display:grid;grid-template-columns:repeat(2,minmax(58px,auto));gap:6px;pointer-events:auto}
+.pickle-touch-shots button{min-height:42px;min-width:54px;padding:3px 8px;border-radius:12px;font-size:14px;background:#1836348c;color:#eef7e8;border:1px solid #9cc4a466;font-weight:750;touch-action:none}
+.pickle-touch-pause{position:absolute;right:8px;top:8px;pointer-events:auto;min-width:38px;min-height:34px;padding:2px 8px;border-radius:10px;background:#1836348c;color:#eef7e8;border:1px solid #9cc4a466;font-weight:800;touch-action:none}
+.pickle-touch-shots button.held{background:#d9e7a2;color:#213528}
+.pickle-touch-shots button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #d6edce}
 #pickleCourt:focus-visible{outline:2px solid #d5e6b3;outline-offset:2px}
-.pickle-message{margin:1px 0;min-height:1.35em;color:#eff4d3;font-weight:660}
+.pickle-message{margin:1px 0;min-height:2.7em;line-height:1.35;color:#eff4d3;font-weight:660}
 .pickle-inputs{justify-content:space-between}
 .pickle-shots button{min-width:60px;touch-action:manipulation}
 .pickle-shots kbd{margin-left:3px;font:inherit;font-weight:750;opacity:.72}
 #pickleHit{min-width:134px;background:#d9e7a2;color:#213528;border-color:#d9e7a2;touch-action:none}
 #pickleHit.pickle-timed{background:#ffe4a0;border-color:#ffedbe}
 .pickle-guide{margin:0;color:#b8d6c9;font-size:13px}
+.pickle-guide summary{cursor:pointer;font-weight:700;color:#d6eadc;min-height:28px;display:flex;align-items:center}
+.pickle-guide ul{margin:4px 0 0;padding:0;list-style:none;line-height:1.4}
+.pickle-guide li{margin:0 0 6px}
+/* The guide scrolls inside its own box, so opening it never grows the panel or moves the court. */
+.pickle-guide[open]{max-height:min(46vh,340px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
 .pickle-footer{justify-content:flex-end}
 .pickle-footer button{min-height:34px;background:transparent}
 @media(max-width:520px){
@@ -111,8 +131,13 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog{width:min(940px,96vw
 @media(max-height:570px) and (orientation:landscape){
   body.game-explore #dialog.activity-dialog.pickleball-dialog{width:min(1000px,96vw);padding:10px}
   .pickleball{grid-template-columns:minmax(0,1.85fr) minmax(190px,1fr);gap:5px 14px}
-  #pickleCourt{grid-column:1;grid-row:1/span 6;width:min(100%,125dvh);align-self:center}
-  .pickle-title,.pickle-board,.pickle-message,.pickle-inputs,.pickle-guide,.pickle-footer{grid-column:2}
+  .pickle-stage{grid-column:1;grid-row:1/span 7;width:min(100%,125dvh);align-self:start;position:sticky;top:0}
+  .pickle-touch-shots{gap:4px;right:5px;bottom:5px}
+  .pickle-touch-shots button{min-height:34px;min-width:46px;font-size:12px;padding:2px 6px}
+  .pickle-touch-pause{min-height:28px;min-width:32px;font-size:12px;right:5px;top:5px}
+  .pickle-stick{width:78px;height:78px;margin:-39px 0 0 -39px}
+  .pickle-stick span{width:34px;height:34px;margin:-17px 0 0 -17px}
+  .pickle-title,.pickle-settings,.pickle-board,.pickle-message,.pickle-inputs,.pickle-guide,.pickle-footer{grid-column:2}
   .pickle-title{display:block}
   .pickle-title h2{font-size:26px}
   .pickle-modes{margin-top:5px}
@@ -124,14 +149,20 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog.pickle-expanded{
 .pickle-expanded #modal,.pickle-expanded .pickleball{min-height:100%}
 @media(min-width:940px) and (min-height:571px), (orientation:landscape){
   .pickle-expanded .pickleball{grid-template-columns:minmax(0,1fr) minmax(190px,clamp(230px,23vw,310px));
-    grid-template-rows:repeat(6,auto) 1fr;column-gap:clamp(12px,2vw,26px)}
-  .pickle-expanded #pickleCourt{grid-column:1;grid-row:1/span 7;width:min(100%,calc((100dvh - 5vmin)*900/550));align-self:center}
-  .pickle-expanded :is(.pickle-title,.pickle-board,.pickle-message,.pickle-inputs,.pickle-guide,.pickle-footer){grid-column:2}
+    grid-template-rows:repeat(5,auto) minmax(0,1fr) auto;column-gap:clamp(12px,2vw,26px);height:100%;min-height:0}
+  .pickle-expanded #modal{height:100%;min-height:0}
+  /* Fixed rows in the side panel; the guide takes the room left over and scrolls inside it. */
+  .pickle-expanded .pickle-title{grid-row:1}.pickle-expanded .pickle-settings{grid-row:2}.pickle-expanded .pickle-board{grid-row:3}
+  .pickle-expanded .pickle-message{grid-row:4}.pickle-expanded .pickle-inputs{grid-row:5}.pickle-expanded .pickle-footer{grid-row:7}
+  .pickle-expanded .pickle-guide{grid-row:6;min-height:0;overflow-y:auto;align-self:start}
+  .pickle-expanded .pickle-guide[open]{max-height:100%}
+  .pickle-expanded .pickle-stage{grid-column:1;grid-row:1/span 8;width:min(100%,calc((100dvh - 5vmin)*900/550));align-self:center}
+  .pickle-expanded :is(.pickle-title,.pickle-settings,.pickle-board,.pickle-message,.pickle-inputs,.pickle-guide,.pickle-footer){grid-column:2}
   .pickle-expanded .pickle-title{display:grid;justify-content:start}
 }
 @media(orientation:portrait) and (max-width:939px){
   .pickle-expanded .pickleball{align-content:center}
-  .pickle-expanded #pickleCourt{width:100%}
+  .pickle-expanded .pickle-stage{width:100%}
 }
 .src-badge{display:inline-block;font:600 11px/1.3 system-ui,sans-serif;padding:2px 7px;border-radius:99px;border:1px solid;white-space:nowrap}
 .src-traced{background:#e3f0e0;color:#1f5a35;border-color:#8cb897}.src-mapped{background:#e1ecf5;color:#1f4a6e;border-color:#8fb0cc}.src-est{background:#fff2d9;color:#7a4a12;border-color:#d9b678}.src-illus{background:#efe6f5;color:#5a3a78;border-color:#b9a0cf}
