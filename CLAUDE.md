@@ -52,6 +52,11 @@ estimated items in `site/js/sources.js` when it settles them.
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
   Finishes, cabinets, fixtures and furniture are in `site/js/interior-design.js`. In check mode,
   `view=inside:<spot>` stands inside the house (spots are listed in `HouseInterior.spots`).
+  `house-interior.js` is plan-agnostic: `HouseInterior.create(model)` builds one interior from a model package, and
+  `HouseInterior` is the instance for `InteriorRegistry.forLot(251)`. A package (shape documented in
+  `site/js/interior-registry.js`) bundles the generated plan data, the design layer, the site placement and everything
+  hand-tuned for one plan: corrections to the trace, sloped ceilings, named areas, check-mode spots. For Birchwood that
+  is `site/js/interior-model-birchwood.js`; keep plan-specific numbers there, never in the renderer.
 - The clubhouse interior is `site/js/clubhouse-interior.js` (`ClubhouseInterior`): estimated from seven interior photos, no floor
   plan, so the restrooms, hall, utility closet and all depths are inferred. It is laid out in the exterior's own (u,v) feet (the
   frame `drawAmenityStructures` in `site/js/amenities.js` uses), on the same footprint. The exterior's walls, roofs and glass are
