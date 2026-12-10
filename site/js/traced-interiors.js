@@ -209,7 +209,9 @@ const TracedInteriors=(()=>{
         const c=[Math.min(x+2,r[2]),Math.min(y+2,r[3])],mx=(x+c[0])/2,my=(y+c[1])/2;
         let best=null,bd=Infinity;
         for(const q of rooms){const d=Math.hypot(q.at[0]-mx,q.at[1]-my);if(d<bd){bd=d;best=q;}}
-        flat([x,y,c[0],c[1]],z,FLOORS[best?floorClass(best.name):'wood']);
+        let k=best?floorClass(best.name):'wood';
+        if(bd>({tile:5,carpet:8,concrete:14}[k]||0))k='wood';          // a label only finishes the floor near it, so a bath label does not tile the great room
+        flat([x,y,c[0],c[1]],z,FLOORS[k]);
       }
     };
     cells(p.fp,p.rooms,.02);
