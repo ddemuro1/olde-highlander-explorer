@@ -1,4 +1,5 @@
 /* Olde Highlander Explorer: pool-life.js. Loaded in order by index.html; classic script sharing global scope.
+   (The playground's swing and slide kids are here too: PoolLife.playground, at the end.)
    People at the clubhouse pool: lap swimmers, neighbors chatting in the shallow end, a game of shoot-around at
    each pool hoop, kids under the splash-pad shower and down the slide, someone doing cannonballs, people on the
    lounge chairs and at the tables, and the splash-pad water running (the shower head and pulsing floor jets).
@@ -73,12 +74,8 @@ const PoolLife=(()=>{
     return clamp(open*weather*daypart*(env.day>.2?1:0),0,1);
   }
 
-  function draw(time,eye,terrain,put,visible=()=>true){
-    const level=busy();
-    if(level<=.02)return;
-    if(!layout)layout=build();
-    const L=layout,gap=Math.hypot(eye[0]-L.center[0],eye[1]-L.center[1]),near=gap<160,far=gap>230;
-    const water=(x,y)=>terrain(x,y)+.075;
+  // Figure parts shared by the pool and the playground: local frames, heads and upright people.
+  function kit(put,near,far){
     // Clip a polygon to the part above the water plane (bodies under water are hidden by the water surface).
     function clip(points,z){
       const out=[];
@@ -92,7 +89,10 @@ const PoolLife=(()=>{
     // A local frame like drawActor's: r across, f forward (along yaw), z up, from (x,y,z0).
     function rig(x,y,z0,yaw,scale=1,cut=-Infinity){
       const s=Math.sin(yaw),c=Math.cos(yaw);
-      const at=([r,f,z])=>[x+(-r*c+f*s)*scale,y+(r*s+f*c)*scale,z0+z*scale];
+      return frame(([r,f,z])=>[x+(-r*c+f*s)*scale,y+(r*s+f*c)*scale,z0+z*scale],cut);
+    }
+    // The same parts through any mapping of local [r,f,z] to the world (a swinging seat, a slide).
+    function frame(at,cut=-Infinity){
       function face(points,tint){
         let world=points.map(at);
         if(cut>-Infinity){
@@ -132,7 +132,8 @@ const PoolLife=(()=>{
     // Upright figure (standing, wading, kids). `arms` gives each hand [r,f,z] in the local frame.
     function upright(x,y,z0,yaw,p,{scale=1,cut=-Infinity,arms=null,key=''}={}){
       const R=rig(x,y,z0,yaw,scale,cut);
-      if(far)R.box(0,0,.74,.32,0,2.4,p.skin);else for(const sd of [-1,1])R.box(sd*.22,0,.3,.32,0,2.4,p.skin);
+      const legs=p.legs||p.skin;
+      if(far)R.box(0,0,.74,.32,0,2.4,legs);else for(const sd of [-1,1])R.box(sd*.22,0,.3,.32,0,2.4,legs);
       R.box(0,0,.94,.6,2.3,3.05,p.suit);
       R.box(0,0,.94,.6,3.0,4.72,p.top||p.skin);
       if(p.female&&!p.top)R.box(0,0,.95,.61,3.75,4.25,p.suit);
@@ -142,10 +143,20 @@ const PoolLife=(()=>{
       [-1,1].forEach((sd,i)=>{
         const sh=[sd*.58,0,4.5],hand=hands[i];
         const elbow=[(sh[0]+hand[0])/2+sd*.12,(sh[1]+hand[1])/2-.05,(sh[2]+hand[2])/2-.08];
-        R.seg(sh,elbow,.12,p.skin);R.seg(elbow,hand,.11,p.skin);
+        R.seg(sh,elbow,.12,p.sleeve||p.skin);R.seg(elbow,hand,.11,p.skin);
       });
       return R;
     }
+    return {clip,rig,frame,head,upright};
+  }
+
+  function draw(time,eye,terrain,put,visible=()=>true){
+    const level=busy();
+    if(level<=.02)return;
+    if(!layout)layout=build();
+    const L=layout,gap=Math.hypot(eye[0]-L.center[0],eye[1]-L.center[1]),near=gap<160,far=gap>230;
+    const water=(x,y)=>terrain(x,y)+.075;
+    const {rig,head,upright}=kit(put,near,far);
     function splash(x,y,age,size=1){
       if(age<0||age>1.1||far&&size<.5)return;
       const z=water(x,y)+.09,r0=.4+age*2.6*size,r1=r0+.35*size*(1-age/1.1);
@@ -419,5 +430,87 @@ const PoolLife=(()=>{
     });
 
   }
-  return {draw,busy,get layout(){return layout||(layout=build());}};
+
+  // ---- the playground: a kid on the belt swing with a parent pushing, and a kid on a slide loop ----
+  // The belt swing is drawn here, not in amenities.js, so it can move; with nobody on it, it hangs still.
+  function playLevel(){
+    const env=typeof WorldEnv!=='undefined'?WorldEnv.get():null;
+    if(!env)return 1;
+    const open=smooth(8.5,9.25,env.hour)*(1-smooth(19.25,20,env.hour));
+    return clamp(open*(1-env.rain)*(1-env.snow)*(env.day>.2?1:0),0,1);
+  }
+  function playground(time,eye,terrain,put,visible=()=>true,active=true){
+    const m=amenityModel,{swing,towers}=m.playFeatures,[wx,wy]=swing;
+    const gap=Math.hypot(eye[0]-wx,eye[1]-wy);
+    if(gap>390||!visible([wx,wy-3.2,4],8))return;
+    const {frame,rig,head,upright}=kit(put,gap<140,gap>230);
+    const env=typeof WorldEnv!=='undefined'?WorldEnv.get():null;
+    const cold=env&&env.snowCover>.3;
+    const dress=(key,adult)=>{
+      const p=look(key),coat=pick(['#2f4f7a','#a8433b','#3e6b4f','#5a4a7a','#c9803a'],key+'coat');
+      if(cold)return {...p,top:coat,sleeve:coat,suit:'#2f3640',legs:'#2f3640',cap:pick(['#c8453b','#e3d9c4','#2a6fb5'],key+'hat'),shades:false};
+      const shirt=adult?p.shirt:pick(['#e8473f','#f2b630','#36a1d6','#7ac05a','#e86e9a','#f4f1e8'],key+'tee');
+      return {...p,top:shirt,sleeve:shirt,suit:adult?'#3b4a63':pick(['#2a4f7a','#4a4f57','#c8a76a'],key+'shorts'),legs:adult?'#3b4a63':p.skin,cap:null,shades:adult&&p.shades};
+    };
+    const on=active&&playLevel()>.1;
+    // Swing: a pendulum from the top beam (5.65 ft of chain, about 2.6 s a swing), along +x.
+    const sy=wy-3.2,ground=terrain(wx,sy),pivot=ground+7.1,L=5.65,w=2*Math.PI/2.63;
+    const th=on?.5*Math.sin(w*time):0,dth=Math.cos(w*time),c=Math.cos(th),sn=Math.sin(th);
+    const seat=([r,f,z])=>{const h=-L+z;return [wx+f*c-h*sn,sy+r,pivot+f*sn+h*c];};
+    const S=frame(seat);
+    S.box(0,0,1.45,.6,-.06,.06,'#434844');
+    for(const sd of [-1,1])S.seg([sd*.66,0,0],[sd*.66,0,L],.035,'#726e60');
+    if(on){
+      const kid=dress('swing-kid',false),K=frame(([r,f,z])=>seat([r*.6,f*.6,.06+z*.6]));
+      const pump=dth>0;
+      for(const sd of [-1,1]){
+        K.box(sd*.22,.55,.3,1.1,0,.35,kid.legs);
+        K.seg([sd*.22,1.05,.17],pump?[sd*.22,2.4,-.35]:[sd*.22,1.25,-2.1],.14,kid.legs);
+      }
+      K.box(0,-.05,.94,.6,0,.7,kid.suit);
+      K.box(0,pump?-.25:0,.94,.6,.6,2.3,kid.top);
+      head(K,kid,pump?-.35:0,2.25,'swing-kid');
+      for(const sd of [-1,1]){
+        K.seg([sd*.58,pump?-.2:0,2.1],[sd*.9,.15,1.6],.12,kid.sleeve);
+        K.seg([sd*.9,.15,1.6],[sd*1.1,0,2.7],.11,kid.skin);
+      }
+      // The parent stands behind and pushes as the seat comes back to them.
+      const parent=dress('swing-parent',true),px=wx-L*Math.sin(.5)-1.35,[sx]=seat([0,-.35,.9]);
+      const reach=clamp(sx-px-.25,.55,1.75),push=dth<0&&th<-.3;
+      const hz=push?3.55:3.2;
+      upright(px,sy,ground,Math.PI/2+Math.sin(time*.3)*.05,parent,{key:'swing-parent',arms:[[-.35,reach,hz],[.35,reach,hz]]});
+    }
+
+    // Slide loop: down the slide, round to the ladder, up, across the bridge, sit, and down again (8 s).
+    if(!on)return;
+    const kid=dress('slide-kid',false),[ax,ay]=towers[0],[bx,by]=towers[1],T=8,u=((time+2.7)%T+T)%T;
+    const zt=(x,y,z)=>terrain(x,y)+z;
+    const seated=(R,lean=0)=>{
+      for(const sd of [-1,1]){R.box(sd*.22,.6,.3,1.25,0,.35,kid.legs);R.box(sd*.22,1.3,.3,.35,-.05,.4,'#e9e6dc');}
+      R.box(0,-.05,.94,.6,0,.7,kid.suit);R.box(0,-lean,.94,.6,.6,2.3,kid.top);
+      head(R,kid,-lean*1.2,2.25,'slide-kid');
+      for(const sd of [-1,1])R.seg([sd*.58,-lean,2.1],[sd*.85,.6,u<1.3?2.9:1.0],.11,kid.sleeve);
+    };
+    const walk=(a,b,v,z0,z1,yawAdd=0)=>{
+      const x=a[0]+(b[0]-a[0])*v,y=a[1]+(b[1]-a[1])*v,bob=Math.abs(Math.sin(time*9))*.18;
+      const swingArm=Math.sin(time*9)*.5;
+      upright(x,y,zt(x,y,z0+(z1-z0)*v)+bob,Math.atan2(b[0]-a[0],b[1]-a[1])+yawAdd,kid,
+        {scale:.6,key:'slide-kid',arms:[[-.62,swingArm,2.85],[.62,-swingArm,2.85]]});
+    };
+    const bottom=[ax-6.6,ay+1.4],corner=[bx-3.6,by],foot=[bx,by+5.3],top=[bx,by+1.2],seatAt=[ax-.4,ay];
+    if(u<1.3){
+      const v=(u/1.3)**1.6,x=ax-.4-5.8*v,y=ay+1.3*v*v,z=.2+(3.15-.2)*(1-v)**1.8;
+      seated(rig(x,y,zt(x,y,z+.05),-Math.PI/2,.6),.25);
+    }else if(u<1.7){
+      const x=bottom[0],y=bottom[1];
+      upright(x,y,zt(x,y,0),Math.PI*.9,kid,{scale:.6,key:'slide-kid',arms:[[-.9,.2,5.8],[.9,.2,5.8]]});
+    }else if(u<2.7)walk(bottom,corner,(u-1.7)/1,0,0);
+    else if(u<3.7)walk(corner,foot,(u-2.7)/1,0,0);
+    else if(u<5.9){
+      const v=(u-3.7)/2.2,y=foot[1]+(top[1]-foot[1])*v,z=3.76*v,step=Math.sin(v*Math.PI*10)*.35;
+      upright(bx,y,zt(bx,y,z),Math.PI,kid,{scale:.6,key:'slide-kid',arms:[[-.55,.55,5.4+step],[.55,.55,5.4-step]]});
+    }else if(u<7.5)walk(top,seatAt,(u-5.9)/1.6,3.8,3.15);
+    else seated(rig(...seatAt,zt(...seatAt,3.2),-Math.PI/2,.6),-.1);
+  }
+  return {draw,busy,playground,get layout(){return layout||(layout=build());}};
 })();

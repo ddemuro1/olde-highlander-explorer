@@ -400,6 +400,8 @@ function drawGarageDoor({a,b,out,open,color},put,terrain,lit){
 }
 function drawNeighborhoodActivity(time,eye,terrain,put,visible=()=>true){
   gameSceneProps(eye,terrain,put,visible);
+  // The playground's belt swing is drawn here (it moves), so it is drawn even with activity off.
+  if(layers.amenities)PoolLife.playground(time,eye,terrain,put,visible,displayPrefs.activity);
   if(!displayPrefs.activity)return;
   activityFocus={x:eye[0],y:eye[1]};
   // Garage lights follow the same sky as the windows and streetlights (world-env.js).

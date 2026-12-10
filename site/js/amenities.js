@@ -389,7 +389,8 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   const [wx,wy]=swing;
   for(const y of [wy-7,wy+.5,wy+7])fixtureBox(wx,y,.36,.36,0,7.3,orange);
   beam([wx,wy-7],[wx,wy+7],7.15,7.15,.12,'#d3ccab');
-  for(const [y,width,color] of [[wy-3.2,.7,'#434844'],[wy+3.9,1.75,green]]){
+  // The belt swing at wy-3.2 is drawn by PoolLife.playground (pool-life.js), so it can swing.
+  for(const [y,width,color] of [[wy+3.9,1.75,green]]){
     fixture(circle(wx,y,width,12),1.35,1.53,color);
     for(const dx of [-width*.7,width*.7])
       beam([wx+dx,y],[wx,y+dx],1.49,7.1,.035,'#726e60');

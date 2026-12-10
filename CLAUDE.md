@@ -157,6 +157,11 @@ estimated items in `site/js/sources.js` when it settles them.
   comes from WorldEnv: open about 9:30 to 20:30, empty in rain or snow or with snow on the ground (so auto weather in winter
   keeps it empty), and thinner on cloudy days and in the morning and evening. Placement comes from `amenityModel` (pool rings,
   `poolProps`, chairs, tables); `PoolLife.layout` shows what it derived. Past 230 ft the figures are simplified.
+  The playground is there too (`PoolLife.playground`, called before the activity check): a kid on the belt swing (a pendulum
+  from the top beam) with a parent pushing at the back of each swing, and a kid on an 8-second loop down the slide, round to the
+  ladder, up, across the bridge and down again. The belt swing is drawn only there (not in `amenities.js`), so it hangs still
+  when the activity is off or after hours (about 8:30 to 20:00, no rain or snow falling). Kids wear coats when there is snow
+  cover.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
