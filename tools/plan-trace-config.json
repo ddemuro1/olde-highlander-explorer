@@ -1,0 +1,9 @@
+{
+  "tob/clare-1":     {"scale": 11.081, "tier": "B", "note": "2 printed room sizes agree (spread 1.7%); thickness guess was 8% high"},
+  "tob/clare-2":     {"scale": 11.081, "tier": "B", "note": "shares floor 1's scale"},
+  "tob/evergreen-1": {"scale": 14.689, "tier": "B", "note": "from floor 2's 2 printed room sizes (spread 0.7%)"},
+  "tob/evergreen-2": {"scale": 14.689, "tier": "B", "note": "2 printed room sizes (spread 0.7%)"},
+  "tob/mulberry-1":  {"scale": 15.673, "tier": "B", "note": "from floor 2's 2 printed room sizes (spread 0.3%)"},
+  "tob/mulberry-2":  {"scale": 15.673, "tier": "B", "note": "2 printed room sizes (spread 0.3%)"},
+  "tob/holly-1":     {"scale": 11.636, "tier": "C", "note": "1 printed room size; thickness guess was 8% high, same direction as the other plans"}
+}

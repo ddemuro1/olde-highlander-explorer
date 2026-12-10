@@ -79,6 +79,7 @@
       fov:typeof W==='number'&&typeof cameraFocal==='function'?{h:Math.round(360/Math.PI*Math.atan(W/(2*cameraFocal()))),v:Math.round(360/Math.PI*Math.atan(H/(2*cameraFocal()))),pref:interiorFovPref()}:null,
       usable:typeof HouseInteractives!=='undefined'?HouseInteractives.list().length:0,aimedAt:typeof HouseInteractives!=='undefined'?HouseInteractives.target():null,
       clubhouse:typeof ClubhouseInterior!=='undefined'?ClubhouseInterior.state():null,
+      traced:typeof TracedInteriors!=='undefined'?TracedInteriors.state():null,
       errors:errors.length,shaderErrors:shaderErrors.length};
   }
 
@@ -106,7 +107,7 @@
       }
       if(kind==='inside'){
         gameView('explore');
-        const goInside=t=>HouseInterior.goTo(t)||(typeof ClubhouseInterior!=='undefined'&&ClubhouseInterior.goTo(t));
+        const goInside=t=>HouseInterior.goTo(t)||(typeof ClubhouseInterior!=='undefined'&&ClubhouseInterior.goTo(t))||TracedInteriors.goTo(t);
         if(!goInside(target||'foyer'))errors.push('check: no interior spot '+target);
         if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
         setupDone=true;draw();
