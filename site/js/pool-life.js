@@ -645,7 +645,8 @@ const PoolLife=(()=>{
     return a.pos.map((p,j)=>[p[0]+(b.pos[j][0]-p[0])*e,p[1]+(b.pos[j][1]-p[1])*e,Math.hypot(b.pos[j][0]-p[0],b.pos[j][1]-p[1])/Math.max(.3,b.t-a.t)]);
   }
   function courtGame(time,eye,terrain,put,visible=()=>true){
-    if(typeof hideCourtShell!=='undefined'&&hideCourtShell>=2)return;   // the pickleball sideline camera stands here
+    // Not while the pickleball game renders its background: one game at a time at the courts.
+    if(typeof hideCourtShell!=='undefined'&&hideCourtShell>=1)return;
     const env=typeof WorldEnv!=='undefined'?WorldEnv.get():null;
     if(env&&(playLevel()<.1||env.snowCover>.3))return;
     const court=amenityModel.courts[1];

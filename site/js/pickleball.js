@@ -787,7 +787,7 @@ const Pickleball=(()=>{
       }
       if(!option)return false;
       b.diveAttempted=true;
-      p.dive=option;p.swing=0;
+      p.dive=option;p.swing=0;state.diveAt=state.clock;
       if(p===state.players[0]){
         pointer=null;diveUntil=0;clearShot();
         state.message='Diving for the ball…';
@@ -810,7 +810,7 @@ const Pickleball=(()=>{
           const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);
           if(d>6.4||d<.8)return false;
           b.diveAttempted=true;
-          p.dive={age:0,x:dx/d,y:dy/d,saved:false,erne:true,scale:clamp(d/4.05,.6,1.6)};p.swing=0;
+          p.dive={age:0,x:dx/d,y:dy/d,saved:false,erne:true,scale:clamp(d/4.05,.6,1.6)};p.swing=0;state.diveAt=state.clock;
           pointer=null;diveUntil=0;clearShot();
           state.message='Erne! Leaping around the kitchen…';
           signal('dive');
@@ -820,8 +820,11 @@ const Pickleball=(()=>{
       return false;
     }
     function diveStep(p,dt,side){
-      const dive=p.dive;
+      const dive=p.dive,before=dive.age;
       dive.age+=dt;
+      // The body hits the court (drawing and sound only: 'diveLand').
+      const touch=dive.erne?.55:.42;
+      if(before<touch&&dive.age>=touch)signal('diveLand');
       const speed=19*(dive.scale??1)*Math.max(0,1-dive.age/.49)**1.3;
       p.vx=dive.x*speed;p.vy=dive.y*speed;
       moveOnCourt(p,dt,side,p.volleyUntil>state.clock);
@@ -838,7 +841,7 @@ const Pickleball=(()=>{
         const flight=Math.max(.42,safeFlight(b,x,y,.12,shots.drive.spin),flightTime(b,x,y,shots.drive,1)*.8);
         launch(hitter,b,[x,y],shots.drive,1,b.stroke+1,flight,p.index);
         state.ball.replyQuality='weak';state.ball.special='erne';
-        p.dive.saved=true;
+        p.dive.saved=true;state.diveSavedAt=state.clock;state.diveSavedBy=hitter;signal('diveSave');
         state.returns++;state.streak++;
         state.feedback='Erne!';state.feedbackTime=state.clock+1.3;
         state.message='Erne! Put away from outside the post.';
@@ -851,6 +854,7 @@ const Pickleball=(()=>{
       launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight,p.index);
       if(hitter===0)state.ball.replyQuality='attack';
       p.dive.saved=true;state.rallyDive=hitter===0?'player':'cpu';
+      state.diveSavedAt=state.clock;state.diveSavedBy=hitter;signal('diveSave');
       if(hitter===0){state.returns++;state.streak++;}
       state.feedback=hitter===0?'Diving save':'Opponent diving save';state.feedbackTime=state.clock+1.25;
       state.message=hitter===0?'Lob saved. Recover for an attacking reply.':'Opponent saves it with a lob.';
@@ -1827,6 +1831,8 @@ const PickleballPose=(()=>{
     let support=blend([-.76,.57,3.37],
       swing?.kind==='smash'?blend(pointAt,[-.64,.73,3.4],follow):serving?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],
       serving&&!active?1:weight);
+    // Mid-dive both arms stretch out ahead, superman style.
+    if(p.dive&&!p.dive.erne){const d=[side*p.dive.x,side*p.dive.y];support=[d[0]*1.5-.35,d[1]*1.3,3.55];}
     if(calm||won||lost){
       support=blend(support,[-.66,.05,2.45],calm*(1-won)*(1-lost));
       support=blend(support,react?.final?[-.55,.3,5.5]:[-.82,.45,3.2],won);
@@ -2017,30 +2023,53 @@ function pickleballCourt(canvas,scenery){
     return tints.get(key);
   }
   const skins=[['#bf8761','#955f45'],['#98674e','#744c3d'],['#8a5a3c','#6b432c'],['#d3a07c','#a8775a']];
-  function athlete(p,near,clock,prep){
+  // ghost: an afterimage of a diving player (no shadow, dust or speed lines).
+  function athlete(p,near,clock,prep,ghost=false){
     const {x,y,dive}=p,side=near?1:-1,index=p.index??(near?0:1);
     const pose=PickleballPose.sample(p,side,clock,prep);
     const lean=dive?Math.min(1,dive.age/.17,Math.max(0,(Pickleball.diveTime-dive.age)/.31)):0;
     const angle=lean*(dive?.erne?.38:1.48),tip=Math.sin(angle),upright=Math.cos(angle);
-    const lift=dive?Math.sin(Math.PI*Math.min(1,dive.age/.44))*(dive.erne?2.1:1.22):0;
-    function point([u,v,z]){
-      if(!dive)return project(x+side*u,y+side*v,z);
+    // A dive flies until the body touches down, then skips once off the court before it slides.
+    const touch=dive?.erne?.55:.42,landed=dive?dive.age-touch:-1;
+    const lift=dive?Math.sin(Math.PI*Math.min(1,dive.age/touch))*(dive.erne?2.1:1.6)+
+      (landed>0&&landed<.18&&!dive.erne?Math.sin(Math.PI*landed/.18)*.3:0):0;
+    function world([u,v,z]){
+      if(!dive)return [x+side*u,y+side*v,z];
       const along=z-2.65,shift=along*tip;
-      return project(x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*(dive.erne?.4:1.88)+lift));
+      return [x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*(dive.erne?.4:1.88)+lift)];
     }
+    const point=q=>project(...world(q));
     const [px,py,k]=project(x,y,0);
     const kit=kits[index],[skin,skinShade]=skins[index];
-    // A soft shadow: a wide faint one and a darker core under the feet.
-    ellipse(g,px+k*.57,py+k*.14,k*(1.2+lean*.7),k*.27,'#12363e2e',-.14);
-    ellipse(g,px+k*.35,py+k*.08,k*(.78+lean*.6),k*.16,'#12363e4a',-.14);
-    // Dust where a dive lands: a few puffs that spread and fade behind the sliding body.
-    if(dive){
-      const landed=dive.age-(dive.erne?.55:.42);
-      if(landed>0&&landed<.5){
-        const fade=1-landed/.5,grow=.4+landed*2.4;
-        for(const [i,[ox,oy]] of [[-.7,-.3],[.6,-.5],[-.2,-.9],[.9,.1]].entries()){
-          const [dx,dy,dk]=project(x-dive.x*(.6+i*.25)+ox*grow*.6,y-dive.y*(.6+i*.25)+oy*grow*.4,.1);
-          ellipse(g,dx,dy,dk*.32*grow,dk*.14*grow,'rgba(214,206,182,'+(.42*fade)+')');
+    if(!ghost){
+      // A soft shadow: a wide faint one and a darker core under the feet.
+      ellipse(g,px+k*.57,py+k*.14,k*(1.2+lean*.7),k*.27,'#12363e2e',-.14);
+      ellipse(g,px+k*.35,py+k*.08,k*(.78+lean*.6),k*.16,'#12363e4a',-.14);
+    }
+    if(dive&&!ghost){
+      // Speed lines trail the body while it flies.
+      if(landed<0&&dive.age>.06){
+        const fade=Math.min(1,(dive.age-.06)/.08)*Math.min(1,-landed/.08);
+        for(const [i,z] of [1.1,1.9,2.7,3.5].entries()){
+          const a=world([(i%2?.25:-.25),0,z]),len=1.6+i%2*.9;
+          const b=[a[0]-dive.x*len,a[1]-dive.y*len,a[2]];
+          const pa=project(a[0]-dive.x*.7,a[1]-dive.y*.7,a[2]),pb=project(...b);
+          line(g,pa,pb,'rgba(255,255,255,'+(.55*fade)+')',Math.max(1,pa[2]*.07));
+        }
+      }
+      // Touchdown: a burst of court dust behind the sliding body, and grit spraying ahead of it.
+      if(landed>0&&landed<.7){
+        const fade=1-landed/.7,grow=.5+landed*3;
+        for(const [i,[ox,oy]] of [[-.7,-.3],[.6,-.5],[-.2,-.9],[.9,.1],[-1,.4],[1.1,-.2],[.1,.8]].entries()){
+          const [dx,dy,dk]=project(x-dive.x*(.4+i*.22)+ox*grow*.7,y-dive.y*(.4+i*.22)+oy*grow*.5,.1+landed*.5*(i%3));
+          ellipse(g,dx,dy,dk*.38*grow,dk*.17*grow,'rgba(222,214,190,'+(.5*fade)+')');
+        }
+        if(landed<.4)for(let i=0;i<9;i++){
+          const a=(i/9-.5)*1.4,cx=Math.cos(a),sx=Math.sin(a),run=2.2+landed*9*(1+i%3*.25);
+          const fx=dive.x*cx-dive.y*sx,fy=dive.y*cx+dive.x*sx,h=landed*(4.2+i%4)-16*landed*landed;
+          if(h<0)continue;
+          const [gx,gy,gk]=project(x+fx*run,y+fy*run,h+.1);
+          ellipse(g,gx,gy,gk*.06,gk*.05,'rgba(240,234,214,'+(1-landed/.4)+')');
         }
       }
     }
@@ -2240,6 +2269,11 @@ function pickleballCourt(canvas,scenery){
       if(!r.playerWon&&long)return {kind:'groan',since,span:2.4};
       if(r.playerWon)return {kind:'clap',since,span:long?2.6:1.5,some:!long};
     }
+    // Dives: everyone leans in with hands to their faces, then jumps up for a diving save by the near team.
+    const saved=state.clock-(state.diveSavedAt??-9);
+    if(state.phase==='rally'&&saved>=0&&saved<1.8)return state.diveSavedBy===0?{kind:'cheer',since:saved,span:1.8}:{kind:'clap',since:saved,span:1.5};
+    const diving=state.clock-(state.diveAt??-9);
+    if(state.phase==='rally'&&diving>=0&&diving<1.1)return {kind:'ooh',since:diving,span:1.1};
     const land=state.landing;
     if(state.phase==='rally'&&land?.close&&state.clock-land.at<1.2)return {kind:'ooh',since:state.clock-land.at,span:1.2};
     if(state.phase==='rally'&&(state.ball?.stroke??0)>=10)return {kind:'tense',since:9,span:99};
@@ -2413,6 +2447,7 @@ function pickleballCourt(canvas,scenery){
     try{return scenery.view(camName,cam,W+2*margin,now,calm);}
     catch(error){console.warn('Court scenery unavailable',error);sceneryFailed=true;backgrounds.clear();return null;}
   }
+  const diveFx={trail:new Map(),skids:[],clock:-1};
   function draw(state,view={}){
     lastState=state;lastView=view;
     useCamera(view.camera??'classic');
@@ -2456,6 +2491,31 @@ function pickleballCourt(canvas,scenery){
       }
     }
     g.drawImage(bg,-margin-pan,0,W+2*margin,H);
+    // Dives leave afterimages in the air and scuff marks on the court (drawing only; a replay rewinds the clock,
+    // which clears them).
+    if(state.clock<diveFx.clock-.01){diveFx.trail.clear();diveFx.skids.length=0;}
+    diveFx.clock=state.clock;
+    state.players.forEach((p,i)=>{
+      const trail=diveFx.trail.get(i)||[];
+      if(p.dive){
+        trail.push({t:state.clock,x:p.x,y:p.y,age:p.dive.age});
+        while(trail.length&&trail[0].t<state.clock-.3)trail.shift();
+        if(!p.dive.erne&&p.dive.age>=.42){
+          let skid=diveFx.skids.find(m=>m.player===i&&m.live);
+          if(!skid){skid={player:i,live:true,dx:p.dive.x,dy:p.dive.y,a:[p.x+p.dive.x*.3,p.y+p.dive.y*.3]};diveFx.skids.push(skid);}
+          skid.b=[p.x+p.dive.x*1.7,p.y+p.dive.y*1.7];skid.end=state.clock;
+        }
+      }else{trail.length=0;for(const m of diveFx.skids)if(m.player===i)m.live=false;}
+      diveFx.trail.set(i,trail);
+    });
+    diveFx.skids=diveFx.skids.filter(m=>state.clock-m.end<3.6);
+    for(const m of diveFx.skids){
+      const fade=1-clamp((state.clock-m.end-.6)/3,0,1);
+      for(const [sd,w] of [[-1,.2],[0,.3],[1,.2]]){
+        const ox=-m.dy*.32*sd,oy=m.dx*.32*sd,a=project(m.a[0]+ox,m.a[1]+oy,.02),e=project(m.b[0]+ox,m.b[1]+oy,.02);
+        line(g,a,e,'rgba(232,226,204,'+(.5*fade).toFixed(3)+')',Math.max(1,a[2]*w));
+      }
+    }
     const fansNow=crowd(state);
     if(fansNow.far.length){
       for(const drawFan of fansNow.far)drawFan();
@@ -2514,6 +2574,17 @@ function pickleballCourt(canvas,scenery){
       {d:depth(0,0)+(cam.yaw?0:.01),draw:net},
       ...fansNow.items
     ];
+    // Afterimages of a flying dive: fading copies where the body was a moment ago.
+    state.players.forEach((p,i)=>{
+      if(!p.dive||p.dive.age>(p.dive.erne?.6:.47))return;
+      const team=p.team??i%2,trail=diveFx.trail.get(i)||[];
+      for(const [lag,alpha] of [[.05,.3],[.1,.19],[.15,.1]]){
+        const h=trail.find(e=>e.t>=state.clock-lag-.008);
+        if(!h||h.t>state.clock-lag+.02)continue;
+        const ghost={...p,x:h.x,y:h.y,dive:{...p.dive,age:h.age}};
+        items.push({d:depth(h.x,h.y)+.002,draw:()=>{g.save();g.globalAlpha=alpha;athlete(ghost,team===0,h.t,null,true);g.restore();}});
+      }
+    });
     if(b)items.push({d:depth(b.x,b.y)-.3,draw:()=>ball(b)});
     if(state.phase==='ready'){
       const p=state.players[serverPlayer],f=state.server===0?1:-1,swing=state.serveSwing;
@@ -3203,7 +3274,9 @@ function startPickleball(mode='match'){
       if(frames[i].clock<from)break;
       if(a&&b&&a.stroke!==b.stroke){keyAt=frames[i].clock;break;}
     }
-    replay={label,clock:from,end:end+.45,index:0,first:true,keyAt};
+    // A dive in the replay slows down too, through the flight and the landing.
+    const dived=frames.find(f=>f.clock>=from&&f.players.some(p=>p.dive&&p.dive.age<.05));
+    replay={label,clock:from,end:end+.45,index:0,first:true,keyAt,diveAt:dived?dived.clock+.25:null};
     hit.classList.remove('pickle-timed');
   }
   // The line review (court.review) replays the deciding shot's flight from the kept frames.
@@ -3232,7 +3305,8 @@ function startPickleball(mode='match'){
         hint:padConnected?'Press A to skip':touch.hidden?'Press a shot key to skip':'Tap a shot to skip'});
       return;
     }
-    const near=replay.keyAt===null?0:Math.exp(-(((replay.clock-replay.keyAt)/.32)**2));
+    const near=Math.max(replay.keyAt===null?0:Math.exp(-(((replay.clock-replay.keyAt)/.32)**2)),
+      replay.diveAt===null?0:Math.exp(-(((replay.clock-replay.diveAt)/.4)**2)));
     replay.clock+=dt*replaySpeed*(1-.6*near);
     while(replay.index<frames.length-1&&frames[replay.index+1].clock<=replay.clock)replay.index++;
     const shot=frames[replay.index];
@@ -3240,6 +3314,17 @@ function startPickleball(mode='match'){
     court.draw({...shot,phase:shot.ball?'rally':'point',target:null,meter:null,feedback:'',serveMeter:null,server:state.server,serverPlayer:state.serverPlayer},
       {camera:'side',replay:{label:replay.label,hint:padConnected?'Press A to skip':touch.hidden?'Press a shot key to skip':'Tap a shot to skip'},snap:replay.first});
     replay.first=false;
+  }
+  // Live slow motion while anyone is flying through a dive: down to 38% speed in the air, back to full as the body
+  // slides to a stop. Like the Pace setting it only scales the clock fed to the engine.
+  function diveSlowMotion(){
+    let slow=1;
+    for(const p of state.players){
+      if(!p.dive)continue;
+      const a=p.dive.age,touch=p.dive.erne?.55:.42;
+      slow=Math.min(slow,a<.06?1-.62*a/.06:a<touch+.04?.38:a<touch+.3?.38+.62*(a-touch-.04)/.26:1);
+    }
+    return slow;
   }
   // Hit-stop and shake give perfect shots and smashes some weight.
   let hitStop=0,shake=0,shakeTime=0,lastLanding=null,lastLineCall=null;
@@ -3270,7 +3355,7 @@ function startPickleball(mode='match'){
       const elapsed=last===null?0:Math.min(.11,Math.max(0,(now-last)/1000));
       if(paused){last=now;frame=requestAnimationFrame(render);return;}
       if(hitStop>0)hitStop=Math.max(0,hitStop-elapsed);
-      else carry+=elapsed*picklePaces[pace].scale;
+      else carry+=elapsed*picklePaces[pace].scale*diveSlowMotion();
       const step=1/120;
       while(carry>=step){engine.tick(step);carry-=step;}
       if(!replay)record();
@@ -3292,6 +3377,9 @@ function startPickleball(mode='match'){
           if(event==='clap'&&state.highlight)continue;
         }
         if(event==='dive')activitySound('court-gasp',.3);
+        // The body hits the court: a jolt and a thud; a save gets the crowd going.
+        if(event==='diveLand'){hitStop=.05;shake=5.5;shakeTime=0;activitySound('court-bounce',.5);if(pad)rumble(pad,.8,.5,200);continue;}
+        if(event==='diveSave'){activitySound(state.diveSavedBy===0?'court-cheer':'court-crowd',.28);continue;}
         if(placedSounds.has(event)&&state.ball){
           const b=state.ball,speed=Math.hypot(b.vx,b.vy);
           const clamp=Pickleball.clamp,level=paddleSounds.has(event)?.43*clamp(.62+speed/70,.62,1.2):.43;

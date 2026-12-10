@@ -149,6 +149,12 @@ estimated items in `site/js/sources.js` when it settles them.
   pace and every ball sound is panned and distance-filtered by where the ball is (`activitySound(name,level,pan,nearness)`); the crowd
   gasps at dives and gets, groans at long rallies lost, and a dead ball rattles the fence (`'fence'` event). Replays slow further around
   the deciding hit (`replay.keyAt`).
+  Dives: the engine signals 'dive', 'diveLand' (the body touches down) and 'diveSave', and keeps `state.diveAt`, `diveSavedAt`,
+  `diveSavedBy` (drawing and sound only). The dialog runs live slow motion while anyone is in the air (`diveSlowMotion()`, down
+  to 38%, only the clock fed to the engine, like Pace) and jolts on the landing (hit-stop, shake, thud, rumble). The renderer
+  draws a superman layout (both arms ahead), a longer flight with a skip on landing, speed lines, afterimages (`diveFx.trail`,
+  `athlete(...,ghost)`), a dust burst with flying grit and scuff marks that fade over about 3 s (`diveFx.skids`). The crowd
+  leans in during a dive and jumps up for a near-team save (`crowdMood`); replays slow down around a dive too (`replay.diveAt`).
 - Pool life is `site/js/pool-life.js` (`PoolLife.draw`, called from `drawNeighborhoodActivity` in `residents.js` next to the
   pool ripples, so it is in the 3D view and the pickleball scenery). It draws lap swimmers, neighbors chatting in the water,
   inner tubes, a two-player shoot-around at each pool hoop, kids under the splash-pad shower and down the slide, a cannonball
@@ -166,7 +172,7 @@ estimated items in `site/js/sources.js` when it settles them.
   stream (`buildPoints()`; `PoolLife.courtPoints` to inspect), each a drop serve, a deep return, a third-shot drop, dinks and
   the odd speed-up, ending in the net, out or a winner, with a dead ball and a walk back to serve. Court frame: u across
   (0-20 ft), v along (0-44), net at 22. Nobody but the hitter moves faster than 11 ft/s. Same hours as the playground, not
-  with snow cover. Hidden while the pickleball sideline camera (which stands on that court) renders the scenery.
+  with snow cover. Hidden whenever the pickleball game renders its scenery (`hideCourtShell`), so only one game is on at a time.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
