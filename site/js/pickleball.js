@@ -43,7 +43,7 @@ const Pickleball=(()=>{
   const levels={
     rookie:{label:'Rookie',react:.33,run:10.3,reach:-.62,spread:2.6,width:5.2,deep:.4,error:.09,read:.1,serve:[.36,.86],match:.1},
     club:{label:'Club',react:.25,run:11.4,reach:-.46,spread:1.9,width:6.4,deep:1.5,error:.045,read:.35,serve:[.5,.86],match:.34},
-    pro:{label:'Pro',react:.18,run:12.45,reach:-.32,spread:1.3,width:7.45,deep:2.6,error:.027,read:.6,serve:[.6,.86],match:.42},
+    pro:{label:'Pro',react:.18,run:12.45,reach:-.32,spread:1.3,width:7.45,deep:2.6,error:.023,read:.6,serve:[.6,.86],match:.42},
     elite:{label:'Elite',react:.13,run:13.2,reach:-.2,spread:.9,width:8.25,deep:3.2,error:.0135,read:.85,serve:[.66,.86],match:.56}
   };
   // Styles shape shot choice and court position: dink and drive weight short and deep choices, lob is
@@ -2644,7 +2644,8 @@ function startPickleball(mode='match'){
   const tricks=(dive,callKey)=>'Drive is topspin: it dips and kicks up, and a perfect one dipping at the feet of a player at the back is hard to answer. Slice floats and stays low. '+
     'A perfect shot forces a weak, floating reply (a Sitter, with a gold trail and a wider green window) unless the opponent matches it: then a Heavy ball comes back, '+
     'with a shorter window, and only a perfect reply turns it around. Drive, slice or smash a sitter cleanly for a Put-away. Dink from deep for a third-shot drop, '+
-    'or on a hard volley to reset. Stand outside the sideline with Drive to go around the post. At the kitchen line, '+
+    'or on a hard volley to reset. A sharp angle that runs wide of the net post takes you out there to go around the post (or stand outside the sideline with Drive to wait for one). '+
+    'A perfect lob over a player at the net usually gets over: they have to turn, run it down and scramble. A weak lob gets smashed. At the kitchen line, '+
     'press '+dive+' as a volley flies wide to leap around the corner for an Erne. Perfect shots and won rallies build momentum: '+
     'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it. '+
     'A ball a stride out of reach, like a short angle, is lunged for: you get it back, but it is a defensive shot. '+
