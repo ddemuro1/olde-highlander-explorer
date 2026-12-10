@@ -101,7 +101,7 @@ InteriorRegistry.register({
     loft:[41,33.6,'upper',56,25,0.12],
     landing:[46,32.6,'upper',56,18,0.12],
     suite:[39.5,12,'upper',36,0.5],
-    suiteBath:[31.4,22.6,'upper',39.7,17],
+    suiteBath:[31.4,22.6,'upper',39.7,17],suiteCloset:[34.95,21.2,'upper',34.95,28.6],
     hallBath:[25.3,24.6,'upper',29.8,21.5],
     bedroom2:[22.5,25,'upper',12,19],
     bedroom3:[15,29.5,'upper',22,34],
