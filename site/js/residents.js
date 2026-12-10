@@ -418,6 +418,7 @@ function drawNeighborhoodActivity(time,eye,terrain,put,visible=()=>true){
   }
   if(!layers.amenities||dist(eye,amenities.center)>390)return;
   PoolLife.draw(time,eye,terrain,put,visible);
+  PoolLife.courtGame(time,eye,terrain,put,visible);
   for(const {x,y,length,phase} of poolRipples){
     const wave=Math.sin(time*1.8+phase),micro=Math.cos(time*.95+phase)*.47;
     const u=x+micro,v=y+wave*.28;

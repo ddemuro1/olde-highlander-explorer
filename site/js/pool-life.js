@@ -512,5 +512,196 @@ const PoolLife=(()=>{
     }else if(u<7.5)walk(top,seatAt,(u-5.9)/1.6,3.8,3.15);
     else seated(rig(...seatAt,zt(...seatAt,3.2),-Math.PI/2,.6),-.1);
   }
-  return {draw,busy,playground,get layout(){return layout||(layout=build());}};
+
+  // ---- a doubles game of pickleball between neighbors on the second court ----
+  // The game is a timeline of points made from a seeded random stream, so any moment of the activity clock
+  // shows the same thing. Court frame: u across (0-20 ft), v along (0-44 ft), net at v=22, kitchen lines at
+  // 15 and 29. Team 0 (players 0, 1) plays the v<22 half, team 1 (players 2, 3) the far half.
+  const NET=22,KITCHEN=[15,29],BASE=[-.8,44.8];
+  let courtPoints=null,courtCycle=0;
+  function rand(seed){let a=Math.floor(seed*4294967296)>>>0;return ()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};}
+  function buildPoints(){
+    const points=[];let last=null,clock=0;
+    for(let k=0;k<48;k++){
+      const R=rand(hh('pickle-point'+k)),team=R()<.5?0:1,other=1-team;
+      const toward=t=>t===0?1:-1;           // the direction a team hits toward (+v for team 0)
+      const deep=t=>t===0?1.6:42.4,line=t=>t===0?KITCHEN[0]-.7:KITCHEN[1]+.7;
+      const side=[0,0,0,0],flip=R()<.5;
+      side[0]=flip?15:5;side[1]=20-side[0];side[2]=R()<.5?15:5;side[3]=20-side[2];
+      const server=team*2+(R()<.5?0:1),serverU=side[server];
+      // Diagonal: team 0's right is +u, team 1's right is -u, so the receiver stands at 20-serverU.
+      const receiver=other*2+(side[other*2]===20-serverU?0:1);
+      const pos=[0,1,2,3].map(i=>{
+        const t=i>>1;
+        return [side[i],i===server||i===receiver||t===team?(t===0?BASE[0]+.4:BASE[1]-.4):line(t)];
+      });
+      const gap=4.6,hold=.8,shots=[];
+      let t=gap+hold,hitter=server,from=[pos[server][0],pos[server][1]+.9*toward(team),1.6];
+      // Who is up at the kitchen line: the receiver's partner from the start, the receivers after the return, the
+      // servers after the third-shot drop.
+      const atNet=[0,1,2,3].map(i=>i>>1===other&&i!==receiver);
+      const keys=[{t:0,pos:last||pos.map(p=>p.slice())},{t:gap,pos:pos.map(p=>p.slice())}];
+      let n=0,mode='serve',end=null;
+      while(!end){
+        const ht=hitter>>1,rt=1-ht,dir=toward(ht),opp=[rt*2,rt*2+1];
+        // Where it lands, how long it flies, and who takes it.
+        let land,fly,after,height,bounce=true,volley=false;
+        if(mode==='serve'){land=[20-pos[hitter][0]+(R()-.5)*3,ht===0?37+R()*5:7-R()*5];fly=1.15;after=.45;height=2.4;}
+        else if(mode==='return'){land=[3+R()*14,ht===0?36+R()*6:8-R()*6];fly=1.05;after=.45;height=2.4;}
+        else if(mode==='drop'){land=[3+R()*14,ht===0?24.5+R()*4:19.5-R()*4];fly=1.3;after=.4;height=1.2;}
+        else if(mode==='dink'){land=[2.5+R()*15,ht===0?24+R()*4.5:20-R()*4.5];fly=1.05;after=.35;height=1.1;}
+        else{land=[3+R()*14,ht===0?28+R()*3:16-R()*3];fly=.42;after=0;height=3.3;bounce=false;volley=true;}
+        // Errors and winners end the point; speed-ups start a hands battle.
+        if(n>=2&&mode!=='speed'&&R()<.075)end=R()<.55?'net':'out';
+        else if(mode==='speed'&&n>=3&&R()<.36)end='winner';
+        else if(n>=16)end='winner';
+        const take=opp.reduce((a,b)=>Math.abs(pos[a][0]-land[0])<=Math.abs(pos[b][0]-land[0])?a:b);
+        let to,dead=null,tb=t+fly;
+        if(end==='net'){
+          const nu=clamp(land[0],1,19);
+          to=[nu,NET-dir*.25,1.7];fly*=.55;tb=t+fly;dead=[[nu,NET-dir*.9,0,.35],[nu+.4,NET-dir*1.6,0,.3]];bounce=false;
+        }else if(end==='out'){
+          const oob=R()<.6?[land[0],ht===0?BASE[1]+1.2+R()*2:BASE[0]-1.2-R()*2]:[land[0]<10?-1.4:21.4,land[1]];
+          to=[oob[0],oob[1],0];bounce=false;fly=mode==='dink'||mode==='drop'?1.2:1;tb=t+fly;
+          dead=[[oob[0]+(oob[0]-from[0])*.12,oob[1]+dir*3,0,.45],[oob[0]+(oob[0]-from[0])*.18,oob[1]+dir*5,0,.35]];
+        }else if(end==='winner'){
+          const wl=volley?[land[0],ht===0?33+R()*6:11-R()*6]:land;
+          to=[wl[0],wl[1],0];bounce=false;tb=t+(volley?.6:fly);fly=tb-t;
+          dead=[[wl[0]+(wl[0]-from[0])*.2,wl[1]+dir*6,0,.5],[wl[0]+(wl[0]-from[0])*.3,wl[1]+dir*9.5,0,.4],[wl[0]+(wl[0]-from[0])*.34,wl[1]+dir*11,0,.25]];
+        }else if(volley){
+          to=[pos[take][0]-.9*dir,line(rt),2.9+R()*.6];
+        }else{
+          const reach=mode==='serve'||mode==='return'?3.2:1.2;
+          to=[land[0],land[1]+dir*reach,mode==='dink'||mode==='drop'?.9:2.3];
+        }
+        const shot={t0:t,tb,from,land:bounce?land:null,to,height,hitter,take:end?-1:take,end,dead,mode,
+          t1:bounce?tb+after:tb};
+        // The net has to be cleared: raise the arc until the ball is above 3.2 ft where it crosses.
+        if(!end||end!=='net'){
+          const target=bounce?land:to,sv=(NET-from[1])/(target[1]-from[1]);
+          if(sv>0&&sv<1){const z0=from[2],z1=bounce?0:to[2];const need=3.25-(z0+(z1-z0)*sv);shot.apex=Math.max(height,need/(4*sv*(1-sv)));}
+          else shot.apex=height;
+        }else shot.apex=.6;
+        shots.push(shot);
+        // Where everyone is at the next contact (or when the ball dies).
+        const next=pos.map(p=>p.slice()),ballU=(bounce?land:to)[0];
+        if(mode==='return'||mode==='drop')atNet[hitter]=atNet[hitter^1]=true;
+        for(let i=0;i<4;i++){
+          const ti=i>>1,lane=side[i]+(ballU-10)*.3;
+          next[i]=[clamp(lane,1,19),atNet[i]?line(ti):deep(ti)];
+        }
+        // The taker stands just behind the contact point, so the paddle meets the ball.
+        // Nobody but the taker covers more than 11 ft a second: a player moving up gets there over a shot or two.
+        for(let i=0;i<4;i++){
+          if(i===take&&!end)continue;
+          const du=next[i][0]-pos[i][0],dv=next[i][1]-pos[i][1],far_=Math.hypot(du,dv),most=11*(shot.t1-keys[keys.length-1].t);
+          if(far_>most){next[i]=[pos[i][0]+du*most/far_,pos[i][1]+dv*most/far_];}
+        }
+        if(!end)next[take]=[to[0],to[1]+dir*.9];
+        if(end==='winner'||end==='out'){const chase=opp.reduce((a,b)=>Math.abs(pos[a][0]-to[0])<=Math.abs(pos[b][0]-to[0])?a:b);next[chase]=[pos[chase][0]+(to[0]-pos[chase][0])*.45,pos[chase][1]+dir*1.2];}
+        keys.push({t:shot.t1,pos:next});
+        for(let i=0;i<4;i++)pos[i]=next[i];
+        n++;t=shot.t1;
+        if(end)break;
+        from=[to[0],to[1],to[2]];hitter=take;
+        mode=mode==='serve'?'return':mode==='return'?'drop':mode==='speed'?'speed':R()<.18?'speed':'dink';
+      }
+      const last_=shots[shots.length-1],deadEnd=last_.t1+(last_.dead?last_.dead.length*.5:0)+1.2;
+      const point={start:clock,dur:deadEnd,shots,keys,server,team};
+      points.push(point);clock+=deadEnd;last=pos.map(p=>p.slice());
+    }
+    // Close the loop: the first point walks in from where the last one ended.
+    points[0].keys[0].pos=last;
+    courtPoints=points;courtCycle=clock;
+  }
+  function arc(a,b,s,apex){return [a[0]+(b[0]-a[0])*s,a[1]+(b[1]-a[1])*s,a[2]+(b[2]-a[2])*s+4*s*(1-s)*apex];}
+  function ballAt(point,t){
+    const {shots}=point;
+    if(t<shots[0].t0)return null;
+    for(const sh of shots){
+      if(t>sh.t1&&!(sh.end&&sh.dead))continue;
+      if(t<sh.t0)return null;
+      if(sh.land){
+        const l=[...sh.land,0];
+        if(t<=sh.tb)return arc(sh.from,l,(t-sh.t0)/(sh.tb-sh.t0),sh.apex);
+        if(t<=sh.t1)return arc(l,sh.to,(t-sh.tb)/(sh.t1-sh.tb),Math.max(.6,sh.to[2]*.6));
+        continue;
+      }
+      if(t<=sh.tb)return arc(sh.from,sh.to,(t-sh.t0)/(sh.tb-sh.t0),sh.apex);
+      if(!sh.dead)continue;
+      let at=sh.tb,prev=sh.to;
+      for(const [u,v,z,dt] of sh.dead){
+        if(t<=at+dt)return arc(prev,[u,v,z],(t-at)/dt,prev===sh.to&&sh.end==='net'?.1:dt*1.8);
+        at+=dt;prev=[u,v,z];
+      }
+      return t<at+1.2?prev:null;
+    }
+    return null;
+  }
+  function playersAt(point,t){
+    const {keys}=point;
+    let i=0;while(i<keys.length-2&&t>keys[i+1].t)i++;
+    const a=keys[i],b=keys[i+1],sp=clamp((t-a.t)/Math.max(.01,b.t-a.t),0,1),e=sp*sp*(3-2*sp);
+    return a.pos.map((p,j)=>[p[0]+(b.pos[j][0]-p[0])*e,p[1]+(b.pos[j][1]-p[1])*e,Math.hypot(b.pos[j][0]-p[0],b.pos[j][1]-p[1])/Math.max(.3,b.t-a.t)]);
+  }
+  function courtGame(time,eye,terrain,put,visible=()=>true){
+    if(typeof hideCourtShell!=='undefined'&&hideCourtShell>=2)return;   // the pickleball sideline camera stands here
+    const env=typeof WorldEnv!=='undefined'?WorldEnv.get():null;
+    if(env&&(playLevel()<.1||env.snowCover>.3))return;
+    const court=amenityModel.courts[1];
+    if(!court)return;
+    const [a,b,c,d]=court;
+    const at=(u,v)=>{const s=u/20,t=v/44;return [0,1].map(i=>(1-t)*(a[i]+(b[i]-a[i])*s)+t*(d[i]+(c[i]-d[i])*s));};
+    const mid=at(10,22),gap=Math.hypot(eye[0]-mid[0],eye[1]-mid[1]);
+    if(gap>520||!visible([mid[0],mid[1],3],26))return;
+    if(!courtPoints)buildPoints();
+    const {upright}=kit(put,gap<150,gap>260);
+    const along=[at(10,44),at(10,0)].reduce((p,q)=>[p[0]-q[0],p[1]-q[1]]),yaw0=Math.atan2(along[0],along[1]);
+    const cyc=((time%courtCycle)+courtCycle)%courtCycle;
+    let point=courtPoints[0];
+    for(const p of courtPoints)if(cyc>=p.start)point=p;
+    const t=cyc-point.start;
+    const ground=(u,v)=>{const [x,y]=at(u,v);return [x,y,terrain(x,y)];};
+    const players=playersAt(point,t);
+    const kits=[['#f4f1e8','#2a4f7a'],['#2a6fb5','#f4f1e8'],['#d9433b','#3a3f47'],['#f2b630','#3a3f47']];
+    const paddles=['#1f5fa8','#e0682e','#2f9b6a','#7a4fb0'];
+    players.forEach(([u,v,speed],i)=>{
+      const team=i>>1,key='pickler'+i,base=look(key);
+      const p={...base,top:kits[i][0],sleeve:kits[i][0],suit:kits[i][1],legs:base.skin,cap:i%2?null:pick(['#f4f1e8','#2a2a2a','#2a6fb5'],key+'cap'),shades:false};
+      // Swings: the contact nearest in time for this player (shots they hit).
+      let k=Infinity,kind='dink';
+      for(const sh of point.shots)if(sh.hitter===i&&Math.abs(t-sh.t0)<Math.abs(k)){k=t-sh.t0;kind=sh.mode;}
+      const serving=i===point.server&&t<point.shots[0].t0+.3&&t>point.keys[1].t;
+      const [x,y,z]=ground(u,v);
+      const ball=ballAt(point,t);
+      let yaw=yaw0+(team?Math.PI:0);
+      if(ball){const [bx,by]=at(ball[0],ball[1]);const look_=Math.atan2(bx-x,by-y);let dlt=((look_-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;yaw+=clamp(dlt,-1.1,1.1)*.6;}
+      const bob=speed>1.5?Math.abs(Math.sin(time*8+i))*.2:0;
+      let hand=[.5,.95,3.45],other=[-.4,.8,3.2];
+      const big=kind==='serve'||kind==='return'||kind==='speed'||kind==='drop';
+      if(Math.abs(k)<.38){
+        const s=clamp((k+.38)/.76,0,1),r=big?1:.55;
+        hand=[.75-.3*s,-1.0*r+(2.4*r)*s,kind==='dink'||kind==='drop'?2.2+s*.9:3.0+s*.6];
+      }else if(serving){hand=[.8,-.6,2.6];other=[-.1,1.0,3.2];}
+      const R=upright(x,y,z+bob,yaw,p,{key,arms:[other,hand]});
+      // Paddle: a face just beyond the hand, along the forearm.
+      const [hr,hf,hz]=hand;
+      R.face([[hr-.04,hf+.05,hz],[hr+.04,hf+.05,hz],[hr+.06,hf+.55,hz+.35],[hr-.06,hf+.55,hz+.35]],'#2a2a2a');
+      R.face([[hr-.34,hf+.45,hz+.2],[hr+.34,hf+.45,hz+.2],[hr+.34,hf+1.1,hz+.75],[hr-.34,hf+1.1,hz+.75]],paddles[i]);
+      if(serving&&!point.shots.some(sh=>t>=sh.t0)){
+        const hold=R.at([other[0],other[1]+.15,other[2]+.15]);
+        drawBall(hold);
+      }
+    });
+    function drawBall([x,y,z]){
+      const r=.16,ring=[[r,0],[0,r],[-r,0],[0,-r]];
+      ring.forEach(([u,v],j)=>{
+        const [u2,v2]=ring[(j+1)%4];
+        for(const tip of [r,-r])put([[x+u,y+v,z],[x+u2,y+v2,z],[x,y,z+tip]],j%2?'#e6ef4a':'#c9d43a');
+      });
+    }
+    const ball=ballAt(point,t);
+    if(ball){const [x,y,z]=ground(ball[0],ball[1]);drawBall([x,y,z+ball[2]+.16]);}
+  }
+  return {draw,busy,playground,courtGame,get courtPoints(){if(!courtPoints)buildPoints();return courtPoints;},get layout(){return layout||(layout=build());}};
 })();

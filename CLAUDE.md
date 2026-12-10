@@ -162,6 +162,11 @@ estimated items in `site/js/sources.js` when it settles them.
   ladder, up, across the bridge and down again. The belt swing is drawn only there (not in `amenities.js`), so it hangs still
   when the activity is off or after hours (about 8:30 to 20:00, no rain or snow falling). Kids wear coats when there is snow
   cover.
+  Neighbors play doubles on the second court (`PoolLife.courtGame`): a looping timeline of 48 points built from a seeded
+  stream (`buildPoints()`; `PoolLife.courtPoints` to inspect), each a drop serve, a deep return, a third-shot drop, dinks and
+  the odd speed-up, ending in the net, out or a winner, with a dead ball and a walk back to serve. Court frame: u across
+  (0-20 ft), v along (0-44), net at 22. Nobody but the hitter moves faster than 11 ft/s. Same hours as the playground, not
+  with snow cover. Hidden while the pickleball sideline camera (which stands on that court) renders the scenery.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.
