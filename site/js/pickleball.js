@@ -205,6 +205,9 @@ const Pickleball=(()=>{
     function finish(winner,reason){
       if(state.phase!=='rally')return;
       state.highlight=highlightOf(winner===0);
+      // A point decided by a bounce within 4 inches of a line (a winner that clipped it, or a ball just out) gets a line review.
+      const land=state.landing,last=state.ball;
+      state.lineCall=land?.close&&Math.abs(land.margin)<1/3&&last&&land.stroke===last.stroke&&land.hitter===last.hitter&&land.line!==2?{...land,winner}:null;
       if(winner===0&&state.ball?.special==='putaway')state.shotPlay.putawayWon++;
       state.lastRally=state.ball?state.ball.stroke+1:0;
       state.phase='point';state.streak=0;state.after=0;
@@ -1491,7 +1494,9 @@ const Pickleball=(()=>{
           const along=b.y*targetSide,gaps=[10+radius-Math.abs(b.x),22+radius-along,along];
           if(b.stroke===0)gaps.push(along-7-radius,-b.x*b.serveSide);
           const good=inside&&legalServe,margin=good?Math.min(...gaps):Math.min(...gaps.filter(v=>v<0));
-          state.landing={x:b.x,y:b.y,in:good,close:Math.abs(margin)<.55,at:state.clock};
+          // line: which gap decided it (0 sideline, 1 baseline, 2 net, 3 kitchen line on a serve, 4 center line on a serve).
+          state.landing={x:b.x,y:b.y,in:good,close:Math.abs(margin)<.55,at:state.clock,margin,line:gaps.indexOf(margin),
+            stroke:b.stroke,hitter:b.hitter,side:targetSide};
           if(!inside||!legalServe){
             finish(1-b.hitter,b.overheld?'Held too long and hit past the baseline':!inside?'Ball out':'Serve missed the diagonal box');
             return;
@@ -2602,6 +2607,136 @@ function pickleballCourt(canvas,scenery){
       g.globalAlpha=1;
     }
   }
+  // The line review: a ball-tracking graphic for a point decided by a bounce close to a line. It flies from an
+  // overview of the shot down to the bounce, leaves the ball's mark beside the line and calls it IN or OUT.
+  // r: {t: seconds in, path: [{t,x,y,z}] of the deciding shot, land: state.landing, radius, hint}.
+  const reviewTimes={arrive:2.3,verdict:2.9,end:5.2};
+  function review(r){
+    const scale=Math.min(2,Math.max(1,Math.round(displayedWidth/900*(window.devicePixelRatio||1)*4)/4));
+    if(pixelRatio!==scale){pixelRatio=scale;backgrounds.clear();canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);}
+    g.setTransform(scale,0,0,scale,0,0);
+    const {t,path,land,radius:rad}=r,side=land.side,ease=v=>{v=clamp(v,0,1);return v*v*(3-2*v);};
+    const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const norm=a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l);};
+    const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    // The deciding line: its outward normal (from in toward out) and the way along it.
+    const sx=Math.sign(land.x)||1;
+    const n=land.line===0?[sx,0,0]:land.line===1?[0,side,0]:land.line===3?[0,-side,0]:[land.in?-sx:sx,0,0];
+    // The close-up stands past the mark and looks back up the court, so the flight comes in from the distance.
+    const along=n[0]?[0,side,0]:[-(Math.sign(land.x)||1),0,0];
+    const mark=[land.x,land.y,0];
+    // Camera: an overview from behind the hitter, then a swoop down beside the mark, looking along the line.
+    const e=ease((t-1.2)/1.2);
+    const eye0=[land.x*.25,-side*30,26],aim0=[land.x*.5,side*6,0];
+    const eye1=add(add(add(mark,n,1.1),along,2.2),[0,0,1.35]),aim1=mark;
+    const eye=add(eye0.map((v,i)=>v+(eye1[i]-v)*e),[0,0,1],Math.sin(Math.PI*e)*4),aim=aim0.map((v,i)=>v+(aim1[i]-v)*e);
+    const F=620+(1050-620)*e*e;
+    const f=norm(sub(aim,eye)),rt=norm(cross(f,[0,0,1])),up=cross(rt,f);
+    const toCam=p=>{const d=sub(p,eye);return [dot(d,rt),dot(d,up),dot(d,f)];};
+    const near=.05,screen=([x,y,z])=>[W/2+F*x/z,H/2-F*y/z];
+    // Polygons are clipped to the near plane, since the camera ends up a foot above the court.
+    function clipped(points){
+      const cam=points.map(toCam),out=[];
+      cam.forEach((a,i)=>{
+        const b=cam[(i+1)%cam.length],ain=a[2]>=near,bin=b[2]>=near;
+        if(ain)out.push(a);
+        if(ain!==bin){const k=(near-a[2])/(b[2]-a[2]);out.push(a.map((v,j)=>v+(b[j]-v)*k));}
+      });
+      return out.map(screen);
+    }
+    function fill(points,color){
+      const ps=clipped(points);if(ps.length<3)return;
+      g.beginPath();ps.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=color;g.fill();
+    }
+    const rect=(x0,y0,x1,y1,z=0)=>[[x0,y0,z],[x1,y0,z],[x1,y1,z],[x0,y1,z]];
+    const sky=g.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'#071520');sky.addColorStop(.55,'#0d2633');sky.addColorStop(1,'#10303a');
+    g.fillStyle=sky;g.fillRect(0,0,W,H);
+    fill(rect(-40,-60,40,60),'#173a35');
+    fill(rect(-10,-22,10,22),'#2b6886');
+    fill(rect(-10,-7,10,7),'#3b7c66');
+    // A one-foot grid around the mark, for scale in the close-up.
+    g.globalAlpha=.16*e;
+    for(let k=-6;k<=6;k++){
+      fill(rect(Math.round(land.x)+k-.01,land.y-6,Math.round(land.x)+k+.01,land.y+6),'#d8f0ff');
+      fill(rect(land.x-6,Math.round(land.y)+k-.01,land.x+6,Math.round(land.y)+k+.01),'#d8f0ff');
+    }
+    g.globalAlpha=1;
+    // Lines are two inches wide and belong to the area they bound: their outer edges are the limits.
+    const w=1/6,white='#f4f6ef';
+    for(const x of [-1,1])fill(rect(x*(10-w),-22,x*10,22),white);
+    for(const y of [-1,1]){fill(rect(-10,y*(22-w),10,y*22),white);fill(rect(-10,y*(7-w),10,y*7),white);fill(rect(-w/2,y*7,w/2,y*22),white);}
+    // The net, see-through.
+    fill([[-11,0,0],[11,0,0],[11,0,2.95],[-11,0,2.95]],'#0a1a2259');
+    fill([[-11,0,2.82],[11,0,2.82],[11,0,2.95],[-11,0,2.95]],'#e8ecdfcc');
+    // The ball's flight: slowed to arrive at the mark at reviewTimes.arrive, then a little of its bounce.
+    const t0=path[0].t,flight=Math.max(.2,land.at-t0),v=clamp((t-.35)/(reviewTimes.arrive-.35),0,1);
+    const now=t<reviewTimes.arrive?t0+flight*(1-(1-v)**2):Math.min(path.at(-1).t,land.at+(t-reviewTimes.arrive)*.35);
+    const at=time=>{
+      let i=0;while(i<path.length-2&&path[i+1].t<time)i++;
+      const a=path[i],b=path[i+1]??a,k=b.t>a.t?clamp((time-a.t)/(b.t-a.t),0,1):0;
+      return [a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k,a.z+(b.z-a.z)*k];
+    };
+    const trail=[];for(const p of path){if(p.t>=now)break;trail.push([p.x,p.y,p.z]);}
+    trail.push(at(now));
+    const segment=(a,b,color,width)=>{
+      let A=toCam(a),B=toCam(b);
+      if(A[2]<near&&B[2]<near)return;
+      if(A[2]<near)A=A.map((v,j)=>v+(B[j]-v)*(near-A[2])/(B[2]-A[2]));
+      if(B[2]<near)B=B.map((v,j)=>v+(A[j]-v)*(near-B[2])/(A[2]-B[2]));
+      const [x0,y0]=screen(A),[x1,y1]=screen(B);
+      g.strokeStyle=color;g.lineWidth=typeof width==='function'?width((A[2]+B[2])/2):width;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+    };
+    g.lineCap='round';
+    // A ribbon thinner than the ball, so it stays a line even where it passes close to the camera.
+    const ribbon=(k,most)=>d=>clamp(F*rad*k/d,1.2,most);
+    for(let i=1;i<trail.length;i++)segment([trail[i-1][0],trail[i-1][1],0],[trail[i][0],trail[i][1],0],'#02090d55',ribbon(.6,6));
+    for(const [color,k,most] of [['#f2ff7a30',1.3,16],['#eef65ae6',.5,6]])
+      for(let i=1;i<trail.length;i++)segment(trail[i-1],trail[i],color,ribbon(k,most));
+    // The mark: exactly a ball's radius across the line's direction, longer along the skid.
+    if(t>=reviewTimes.arrive-.05){
+      const grow=ease((t-reviewTimes.arrive+.05)/.25),tan=[n[1],-n[0],0],ring=[];
+      for(let a=0;a<24;a++){const q=a/24*Math.PI*2;ring.push(add(add(mark,n,rad*Math.cos(q)*grow),tan,rad*1.7*Math.sin(q)*grow));}
+      fill(ring,'#1d2a12');
+      const inner=ring.map(p=>add(mark,sub(p,mark),.86));
+      fill(inner,'#e8f25ce6');
+    }
+    // The ball itself.
+    if(t<reviewTimes.arrive+.6){
+      const c=toCam(at(now));
+      if(c[2]>near){
+        const [x,y]=screen(c),size=Math.max(2,F*rad/c[2]);
+        const ball=g.createRadialGradient(x-size*.35,y-size*.35,size*.1,x,y,size);
+        ball.addColorStop(0,'#fbffd0');ball.addColorStop(1,'#c9d433');
+        g.globalAlpha=t<reviewTimes.arrive?1:1-clamp((t-reviewTimes.arrive)/.6,0,1);
+        g.fillStyle=ball;g.beginPath();g.arc(x,y,size,0,Math.PI*2);g.fill();g.globalAlpha=1;
+      }
+    }
+    // Badge and the call.
+    g.font='800 15px system-ui';g.textAlign='left';g.textBaseline='middle';
+    const title='LINE REVIEW',tw=g.measureText(title).width+44;
+    g.fillStyle='#14465fe8';g.beginPath();g.roundRect(16,16,tw,32,8);g.fill();
+    g.strokeStyle='#bfe8ff';g.lineWidth=2;g.beginPath();g.arc(32,32,5,0,Math.PI*2);g.stroke();
+    g.fillStyle='#e8f6ff';g.fillText(title,44,33);
+    g.font='600 13px system-ui';g.textAlign='right';
+    const hint=r.hint??'Press a shot to skip',hw=g.measureText(hint).width+20;
+    g.fillStyle='#071520b8';g.beginPath();g.roundRect(W-8-hw,H-32,hw,26,7);g.fill();
+    g.fillStyle='#e3eef2e0';g.fillText(hint,W-18,H-18);
+    if(t>=reviewTimes.verdict){
+      const pop=ease((t-reviewTimes.verdict)/.22),inches=Math.abs(land.margin)*12;
+      // In: did any of the ball touch the two-inch line? Out: by how much it missed.
+      const onLine=land.margin<=2*rad+w;
+      const detail=land.in?(onLine?'Touched the line':'In by '+Math.max(.1,(land.margin-2*rad-w)*12).toFixed(1)+' in'):'Out by '+Math.max(.1,inches).toFixed(1)+' in';
+      const cx=W/2,cy=H-78,bw=210,bh=74*pop;
+      g.globalAlpha=pop;
+      g.fillStyle=land.in?'#174c2ef0':'#5c2219f0';g.beginPath();g.roundRect(cx-bw/2,cy-bh/2,bw,bh,14);g.fill();
+      g.textAlign='center';g.fillStyle=land.in?'#d6ffb6':'#ffd0c4';g.font='900 36px system-ui';g.fillText(land.in?'IN':'OUT',cx,cy-10);
+      g.font='600 14px system-ui';g.fillStyle='#f3f6ecd8';g.fillText(detail,cx,cy+21);
+      g.globalAlpha=1;
+    }
+    // Fade in from the court.
+    if(t<.3){g.fillStyle='rgba(7,21,32,'+(1-t/.3).toFixed(3)+')';g.fillRect(0,0,W,H);}
+  }
   function replayBadge(replay){
     g.font='800 15px system-ui';g.textAlign='left';g.textBaseline='middle';
     const text='REPLAY'+(replay.label?'  ·  '+replay.label:''),w=g.measureText(text).width+44;
@@ -2702,7 +2837,7 @@ function pickleballCourt(canvas,scenery){
       g.fillStyle=word==='PERFECT'?'#dcffae':word==='GOOD'?'#eef5df':'#ffbaa7';g.fillText(word,cx,top-15);
     }
   }
-  return {draw,groundPoint,crowdBusy,sceneryDue:now=>Boolean(scenery&&!sceneryFailed&&scenery.due(camName,now)),scenery,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
+  return {draw,review,reviewTimes,groundPoint,crowdBusy,sceneryDue:now=>Boolean(scenery&&!sceneryFailed&&scenery.due(camName,now)),scenery,project:(x,y,z,camera='classic')=>{useCamera(camera);hx=W/2-pan;return project(x,y,z);},dispose:()=>resizeCourt.disconnect()};
 }
 let closePickleball=null,pickleExpanded=true;
 // Pace slows the whole game clock (ball, players, timing windows and the opponent alike), so balance holds.
@@ -3064,8 +3199,32 @@ function startPickleball(mode='match'){
     replay={label,clock:from,end:end+.45,index:0,first:true,keyAt};
     hit.classList.remove('pickle-timed');
   }
+  // The line review (court.review) replays the deciding shot's flight from the kept frames.
+  function startReview(call){
+    const path=[];
+    for(const f of frames){
+      const b=f.ball;
+      if(!b||b.stroke!==call.stroke||b.hitter!==call.hitter||f.clock>call.at+.6)continue;
+      path.push({t:f.clock,x:b.x,y:b.y,z:b.z});
+    }
+    path.push({t:call.at,x:call.x,y:call.y,z:engine.physics.radius});
+    path.sort((a,b)=>a.t-b.t);
+    if(path.length<4||path[0].t>=call.at)return;
+    replay={kind:'review',t:0,call,path,first:true};
+    hit.classList.remove('pickle-timed');
+  }
   function stopReplay(){replay=null;pendingReplay=null;court.draw(state,{camera,snap:true});}
   function drawReplay(dt){
+    if(replay.kind==='review'){
+      const times=court.reviewTimes,before=replay.t;
+      replay.t+=dt;
+      if(replay.t>=times.end){stopReplay();return;}
+      if(before<times.arrive&&replay.t>=times.arrive)activitySound('court-crowd',.3);
+      if(before<times.verdict&&replay.t>=times.verdict)activitySound(replay.call.winner===0?'court-clap':'court-groan',.32);
+      court.review({t:replay.t,path:replay.path,land:replay.call,radius:engine.physics.radius,
+        hint:padConnected?'Press A to skip':touch.hidden?'Press a shot key to skip':'Tap a shot to skip'});
+      return;
+    }
     const near=replay.keyAt===null?0:Math.exp(-(((replay.clock-replay.keyAt)/.32)**2));
     replay.clock+=dt*replaySpeed*(1-.6*near);
     while(replay.index<frames.length-1&&frames[replay.index+1].clock<=replay.clock)replay.index++;
@@ -3076,7 +3235,7 @@ function startPickleball(mode='match'){
     replay.first=false;
   }
   // Hit-stop and shake give perfect shots and smashes some weight.
-  let hitStop=0,shake=0,shakeTime=0,lastLanding=null;
+  let hitStop=0,shake=0,shakeTime=0,lastLanding=null,lastLineCall=null;
   let frame=0,last=null,carry=0,maxRally=0,lastDrawnPhase,wasDiving=false,lastGets=0;
   function cleanup(){
     cancelAnimationFrame(frame);
@@ -3120,6 +3279,8 @@ function startPickleball(mode='match'){
         if(event==='clap'||event==='point'){
           // The crowd: a cheer for a highlight, an "ooh" for a long rally, applause when the player wins.
           if(state.highlight){activitySound('court-cheer');pendingReplay={label:state.highlight.label,end:state.clock,at:now+700};}
+          // A point decided on a line gets the line review in place of the replay.
+          if(state.lineCall&&state.lineCall!==lastLineCall){lastLineCall=state.lineCall;pendingReplay={review:state.lineCall,end:state.clock,at:now+550};}
           else if((state.lastRally??0)>=9)activitySound(event==='point'?'court-groan':'court-crowd');
           if(event==='clap'&&state.highlight)continue;
         }
@@ -3168,7 +3329,8 @@ function startPickleball(mode='match'){
         if(state.landing.close)activitySound('court-crowd');
       }
       if(pendingReplay&&now>=pendingReplay.at&&(state.phase==='point'||state.phase==='done')){
-        if(frames.length>20)startReplay(pendingReplay.label,pendingReplay.end);
+        if(pendingReplay.review)startReview(pendingReplay.review);
+        else if(frames.length>20)startReplay(pendingReplay.label,pendingReplay.end);
         pendingReplay=null;
       }
       if(state.phase==='rally'&&replay)stopReplay();
@@ -3187,7 +3349,7 @@ function startPickleball(mode='match'){
   }
   syncPrompts();
   // ?debug=1: the engine, state and court, plus pause (tools/pickleball-frames.js freezes play and draws frames itself).
-  if(window.OHDebug)OHDebug.pickleball={engine,state,court,pause:setPaused};
+  if(window.OHDebug)OHDebug.pickleball={engine,state,court,pause:setPaused,frames,review:startReview};
   frame=requestAnimationFrame(render);
 }
 /* Small, replayable games with their own coordinates. Site geometry stays in feet. */

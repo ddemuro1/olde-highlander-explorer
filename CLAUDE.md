@@ -125,6 +125,12 @@ estimated items in `site/js/sources.js` when it settles them.
   Drawing the figure is `athlete()` in the renderer: limbs are tapered `capsule()`s drawn by `chain()` in two passes (a dark outline, then
   the fill with a highlight on the lit side) so joints never show seams; parts are ordered by depth (far leg, back arm and paddle, torso,
   head, front arm). Shirt, shorts and accents come from the kit; `paddleColors` gives each player a paddle face.
+  Line review: a point decided by a bounce within 4 inches of a line (`state.lineCall`, set in `finish()` from `state.landing`, which
+  records the deciding `line`, `margin`, `stroke` and `hitter`; a winner that clipped the line or a ball just out) gets a ball-tracking
+  review in place of the replay: `court.review()` draws a virtual court with its own camera, flying from an overview of the shot to a
+  close-up past the mark looking back up the line, leaves the ball's mark (exactly a radius across the line) and calls IN ("Touched the
+  line" or "In by") or OUT ("Out by", inches). Timing is `reviewTimes`; the dialog builds the flight from the kept replay frames
+  (`startReview()`). About 3% of points get one (the sim prints `line reviews`).
   Scenery: `pickleballScenery()` renders the real 3D map behind the court from each game camera's own spot, looking down
   courts[0] from its south baseline (clubhouse, pool, playground and pond ahead, the second court to the left). It renders in
   the frame of the court's surface (the map lays the court on a slope; `courtPlane()` fits it with rays), with the same lens

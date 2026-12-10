@@ -30,14 +30,18 @@ function run(Pickleball,assist,level){
   const engine=Pickleball.match(mode,engineRandom,{assist,level,style,scoring,length,format});
   const {state}=engine,step=1/120;
   const stats={assist,level,matches:0,matchesWon:0,points:0,won:0,rallies:[],grades:{},endings:{},serves:{attempts:0,faults:0},serveGrades:{},
-    footwork:{sum:0,count:0},ticks:0,reads:[],teamShots:{0:0,2:0},serversSeen:{}};
+    footwork:{sum:0,count:0},ticks:0,reads:[],teamShots:{0:0,2:0},serversSeen:{},lineCalls:[0,0]};
   let readBall=null,readFirst=null;
   let rallyStrokes=0,pressed=false,releaseAt=null,shot='drive',lastStroke=-1,phaseTime=0,lastPhase=state.phase;
   const count=(table,key)=>{table[key]=(table[key]||0)+1;};
   const setStick=(x,y)=>{if(engine.stick){engine.stick.move[0]=x;engine.stick.move[1]=y;}};
   while(stats.points<pointsWanted&&stats.ticks<pointsWanted*120*400){
     stats.ticks++;
-    if(state.phase!==lastPhase){phaseTime=0;lastPhase=state.phase;}else phaseTime+=step;
+    if(state.phase!==lastPhase){
+      phaseTime=0;lastPhase=state.phase;
+      // Points that end with a line review: [winners on the line, balls just out].
+      if(state.phase==='point'&&state.lineCall)stats.lineCalls[state.lineCall.in?0:1]++;
+    }else phaseTime+=step;
     const b=state.ball,p=state.players[0];
     if(state.phase==='done'){
       // Keep playing: start a fresh match on the same engine settings.
@@ -128,6 +132,7 @@ for(const r of results){
       Object.entries(r.serversSeen).sort().map(([k,v])=>k+' '+v).join(', '));
   }
   console.log(`points won ${pct(r.won,r.points)} · rally strokes mean ${mean.toFixed(2)}, median ${rallies[rallies.length>>1]??0}, max ${rallies.at(-1)??0}`);
+  if(r.lineCalls)console.log('line reviews (winners on the line, balls just out): '+r.lineCalls.join(', ')+' in '+r.points+' points');
   if(r.shotPlay)console.log('shot play (opponent heavy, matched your perfect, sitters given, your put-aways, won, lobs over the opponent, opponent angles, your around-the-post): '+
     Object.values(r.shotPlay).join(', '));
   if(r.gets)console.log('gets (lunges and lob chases): '+Object.entries(r.gets).map(([k,v])=>k+' '+v).join(', '));
