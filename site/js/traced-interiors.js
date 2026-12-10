@@ -14,7 +14,7 @@
    and hidden while the visitor is inside. Check mode: view=inside:lot-<number>. */
 'use strict';
 const TracedInteriors=(()=>{
-  const CEIL=9,FLOOR2=10,CEIL2=19,SILL=2.9,HEAD=6.9,DOOR_H=6.8,RADIUS=1.1,STEP=2.2,tau=Math.PI*2;
+  const CEIL=9,FLOOR2=10,CEIL2=19,SILL=2.9,HEAD=6.9,DOOR_H=6.8,RADIUS=.62,STEP=2.2,tau=Math.PI*2;
   const C={wall:'#ece8de',wallTop:'#d9d4c7',floor:'#b8a58a',garage:'#a9a8a2',ceil:'#f4f2ec',lintel:'#e3dfd3',gdoor:'#d8d5cb',frame:'#cfc9ba'};
   const data=typeof TracedPlans!=='undefined'?TracedPlans:null;
   const enabled=()=>!!data&&typeof THREE!=='undefined'&&typeof layers!=='undefined'&&layers.neighborHomes&&$('graphics').value!=='classic'&&!gpuFailed;
@@ -356,7 +356,7 @@ const TracedInteriors=(()=>{
   }
   // Debug/test: flood the walkable cells, with the same rules as canWalk/floorAt, from just outside the front door. Reports how much of each floor and
   // which rooms can be reached, so a sealed room, a stair that does not connect or a door in the wrong place shows up as a low share.
-  function reach(lot){
+  function reach(lot,detail){
     const e=allEntries().find(q=>q.lot===lot);if(!e)return null;
     const p=e.plan,door=p.doors[0];if(!door)return {lot,error:'no door'};
     const S=.5,key=(x,y,z)=>Math.round(x/S)+','+Math.round(y/S)+','+(z>5?2:1);
@@ -376,17 +376,18 @@ const TracedInteriors=(()=>{
         const n={x:nx,y:ny,z:c.z};seen.set(k,n);q.push(n);
       }
     }
+    const res0={};
     const share=level=>{
       const up=level===2,fp=up?p.upper.fp:p.fp,sol=up?1:0;let total=0,got=0;
       for(let x=0;x<=p.w;x+=S)for(let y=0;y<=p.h;y+=S){
         if(!fp.some(r=>rectHas(r,x,y))||(hasUpper(e)&&inBox(p.upper.stair.box,x,y)))continue;
-        if(blocked(e,x,y,level))continue;total++;if(seen.has(key(x,y,up?FLOOR2:0)))got++;
+        if(blocked(e,x,y,level))continue;total++;if(seen.has(key(x,y,up?FLOOR2:0)))got++;else if(detail)(res0.miss=res0.miss||[]).push([x,y]);
       }
       return {walkable:total,reached:got,share:total?+(got/total).toFixed(3):null};
     };
     const roomsOf=(rooms,z)=>rooms.filter(r=>{for(let dx=-2;dx<=2;dx+=S)for(let dy=-2;dy<=2;dy+=S)if(seen.has(key(r.at[0]+dx,r.at[1]+dy,z)))return true;return false;});
     const g=roomsOf(p.rooms,0),res={lot,plan:e.slug,ground:share(1),roomsReached:g.length,roomsTotal:p.rooms.length,missed:p.rooms.filter(r=>!g.includes(r)).map(r=>r.name)};
-    if(hasUpper(e)){const u=roomsOf(p.upper.rooms,FLOOR2);res.upper=share(2);res.upperRooms=u.length+'/'+p.upper.rooms.length;res.upperMissed=p.upper.rooms.filter(r=>!u.includes(r)).map(r=>r.name);}
+    if(hasUpper(e)){const u=roomsOf(p.upper.rooms,FLOOR2);res.upper=share(2);if(detail)res.miss=res0.miss;res.upperRooms=u.length+'/'+p.upper.rooms.length;res.upperMissed=p.upper.rooms.filter(r=>!u.includes(r)).map(r=>r.name);}
     return res;
   }
   const lotFor=home=>{if(!data)return 0;const lot=home.lot?.number??home.id;return lot!=null&&entryFor(lot,home)?lot:0;};

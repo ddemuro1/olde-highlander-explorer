@@ -84,6 +84,38 @@ def carve(rects, box):
     return out
 
 
+def repair(walls, fp, seed, label):
+    """Open a doorway into every room the walk-through test could not reach. The trace sometimes closes a doorway (a door leaf or swing
+    arc drawn against the wall). A closed room is joined to the reached part through the thinnest wall between them: a 3 ft opening."""
+    from scipy import ndimage as ndi
+    ny, nx = fp.shape; added = 0
+    for _ in range(12):
+        Wm = cell_grid(walls, ny, nx)
+        free = fp & ~dilate(Wm, 3)                              # a 0.75 ft margin: the walker's radius (0.62 ft) plus a little
+        lab, n = ndi.label(free)
+        sc = lab[min(ny - 1, int(seed[1] / RES)), min(nx - 1, int(seed[0] / RES))]
+        if not sc:
+            print('  repair (%s): seed not on free floor' % label); break
+        sizes = ndi.sum(free, lab, range(1, n + 1))
+        todo = [i + 1 for i, z in enumerate(sizes) if z >= 480 and i + 1 != sc]     # 480 cells = 30 sq ft
+        if not todo:
+            break
+        T = lab == max(todo, key=lambda i: sizes[i - 1])
+        dT = ndi.distance_transform_edt(~T); dR = ndi.distance_transform_edt(lab != sc)
+        cost = np.where(Wm & (dT < 14) & (dR < 14), dT + dR, np.inf)
+        if not np.isfinite(cost.min()):
+            print('  repair (%s): a closed room has no wall to open' % label); break
+        cy, cx = np.unravel_index(np.argmin(cost), cost.shape)
+        win = Wm[max(0, cy - 8):cy + 9, max(0, cx - 8):cx + 9]
+        horiz = win.any(0).sum() >= win.any(1).sum()           # the wall runs along x
+        x, y = cx * RES, cy * RES
+        box = [x - 1.6, y - 1.25, x + 1.6, y + 1.25] if horiz else [x - 1.25, y - 1.6, x + 1.25, y + 1.6]
+        walls = carve(walls, box); added += 1
+    if added:
+        print('  repair (%s): %d doorway(s) opened' % (label, added))
+    return walls
+
+
 def runs_to_rects(mask, kind):
     """Merge a boolean grid into rects [x0,y0,x1,y1,kind]: horizontal runs, then stack identical runs vertically."""
     rects, open_ = [], {}
@@ -157,10 +189,15 @@ def build_upper(b, s, r, side, k, bw, bh, W, H):
     pts = [[q['at'][0] + dx, q['at'][1] + dy] for q in r2['rooms']]
     _, pts, _, _ = rot([], pts, side, bw, bh)
     rooms = [dict(name=q['name'], at=[R(p[0]), R(p[1])]) for q, p in zip(r2['rooms'], pts)]
+    top = 1 if hi >= lo else -1
+    ey = axis == 'y'
+    exit_ = (((box[0] + box[2]) / 2, (box[3] if top > 0 else box[1]) + top * 1.8) if ey
+             else ((box[2] if top > 0 else box[0]) + top * 1.8, (box[1] + box[3]) / 2))
+    walls = repair(walls, fp, exit_, s + ' upper')
     return dict(rooms=rooms, walls=[[R(v) for v in w[:4]] for w in walls],
                 skin=[[R(v) for v in q[:4]] + [q[4]] for q in runs_to_rects(skin, 'w')],
                 fp=[[R(v) for v in q[:4]] for q in runs_to_rects(fp, 'f')],
-                stair=dict(box=[R(v) for v in box], axis=axis, top=1 if hi >= lo else -1, n=flight['n']))
+                stair=dict(box=[R(v) for v in box], axis=axis, top=top, n=flight['n']))
 
 
 def main():
@@ -216,6 +253,7 @@ def main():
         fp_rects = runs_to_rects(fp, 'f')
         if door_box:
             walls = carve(walls, corridor); rects = carve(rects, corridor); door_rects = [door_box]
+            walls = repair(walls, fp, (fx, fy), s + ' ground')
             fp_rects = fp_rects + [corridor + ['f']]
         # profile for the exterior (context-homes.js drawNeighborHome): garage at x=0, front at y=0, main block set back by `step`
         profile = None

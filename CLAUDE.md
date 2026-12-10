@@ -69,5 +69,5 @@ estimated items in `site/js/sources.js` when it settles them.
   downloads into the gitignored `sources/plans/` (`plans/REPORT.md` lists each plan's scale tier). Lot 251 is never handled by it. Walls,
   windows (gaps in the outer wall), a front door and a closed garage door, and for the two-story plans (Bradford, Catalina, Harrington, Sheridan) a second floor reached by a stair ramp (`tools/detect_stairs.py` finds the flight on both floor images; the floors share one page frame). No interior doors, fixtures or finishes. `view=inside:lot-<n>@stair` and `@landing` stand at the foot and head of the stair.
   A lot is walkable only when `home.name` equals the documented plan; the exterior faces are flagged `homeShell:<lot>` and hidden inside.
-  `node tools/check-traced-reach.js` floods each house from its front door (all 11 reach 96-99% of the ground floor; the upper floors 67-96%);
+  `node tools/check-traced-reach.js` floods each house from its front door (all 11 reach 95-99% of the ground floor and the four two-story plans 96-97% of the upper floor, every labelled room included);
   check mode: `view=inside:lot-<n>` or `view=inside:lot-<n>@<room label>`.
