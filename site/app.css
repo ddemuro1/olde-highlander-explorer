@@ -105,7 +105,7 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog{width:min(940px,96vw
 .pickle-touch-shots button.held{background:#d9e7a2;color:#213528}
 .pickle-touch-shots button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #d6edce}
 #pickleCourt:focus-visible{outline:2px solid #d5e6b3;outline-offset:2px}
-.pickle-message{margin:1px 0;min-height:1.35em;color:#eff4d3;font-weight:660}
+.pickle-message{margin:1px 0;min-height:2.7em;line-height:1.35;color:#eff4d3;font-weight:660}
 .pickle-inputs{justify-content:space-between}
 .pickle-shots button{min-width:60px;touch-action:manipulation}
 .pickle-shots kbd{margin-left:3px;font:inherit;font-weight:750;opacity:.72}
@@ -113,7 +113,10 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog{width:min(940px,96vw
 #pickleHit.pickle-timed{background:#ffe4a0;border-color:#ffedbe}
 .pickle-guide{margin:0;color:#b8d6c9;font-size:13px}
 .pickle-guide summary{cursor:pointer;font-weight:700;color:#d6eadc;min-height:28px;display:flex;align-items:center}
-.pickle-guide p{margin:4px 0 0}
+.pickle-guide ul{margin:4px 0 0;padding:0;list-style:none;line-height:1.4}
+.pickle-guide li{margin:0 0 6px}
+/* The guide scrolls inside its own box, so opening it never grows the panel or moves the court. */
+.pickle-guide[open]{max-height:min(46vh,340px);overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
 .pickle-footer{justify-content:flex-end}
 .pickle-footer button{min-height:34px;background:transparent}
 @media(max-width:520px){
@@ -146,7 +149,13 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog.pickle-expanded{
 .pickle-expanded #modal,.pickle-expanded .pickleball{min-height:100%}
 @media(min-width:940px) and (min-height:571px), (orientation:landscape){
   .pickle-expanded .pickleball{grid-template-columns:minmax(0,1fr) minmax(190px,clamp(230px,23vw,310px));
-    grid-template-rows:repeat(6,auto) 1fr;column-gap:clamp(12px,2vw,26px)}
+    grid-template-rows:repeat(5,auto) minmax(0,1fr) auto;column-gap:clamp(12px,2vw,26px);height:100%;min-height:0}
+  .pickle-expanded #modal{height:100%;min-height:0}
+  /* Fixed rows in the side panel; the guide takes the room left over and scrolls inside it. */
+  .pickle-expanded .pickle-title{grid-row:1}.pickle-expanded .pickle-settings{grid-row:2}.pickle-expanded .pickle-board{grid-row:3}
+  .pickle-expanded .pickle-message{grid-row:4}.pickle-expanded .pickle-inputs{grid-row:5}.pickle-expanded .pickle-footer{grid-row:7}
+  .pickle-expanded .pickle-guide{grid-row:6;min-height:0;overflow-y:auto;align-self:start}
+  .pickle-expanded .pickle-guide[open]{max-height:100%}
   .pickle-expanded .pickle-stage{grid-column:1;grid-row:1/span 8;width:min(100%,calc((100dvh - 5vmin)*900/550));align-self:center}
   .pickle-expanded :is(.pickle-title,.pickle-settings,.pickle-board,.pickle-message,.pickle-inputs,.pickle-guide,.pickle-footer){grid-column:2}
   .pickle-expanded .pickle-title{display:grid;justify-content:start}

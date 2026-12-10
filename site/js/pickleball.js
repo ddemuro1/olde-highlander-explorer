@@ -2618,7 +2618,7 @@ function startPickleball(mode='match'){
     (mode==='doubles'?'<button id="pickleCall" aria-keyshortcuts="C" title="Call the ball: Mine or Yours">Call <kbd data-key="C">C</kbd></button>':'')+
     '<button id="picklePause" aria-keyshortcuts="P">Pause <kbd data-key="P">P</kbd></button>'+
     '<button id="pickleHit" class="primary">Serve</button></div></div>'+
-    '<details class="pickle-guide" id="pickleGuideBox"><summary>How to play</summary><p id="pickleGuide"></p></details>'+
+    '<details class="pickle-guide" id="pickleGuideBox"><summary>How to play</summary><ul id="pickleGuide"></ul></details>'+
     '<footer class="pickle-footer"><button id="pickleBack">All activities</button>'+
     '<button id="pickleRestart">Restart</button></footer></section>');
   const dialog=$('dialog'),field=$('pickleCourt'),hit=$('pickleHit'),sound=$('pickleSound'),assistButton=$('pickleAssist');
@@ -2641,32 +2641,31 @@ function startPickleball(mode='match'){
   };
   syncSound();
   let padConnected=false;
-  const tricks=(dive,callKey)=>'Drive is topspin: it dips and kicks up, and a perfect one dipping at the feet of a player at the back is hard to answer. Slice floats and stays low. '+
-    'A perfect shot forces a weak, floating reply (a Sitter, with a gold trail and a wider green window) unless the opponent matches it: then a Heavy ball comes back, '+
-    'with a shorter window, and only a perfect reply turns it around. Drive, slice or smash a sitter cleanly for a Put-away. Dink from deep for a third-shot drop, '+
-    'or on a hard volley to reset. A sharp angle that runs wide of the net post takes you out there to go around the post (or stand outside the sideline with Drive to wait for one). '+
-    'A perfect lob over a player at the net usually gets over: they have to turn, run it down and scramble. A weak lob gets smashed. At the kitchen line, '+
-    'press '+dive+' as a volley flies wide to leap around the corner for an Erne. Perfect shots and won rallies build momentum: '+
-    'fill it to get in the zone, with a wider green window and a little extra pace, until a bad shot or a lost rally knocks you out of it. '+
-    'A ball a stride out of reach, like a short angle, is lunged for: you get it back, but it is a defensive shot. '+
-    'On a lob over your head, sprint back ('+(dive==='LB'?'RT':'Shift')+') and hold a shot to run it down facing the back fence: a tweener between the legs, or a squash-style flick over the shoulder.'+
-    (mode==='doubles'?' Doubles: you and your partner each cover a half, and the forehand takes a ball down the middle. The meter and ring show only '+
-      'for your balls, but holding a shot takes any ball you can reach. Both partners serve in turn; the call is server score, receiver score, server (1 or 2), '+
-      'and a game starts at 0-0-2. The serving team swaps sides each time it scores. '+
-      'Press '+callKey+' to call a ball coming to your team: "Mine!" takes one your partner would play, "Yours!" leaves yours to them (on a lob over your head they cross behind you: a switch). '+
-      'When your team serves, you start at the baseline and the returners are already at the net: a good third-shot drop lets you walk up to the kitchen line, a weak shot gets attacked at your feet. '+
-      'With everyone at the net, a hard ball starts a hands battle: every timing window is a quarter shorter, so block it soft into the kitchen or counter hard at the body.':'');
-  const readGuide=pause=>'The meter beside your player appears as soon as the opponent hits: start holding by the gold notch for full power, then let go as the marker reaches the green. '+
-    'The ring shows where their shot will bounce, red when it is going out. '+pause+' pauses; Pace in Settings slows the whole game. ';
+  // The guide: a few short lines (the panel beside the court keeps its size, so it never pushes the court around).
+  const tricks=(dive,sprint,callKey)=>[
+    'Pressure: a perfect shot forces a floating Sitter (gold trail) unless they match it, which sends back a Heavy ball that only a perfect reply turns around. Drive or smash a sitter for a Put-away.',
+    'Shots: drive is topspin and dips, slice stays low, a dink from deep is a third-shot drop, a dink on a hard volley is a reset.',
+    'Specials: a sharp angle wide of the post takes you out for an around-the-post shot; a perfect lob gets over a player at the net; on a lob over you, sprint back ('+sprint+') for a tweener or flick; '+dive+' on a wide volley at the kitchen line is an Erne.',
+    ...(mode==='doubles'?['Doubles: the forehand takes the middle. '+callKey+' calls "Mine!" or "Yours!". Serving, earn the net with a good third-shot drop; at the net a hard ball starts a hands battle with shorter windows.']:[])
+  ];
   function syncGuide(){
-    const manual=state.assist==='off';
-    gameText('pickleGuide',padConnected?
-      'Left stick moves. Hold A (drive), X (dink), Y (lob) or B (slice) and let go as the ball reaches you: green is perfect, and holding longer builds power. '+
-      (manual?'Footwork is manual: keep moving with the left stick and aim with the right stick. ':'Once your feet are set, the left stick aims. ')+
-      'To serve, aim with the stick, hold a shot button and let go in the gold. LB dives, RT sprints. '+readGuide('Start')+tricks('LB','RB'):
-      'Move with WASD or drag. Hold a shot key (J drive, K dink, L lob, I slice, Space for the selected one) and let go as the ball reaches you: green is perfect, and holding longer builds power. '+
-      (manual?'Footwork is manual: WASD keeps moving you, and the arrow keys or dragging aim. ':'Once your feet are set, WASD or dragging aims. ')+
-      'To serve, aim with WASD, hold a shot key and let go in the gold; a quick tap is a safe serve. Volley only from outside the kitchen. Q dives, Shift sprints, but sprinting tires you: a tired player is slower and has a smaller green window. '+readGuide('P')+tricks('Q','C'));
+    const manual=state.assist==='off',pad=padConnected;
+    const lines=pad?[
+      'Controls: left stick moves'+(manual?', right stick aims':' (and aims once your feet are set)')+' · A drive · X dink · Y lob · B slice · LB dive · RT sprint · Start pause'+(mode==='doubles'?' · RB call':''),
+      'Timing: the meter appears when they hit. Start holding by the gold notch for full power and let go in the green. Serve: hold, let go in the gold.',
+      'Rules: no volleys from inside the kitchen. The ring shows where their ball will bounce, red if it is going out. Sprinting tires you.',
+      ...tricks('LB','RT','RB')
+    ]:[
+      'Controls: WASD moves'+(manual?', arrows aim':' (and aims once your feet are set)')+' · J drive · K dink · L lob · I slice · Q dive · Shift sprint · P pause'+(mode==='doubles'?' · C call':''),
+      'Timing: the meter appears when they hit. Start holding by the gold notch for full power and let go in the green. Serve: hold, let go in the gold (a tap is a safe serve).',
+      'Rules: no volleys from inside the kitchen. The ring shows where their ball will bounce, red if it is going out. Sprinting tires you.',
+      ...tricks('Q','Shift','C')
+    ];
+    const list=$('pickleGuide'),text=lines.join('\n');
+    if(list.dataset.text!==text){
+      list.dataset.text=text;
+      list.replaceChildren(...lines.map(line=>{const item=document.createElement('li');item.textContent=line;return item;}));
+    }
   }
   function syncAssist(){
     assistButton.textContent=pickleAssistLabels[state.assist];
