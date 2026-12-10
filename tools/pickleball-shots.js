@@ -7,8 +7,8 @@ const verbose=process.argv.includes('--verbose');
 const file=path.join(__dirname,'..','site','js','pickleball.js');
 const context={console,Math,Number,Object,Set,Map,Array,Infinity,NaN,isFinite};
 vm.createContext(context);
-vm.runInContext(fs.readFileSync(file,'utf8')+'\n;globalThis.Pickleball=Pickleball;',context,{filename:file});
-const {Pickleball}=context;
+vm.runInContext(fs.readFileSync(file,'utf8')+'\n;globalThis.Pickleball=Pickleball;globalThis.PickleballPose=PickleballPose;',context,{filename:file});
+const {Pickleball,PickleballPose}=context;
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 let failures=0;
 function check(name,ok,detail){
@@ -170,6 +170,63 @@ const cpuDrive={label:'Drive',speed:37,depth:18,flight:.78,spin:.36},cpuDink={la
   // A short dink angled away from a player at the kitchen line, a stride beyond a set stance.
   const r=play({player:{x:-2,y:-8.5},cpu:{x:2,y:8},from:{x:2,y:8,z:1.6},target:[8,3.6],shotType:cpuDink,flight:.9,stroke:4},{shot:'dink'});
   check('a short angle a stride out of reach is lunged for',r.message&&/Lunge|lunge/.test(r.message+r.feedback),r.feedback+' | '+r.message);
+}
+// 6b2. Volleying at the kitchen line, no foot (shoe tip included) touches the kitchen, in the footwork or the drawn pose.
+{
+  let worst=Infinity,poseWorst=Infinity,volleyed=false;
+  for(const x of [-2,0,2.5]){
+    const engine=engineAt(9),{state}=engine;
+    Object.assign(state.players[0],{x,y:-7.45,vx:0,vy:0});Object.assign(state.players[1],{x:0,y:8,vx:0,vy:0});
+    engine.physics.launch(1,{x:0,y:8,z:3},[x+1.4,15],cpuDrive,.8,4,.75);
+    state.shot='drive';engine.hitDown();
+    for(let i=0;i<150&&state.phase==='rally';i++){
+      if(state.preparePose&&state.meter?.armed&&state.preparePose.secondsLeft<=.015)engine.hitUp();
+      engine.tick(step);
+      const p=state.players[0];
+      if(state.ball.hitter===0&&!state.ball.bounces)volleyed=true;
+      if(p.anim?.guard){
+        for(const f of p.anim.feet)worst=Math.min(worst,-f.y);
+        const pose=PickleballPose.sample(p,1,state.clock,state.preparePose);
+        for(const [,,foot] of pose.legs)poseWorst=Math.min(poseWorst,-p.y-foot[1]-pose.toe[1]*1.05);
+      }
+    }
+  }
+  check('volleying at the kitchen line keeps both feet behind it (footwork)',volleyed&&worst>=7.4,'closest foot '+worst.toFixed(2)+' ft from the net');
+  check('and the drawn shoe tips stay off the line (7.08 ft)',poseWorst>=7.08,'closest toe '+poseWorst.toFixed(2)+' ft');
+}
+// 6b3. Lobbing a player at the net: a perfect lob mostly gets over (they let it bounce), a poor one is smashed.
+{
+  const lob=(level,quality)=>{
+    let air=0;
+    for(let seed=1;seed<=40;seed++){
+      const engine=Pickleball.match('match',rng(seed),{assist:'full',level}),{state}=engine;
+      state.phase='rally';
+      Object.assign(state.players[0],{x:0,y:-8.5,vx:0,vy:0});Object.assign(state.players[1],{x:(seed%3-1)*2,y:8,vx:0,vy:0});
+      state.players[1].plan.net=true;
+      engine.physics.launch(0,{x:0,y:-8,z:2.4},[(seed%5-2)*2,18.5+(seed%4)*.6],Pickleball.shots.lob,.75,4);
+      state.ball.lobQuality=quality;
+      let bounced=null;
+      for(let i=0;i<600&&state.phase==='rally'&&state.ball.hitter===0;i++){const b=state.ball;engine.tick(step);if(state.ball.hitter===1)bounced=b.bounces;}
+      if(bounced===0)air++;
+    }
+    return air/40;
+  };
+  const perfectClub=lob('club',1),perfectPro=lob('pro',1),poorClub=lob('club',.15),goodElite=lob('elite',.55);
+  check('a perfect lob over a club or pro player at the net mostly gets over (they let it bounce)',perfectClub<.15&&perfectPro<.4,
+    'taken in the air: club '+perfectClub.toFixed(2)+', pro '+perfectPro.toFixed(2));
+  check('a poor lob is smashed, and an elite player handles a good one',poorClub>.7&&goodElite>.75,'poor vs club '+poorClub.toFixed(2)+', good vs elite '+goodElite.toFixed(2));
+}
+// 6b4. A sharp angle that carries wide of the post: the assist takes the player out there for an around-the-post shot.
+{
+  const results=[4,6.5,8].map(x=>{
+    const engine=engineAt(5),{state}=engine;
+    Object.assign(state.players[0],{x,y:-8.5,vx:0,vy:0});Object.assign(state.players[1],{x:-3,y:8,vx:0,vy:0});
+    engine.physics.launch(1,{x:-3,y:8,z:1.5},[9.4,4.8],cpuDink,.4,4,.95);
+    const b0=state.ball;state.shot='dink';engine.hitDown();
+    for(let i=0;i<300&&state.ball===b0&&state.phase==='rally';i++){if(state.preparePose&&state.meter?.armed&&state.preparePose.secondsLeft<=.01)engine.hitUp();engine.tick(step);}
+    return state.ball.special+' from x '+x;
+  });
+  check('a sharp angle running wide of the post is played around the post',results.every(r=>r.startsWith('atp')),results.join(', '));
 }
 // 6c. Heavy balls and sitters: a perfect shot owes a weak reply unless it is matched; a sitter can be put away.
 {

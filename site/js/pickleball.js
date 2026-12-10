@@ -85,7 +85,7 @@ const Pickleball=(()=>{
       serverPlayer:0,serverNumber:doubles?2:1,right:[0,1],
       players:doubles?[player(4,-23,0),player(-4,23,1),player(-4,-23,2),player(4,23,3)]:[player(4,-23,0),player(-4,23,1)],
       ball:null,shot:'drive',power:0,charge:0,returns:0,streak:0,after:0,feedback:'',feedbackTime:0,
-      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},shotPlay:{heavy:0,matched:0,sitters:0,putaways:0,putawayWon:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
+      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},shotPlay:{heavy:0,matched:0,sitters:0,putaways:0,putawayWon:0,lobsOver:0,angles:0,atp:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
       assist:assists[options.assist]!==undefined?options.assist:'full',serveMeter:null,serveGrade:'',lastFootwork:1,
       level:levels[options.level]?options.level:'club',style:styles[options.style]?options.style:'allcourt',
       scoring:scorings[options.scoring]?options.scoring:'sideout11',length:lengths[options.length]?options.length:'one',
@@ -284,6 +284,9 @@ const Pickleball=(()=>{
       if(stroke>0)announce(state.ball);
       // A lob that lands well behind the person: one they would have to turn and run down.
       if(hitter===1&&shot.label==='Lob'&&y<state.players[0].y-3)state.ball.over=true;
+      // The same for the AI: a lob landing well behind the player it is meant for goes over their head.
+      const taker=state.players[state.ball.owner];
+      if(hitter!==1&&shot.label==='Lob'&&taker&&y>taker.y+3)state.ball.over=true;
       // Doubles hand battle: a hard ball struck from the kitchen line at a player who is also up at the net, and
       // every hard volley back. battle counts the hard shots in the exchange; the timing windows shrink while it lasts.
       const receiver=state.players[state.ball.owner];
@@ -450,11 +453,34 @@ const Pickleball=(()=>{
     }
     // Standing outside the sideline with a drive chosen means waiting for the ball to run wide of the post.
     const wideIntent=p=>intent?.shot==='drive'&&Math.abs(p.x)>10.4;
-    const widePoint=(p,b)=>Math.abs(b.x)>11.6&&Math.sign(b.x)===Math.sign(p.x)&&-b.y<12&&b.z<4.2;
+    // A contact wide enough to go around the post: a drive from there to a normal depth (12 ft) passes outside the post
+    // (11.5 ft) and still lands half a foot inside the sideline.
+    const aroundPost=b=>{
+      const side=Math.sign(b.x),f=-b.y/(-b.y+12);
+      return Math.abs(b.x)>11.6&&side*(b.x+(side*11.5-b.x)/f)<=9.5;
+    };
+    const wideReach=2.5;
+    const widePoint=(p,b)=>Math.sign(b.x)===Math.sign(p.x)&&-b.y<12&&b.z<4.2&&aroundPost(b);
+    // Whether the ball, after its legal bounce, carries out wide of the post on the player's side at a playable height
+    // in reach of the footwork assist.
+    function runsWide(p,ball,help){
+      const b={...ball},step=1/60;
+      for(let t=0;t<1.7;t+=step){
+        advance(b,step);
+        if(b.z<=radius&&b.vz<0){if(b.bounces||!isLegalLanding(b))return false;bounce(b);}
+        if(b.bounces&&widePoint(p,b)&&b.z>.38){
+          const d=Math.hypot(b.x-Math.sign(b.x)*1.28-p.x,b.y-.8-p.y);
+          return d<=help.reach+wideReach&&d<=(t+.09)*help.speed;
+        }
+      }
+      return false;
+    }
     function findStance(p,ball,{help=assists[state.assist]??assists.full,horizon=.95}={}){
       // Predict a legal strike within a few steps. Getting into range is still manual.
       const hand=ball.x<p.x?-1:1;
-      const waitWide=wideIntent(p);
+      // A ball that will run wide of the post (a sharp angle) is taken out there for an around-the-post shot, with
+      // any shot but a lob, once the player is on that side; standing outside the sideline with Drive still waits for one.
+      const waitWide=wideIntent(p)||intent.shot!=='lob'&&runsWide(p,ball,help);
       const immediate=shotContact(p,ball,-1,intent.shot);
       if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
         return {x:p.x,y:p.y,hand,wide:waitWide};
@@ -473,10 +499,11 @@ const Pickleball=(()=>{
           const y=clamp(b.y-.8,-26.5,boundary);
           const d=Math.hypot(x-p.x,y-p.y);
           const value=d+t*2+Math.abs(b.z-(overhead?5.8:2.38))*.65-(overhead?1.25:0);
+          // A ball running wide of the post is slow and easy to read: the run out to it gets a little extra reach.
+          if(waitWide&&!overhead&&widePoint(p,b)&&d<=help.reach+wideReach&&d<=(t+.09)*help.speed&&value<wideCost){wide={x,y,hand,wide:true};wideCost=value;}
           if(d<=help.reach&&d<=(t+.09)*help.speed){
             last=t;
             if(value<cost){best={x,y,hand};cost=value;}
-            if(waitWide&&!overhead&&widePoint(p,b)&&value<wideCost){wide={x,y,hand,wide:true};wideCost=value;}
           }else if(!overhead&&b.z<3.4){
             // A lunge: a ball a stride too far (a short angle, a low ball out wide) is reached by stopping short and
             // stretching for it, a long last step with the paddle out.
@@ -637,7 +664,7 @@ const Pickleball=(()=>{
         if(inside<=9.75){
           x=side*clamp(Math.max(inside+.15,8.2+(1-quality)*(random()-.5)),inside+.05,9.75);y=depth;
           spin=shots.drive.spin;flight=Math.max(.42,flightTime(b,x,y,shots.drive,state.power)*.9);
-          special='atp';reply=clean?'weak':'strong';
+          special='atp';reply=clean?'weak':'strong';state.shotPlay.atp++;
         }
       }
       // Reset block: a dink played on a hard volley soaks up the pace and drops into the kitchen.
@@ -689,6 +716,8 @@ const Pickleball=(()=>{
       Object.assign(p.strokePose,{timing:early?'early':overheld||grade==='Late release'?'late':'',footwork});
       state.ball.replyQuality=reply;
       state.ball.special=special;
+      // A lob's disguise: a perfect one catches the net player leaning in (it turns later and backpedals slower).
+      if(shot===shots.lob&&!special)state.ball.lobQuality=perfect?1:good?.55:.15;
       // A perfect drive or smash is a heavy ball (drawn with a bolder trail).
       if(special==='putaway'||perfect&&(hit.overhead||shot===shots.drive||shot===shots.slice))state.ball.heavy=special==='putaway'?1:.8;
       const enteredZone=shiftMomentum(overheld||early||grade==='Late release'?-.3:perfect?(special?.16:.09):good?0:0);
@@ -884,6 +913,10 @@ const Pickleball=(()=>{
       // The eyes follow the ball in play; between points they look where the player walks, at the opponent,
       // or down after losing the point. state.lookAt (set only by tools) overrides it.
       const b=state.ball,react=p.react,age=state.clock-(react?.at??-9);
+      // While a volley is on (the ball in the air), a player at the kitchen line keeps both feet behind it: the
+      // shoe's toe reaches about 0.3 ft past the foot point, so the foot stays 0.42 ft back from the line.
+      a.guard=state.phase==='rally'&&Boolean(b)&&!b.bounces&&side*p.y>=kitchenLine-.05&&Math.abs(p.x)<=10.5;
+      const keepOut=y=>a.guard?side*Math.max(side*y,kitchenLine+.42):y;
       const look=state.lookAt?state.lookAt:state.phase==='rally'&&b?[b.x,b.y,b.z]:
         react?.kind==='lose'&&age<1.5?[p.x+Math.sin(a.turn)*f*2.5,p.y+Math.cos(a.turn)*f*2.5,0]:
         p.walking&&speed>1.2?[p.x+vx*3,p.y+vy*3,4.5]:[opponent.x,opponent.y,4.8];
@@ -899,7 +932,7 @@ const Pickleball=(()=>{
         const u=s*(.5+(setting?.12:0)),v=setting?(s===-hand?.7:-.42):0;
         let px=vx+a.ax*lead*.6,py=vy+a.ay*lead*.6;
         if(px*vx+py*vy<0){px=0;py=0;}
-        return [p.x+f*(u*cos+v*sin)+px*lead,p.y+f*(v*cos-u*sin)+py*lead];
+        return [p.x+f*(u*cos+v*sin)+px*lead,keepOut(p.y+f*(v*cos-u*sin)+py*lead)];
       };
       const local=foot=>[f*(foot.x-p.x),f*(foot.y-p.y)];
       if(p.dive){
@@ -911,12 +944,14 @@ const Pickleball=(()=>{
         if(foot.t<0)continue;
         // A foot in the air corrects its landing as the body speeds up or slows down.
         const left=(1-foot.t)*foot.dur+foot.dur*.5;
-        foot.tx+=(vx-foot.vx)*left;foot.ty+=(vy-foot.vy)*left;foot.vx=vx;foot.vy=vy;
+        foot.tx+=(vx-foot.vx)*left;foot.ty=keepOut(foot.ty+(vy-foot.vy)*left);foot.vx=vx;foot.vy=vy;
         foot.t=Math.min(1,foot.t+dt/foot.dur);
         const e=foot.t*foot.t*(3-2*foot.t);
         foot.x=foot.sx+(foot.tx-foot.sx)*e;foot.y=foot.sy+(foot.ty-foot.sy)*e;foot.z=Math.sin(Math.PI*foot.t)*foot.lift;
         if(foot.t>=1){foot.t=-1;foot.z=0;}
       }
+      // A planted foot that ended up over the line slides back behind it.
+      if(a.guard)for(const foot of a.feet)if(foot.t<0)foot.y=keepOut(foot.y);
       // A foot left far behind (a sudden burst) is dragged along rather than stretching the leg.
       for(const [i,foot] of a.feet.entries()){
         const dx=foot.x-p.x,dy=foot.y-p.y,d=Math.hypot(dx,dy);
@@ -1090,7 +1125,9 @@ const Pickleball=(()=>{
       const atNet=mate&&s*pl.y<10.5;
       // How error-prone it is relative to singles (doubles only).
       const sloppy=mate&&!practice?Math.max(level.error*(team&&state.level==='rookie'?rookieDoublesError:doublesError[team]),doublesErrorFloor[team])/level.error:1;
-      const reacting=receiving&&(practice||shotClock>level.react*(mate&&b.kind==='lob'?.5:atNet?.6:1));
+      // A lob over its head: turning to chase it takes a moment longer (in singles; in doubles the partner reads it too).
+      const overHead=receiving&&b.over&&!b.bounces&&!practice;
+      const reacting=receiving&&(practice||shotClock>level.react*(mate&&b.kind==='lob'?.5:atNet?.6:1)+(overHead&&!mate?.18:0));
       // Between shots it recovers to the baseline area, or to the kitchen line when its plan says so.
       // In doubles a player not heading to the net stays near the baseline rather than in mid-court.
       const recoveryDepth=practice?14.5:plan.net?7.75:mate?clamp(s*pl.y,16,19.5):clamp(s*pl.y,11.5,17);
@@ -1111,12 +1148,31 @@ const Pickleball=(()=>{
       const homeX=mate?clamp(clamp(center+lane*4.4+(plan.guess||0)*.5,mate.x-8.5,mate.x+8.5),-9.5,9.5):clamp(p.x*.23+(plan.guess||0),-3.6,3.6);
       let incomingX=reacting&&takes?clamp(b.land[0]+b.vx*.09,-11.8,11.8):homeX;
       let chaseDepth=incomingDepth;
+      // A lob over its head: if it can get under the ball before it drops to smash height (turning and running back
+      // at its backpedal pace), it goes there for an overhead; otherwise it retreats behind the bounce. Decided once.
+      if(overHead&&takes){
+        if(b.smashSpot===undefined){
+          const q=b.lobQuality??.4,c={...b},pace=(practice?15.4:level.run)*.72*.9*(1-.25*q);
+          const delay=Math.max(0,level.react*(mate?.5:1)+(mate?0:.06)+.25*q-shotClock);
+          b.smashSpot=null;
+          for(let t=1/60;t<2.2;t+=1/60){
+            advance(c,1/60);
+            if(c.z<=radius)break;
+            if(c.vz<=.45&&c.z<=6.9&&c.z>=4.2&&s*c.y>.25){
+              const d=Math.hypot(c.x-pl.x,c.y-pl.y)-1.1;
+              if(d<=Math.max(0,t-delay)*pace){b.smashSpot=[c.x,s*c.y-.3];break;}
+            }
+          }
+        }
+        if(reacting&&b.smashSpot){incomingX=b.smashSpot[0];chaseDepth=b.smashSpot[1];}
+      }
       // Doubles: run to the first point where the ball can be met in time, in the air or after the bounce.
-      if(mate&&reacting&&takes){
+      if(mate&&reacting&&takes&&!b.smashSpot){
         const meet=interceptAt(pl,b,s,(practice?15.4:level.run)*.9,level.reach+doublesReach);
         if(meet){incomingX=meet[0];chaseDepth=meet[1];}
       }
-      const runLimit=(practice?15.4:level.run)*(.85+.15*pl.stamina);
+      // Running back for a lob over its head is slower than running forward or across.
+      const runLimit=(practice?15.4:level.run)*(.85+.15*pl.stamina)*(overHead&&s*pl.vy>0?.66:1);
       if(!practice)tire(pl,dt,false);
       if(!pl.dive&&reacting&&takes&&!b.overheld&&!contact(pl,b,s,.12))
         startDive(pl,b,s,false,incomingX,s*chaseDepth,runLimit);
@@ -1128,9 +1184,14 @@ const Pickleball=(()=>{
       }
       // A sitter from the other team is there to be attacked; a put-away is hard to get to at all.
       const attack=b.replyQuality==='attack'||Boolean(b.sitter),putaway=b.replyQuality==='putaway';
-      const cpuHit=!pl.dive&&takes&&!b.overheld&&shotClock>(atNet?Math.max(.18,level.react*.6+.06):Math.max(.30,level.react+.1))+(putaway?.1:0)&&
+      const rushed=overHead&&Math.hypot(pl.vx,pl.vy)>5.5;
+      let cpuHit=!pl.dive&&takes&&!b.overheld&&shotClock>(atNet?Math.max(.18,level.react*.6+.06):Math.max(.30,level.react+.1))+(putaway?.1:0)&&
         (b.bounces||b.stroke>=2&&!kitchenFault(pl,s))
         ? shotContact(pl,b,s,attack||b.kind==='lob'&&!practice?'drive':null,attack?.38:practice?.20:level.reach+(mate?doublesReach:0)-(putaway?.2:0)):null;
+      // Still running back under a lob, it can smash it but not volley it: it has to let it bounce.
+      // A smash on the run needs to be right under the ball, and only if it went for one (not after giving up on it
+      // to retreat behind the bounce).
+      if(cpuHit&&rushed&&(!b.smashSpot||!cpuHit.overhead||Math.hypot(b.x-pl.x,(b.y-pl.y)*1.14)>1.7))cpuHit=null;
       if(cpuHit){
         // Doubles: a drive from the back into a player at the kitchen line is easy to volley. Even a well-struck
         // one is blocked soft into the kitchen or punched back at the deep hitter's feet.
@@ -1142,7 +1203,11 @@ const Pickleball=(()=>{
         const heat=b.replyQuality==='weak'&&!wall?1:b.heavy||0;
         const matched=heat>0&&!practice&&!cpuHit.overhead&&!putaway&&random()<level.match*(mate?doublesMatch:1)*(dipping?.5:1)*(cpuHit.quality>.6?1:.6);
         if(matched&&team===1)state.shotPlay.matched++;
-        const weak=b.replyQuality==='weak'&&!wall&&!matched,strong=b.replyQuality==='strong';
+        // Scrambling back for a lob that went over its head: a defensive lob back or a weak, floating reply.
+        const scrambling=!practice&&b.over&&Boolean(b.bounces)&&!cpuHit.overhead;
+        const lobBack=scrambling&&random()<.5;
+        if(scrambling&&team===1)state.shotPlay.lobsOver++;
+        const weak=(b.replyQuality==='weak'&&!wall&&!matched)||scrambling&&!lobBack,strong=b.replyQuality==='strong'&&!scrambling;
         // fore: the direction of the target player's forehand in court x (near players face +y).
         const fore=p.team===0?1:-1;
         const short=s*b.y<8.5,attackDrive=attack&&!short,deepCpu=s*pl.y>13,playerUp=s*p.y>-12;
@@ -1157,7 +1222,7 @@ const Pickleball=(()=>{
         const drop=!practice&&!battle&&!short&&deepCpu&&playerUp&&!attack&&random()<(mate&&b.stroke===1?.62:.42)*style.dink;
         // Lobbing over a team at the net is riskier in doubles (two players to cover the smash), so half as often.
         const lob=!battle&&!attack&&!speedup&&short&&playerUp&&random()<(strong?.23:.10)*style.lob*(mate?.5:1);
-        let spin=cpuHit.overhead?smash:battleShot==='counter'||battleShot==='punch'?shots.drive:battleShot==='block'?shots.dink:lob?shots.lob:speedup?shots.drive:short||drop?shots.dink:practice||attackDrive?shots.drive:
+        let spin=cpuHit.overhead?smash:lobBack?shots.lob:battleShot==='counter'||battleShot==='punch'?shots.drive:battleShot==='block'?shots.dink:lob?shots.lob:speedup?shots.drive:short||drop?shots.dink:practice||attackDrive?shots.drive:
           !strong&&s*p.y<-14&&random()<.35*style.dink?shots.dink:random()<style.slice?shots.slice:shots.drive;
         const side=p.x>0?-1:1;
         // Reading the player: aim at the backhand rather than simply away.
@@ -1174,7 +1239,15 @@ const Pickleball=(()=>{
         // a pair crowding the net, otherwise down the middle between them.
         let tactic='';
         if(wall)state.teamPlay.walls++;
-        if(mate&&!practice&&!battle&&!wall&&!cpuHit.overhead&&!attack&&!speedup&&random()<.25+.5*level.read){
+        // A sharp angle: a short dink crosscourt to the sideline that carries on wide of the net post after the bounce,
+        // pulling the player off the court (and opening an around-the-post shot for one who gets out there).
+        if(!practice&&!battle&&!wall&&!attack&&!speedup&&!lob&&!weak&&!cpuHit.overhead&&spin===shots.dink&&short&&s*p.y<11&&
+          random()<.1+.16*level.read){
+          const wing=Math.abs(pl.x)>1.5?-Math.sign(pl.x):random()<.5?-1:1;
+          aim=wing*9.4;depth=4.3+random()*1.2;tactic='angle';
+          if(team===1)state.shotPlay.angles++;
+        }
+        if(mate&&!tactic&&!practice&&!battle&&!wall&&!cpuHit.overhead&&!attack&&!speedup&&random()<.25+.5*level.read){
           const foes=state.players.filter(o=>o.team!==team),fd=o=>-s*o.y;
           const caught=foes.find(o=>fd(o)>10&&fd(o)<18.5),crowding=foes.every(o=>fd(o)<8.6);
           if(caught&&spin!==shots.lob){tactic='feet';aim=clamp(caught.x+(random()-.5),-8.5,8.5);if(spin!==shots.dink)depth=clamp(fd(caught)-1.5,8.5,19);}
@@ -1191,7 +1264,7 @@ const Pickleball=(()=>{
         // Pressure: a hard or well-placed ball, a stretched contact, running and fatigue all cost accuracy, and so do an
         // unanswered heavy ball, a dipping topspin drive and (most of all) a put-away.
         const pressure=practice?0:clamp((1-cpuHit.quality)*.9+(weak?.45:0)+Math.hypot(pl.vx,pl.vy)/runLimit*.35+
-          (1-pl.stamina)*.5+(cpuHit.overhead?-.2:0)+(heat&&!matched&&!weak?.35*heat:0)+(dipping&&!matched?.2:0)+(putaway?.3:0),0,1.9);
+          (1-pl.stamina)*.5+(cpuHit.overhead?-.2:0)+(heat&&!matched&&!weak?.35*heat:0)+(dipping&&!matched?.2:0)+(putaway?.3:0)+(scrambling?.3:0),0,1.9);
         const scatter=level.spread*(.35+pressure)*(spin===shots.dink?.55:1);
         aim+=(random()-.5)*2*scatter;depth+=(random()-.5)*1.8*scatter;
         // Outright mistakes, more likely under pressure: into the net, long, wide, or a pop-up for the player.
@@ -1451,7 +1524,7 @@ const Pickleball=(()=>{
     release:()=>{down.clear();clearShot();pointer=null;diveUntil=0;state.serveMeter=null;
       stick.move[0]=stick.move[1]=stick.aim[0]=stick.aim[1]=0;stick.sprint=false;},shots};
   }
-  return {match,shots,clamp,swingTime,diveTime,chargeTime,assists:Object.keys(assists),levels,styles,scorings,lengths};
+  return {match,shots,clamp,kitchenLine,swingTime,diveTime,chargeTime,assists:Object.keys(assists),levels,styles,scorings,lengths};
 })();
 // Take a court-side view of the same hill mesh and landscape used by Explore.
 let pickleballHillCache;
@@ -1612,6 +1685,8 @@ const PickleballPose=(()=>{
       // A foot never sits further from the hip than the leg reaches: one left behind is drawn in under the body.
       const out=plus(foot,hip[i],-1),far=magnitude(out),most=2.84;
       if(far>most)foot=plus(hip[i],out,most/far);
+      // Volleying at the kitchen line the feet stay behind it (the engine sets anim.guard); depth from the net is -side*p.y-v.
+      if(anim?.guard&&Math.abs(T)<.3)foot=[foot[0],Math.min(foot[1],-side*p.y-(Pickleball.kitchenLine+.42)),foot[2]];
       const knee=bendJoint(hip[i],foot,1.46,1.42,[s*.27,1,0]);
       return [hip[i],knee,foot];
     });
@@ -2361,6 +2436,7 @@ function pickleballCourt(canvas,hill){
     // A hand battle at the net: quick hands, a shorter green window.
     if(b.battle)name=b.battle>1?'Counter · hands battle':'Speed-up · hands battle';
     // Pressure on the ball: a sitter to put away, or a heavy ball that only a perfect reply turns around.
+    if(b.tactic==='angle')name='Sharp angle';
     if(b.sitter)name='Sitter · put it away';
     else if(b.heavy&&name)name='Heavy '+name.charAt(0).toLowerCase()+name.slice(1);
     if(!name)return;

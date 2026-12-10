@@ -103,6 +103,13 @@ estimated items in `site/js/sources.js` when it settles them.
   perfect is no longer a strong reply. A weak AI reply floats up as a sitter (`b.sitter`: gold trail, wider window); a clean drive, slice
   or smash on it is a put-away (`special` 'putaway': faster, less reach for the AI, more misses). The sim reports these counts
   (`state.shotPlay`). Level error rates were lowered by a quarter (club by more) to pay for the person's new edge.
+  Around the post: the AI plays sharp-angle dinks (`tactic` 'angle', shown as "Sharp angle") that carry wide of the post; `runsWide()`
+  sends the person's stance out there (any shot but a lob, `wideReach` extra reach), and `widePoint()`/`aroundPost()` wait for a contact
+  wide enough for the shot to pass outside the post and land in. Lobs: a lob landing 3+ ft behind its taker sets `ball.over`; the AI then
+  decides once (`b.smashSpot`) whether it can get under the ball before it drops to smash height at its backpedal pace, after a reaction
+  delay that grows with the lob's quality (`b.lobQuality`: perfect 1, good .55, poor .15). If not, it retreats behind the bounce, can't
+  volley on the run, and scrambles (a defensive lob back or a weak reply). Kitchen: while a volley is on, `footwork()` sets `anim.guard`
+  and keeps every foot 0.42 ft behind the kitchen line (the shoe tip reaches about 0.3 ft past the foot point); the pose honours it too.
   Player animation: `footwork()` in the engine plants and steps the feet (`p.anim`, drawing only, never affects play) and
   `PickleballPose` builds the rig from it. `p.anim.gaze` is what the head follows (the ball in play), `p.anim.turn` turns
   the whole body (walking back between points, `walkBack()`), and `p.react` is the reaction to the last point. `node tools/pickleball-frames.js [--only shuffle,sprint]` renders frame strips of
