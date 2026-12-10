@@ -114,7 +114,7 @@ function run(Pickleball,assist,level){
       }
     }
   }
-  stats.teamPlay=state.teamPlay;stats.gets=state.gets;stats.shotPlay=state.shotPlay;
+  stats.teamPlay=state.teamPlay;stats.gets=state.gets;stats.shotPlay=state.shotPlay;stats.aiPlan=state.aiPlan;
   return stats;
 }
 
@@ -133,8 +133,9 @@ for(const r of results){
   }
   console.log(`points won ${pct(r.won,r.points)} · rally strokes mean ${mean.toFixed(2)}, median ${rallies[rallies.length>>1]??0}, max ${rallies.at(-1)??0}`);
   if(r.lineCalls)console.log('line reviews (winners on the line, balls just out): '+r.lineCalls.join(', ')+' in '+r.points+' points');
-  if(r.shotPlay)console.log('shot play (opponent heavy, matched your perfect, sitters given, your put-aways, won, lobs over the opponent, opponent angles, your around-the-post): '+
+  if(r.shotPlay)console.log('shot play (opponent heavy, matched your perfect, sitters given, your put-aways, won, lobs over the opponent, opponent angles, your around-the-post, AI tweeners and flicks): '+
     Object.values(r.shotPlay).join(', '));
+  if(r.aiPlan)console.log(`opponent plans (points won/played), ${r.aiPlan.switches} changes: `+Object.entries(r.aiPlan.record).map(([k,v])=>k+' '+v.won+'/'+v.plays).join(', '));
   if(r.gets)console.log('gets (lunges and lob chases): '+Object.entries(r.gets).map(([k,v])=>k+' '+v).join(', '));
   if(r.matches)console.log(`matches won ${r.matchesWon} of ${r.matches} (${scoring}, ${length==='three'?'best of 3':'one game'})`);
   if(r.shots)console.log(`in the zone for ${(100*(r.zoneShots||0)/r.shots).toFixed(1)}% of shots`);

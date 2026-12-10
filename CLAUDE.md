@@ -89,6 +89,14 @@ estimated items in `site/js/sources.js` when it settles them.
   In doubles each team has a man and a woman (`p.figure` 'f' for players 2 and 3: visor, ponytail, skort, narrower shoulders; drawing only).
   `placePlayers()` re-plants the animation's feet under each player at every serve, and the pose never lets a foot sit further from the
   hip than the leg reaches, so legs never stretch.
+  Adaptive opponent: `scoutShot()` keeps decaying counts of the person's shots (side, kind, at the net; `state.scout`, about the last
+  dozen), and `habits()` reads them once six are seen (match mode only). A noticed habit makes a wrong anticipation guess lean the habitual
+  way, a lob habit keeps the net player deeper and quicker to turn, a dink habit gets attacked more, a drive habit gets soft resets, and a
+  net rusher gets lobbed. `gamePlans` (steady, pressure, soft, lobs, backhand, angles) multiply the style's weights; `playStyle(team)`
+  builds the opponents' effective style (the partner keeps its own). `reviewPlan()` after every point records points won per plan
+  (`state.aiPlan.record`) and changes a plan that lost 3 of its last 4 (or, restless, after 7) to the best-scoring other one, how readily
+  set by `adapt` per level; a change or a noticed habit shows as `state.aiNote` (drawn by `aiNote()` near the top). The sim prints the plan
+  record; tests reach it through `engine.scouting`. Scouting carries over between matches in one session.
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
   should win about half its points (see the balance numbers below).
   The Pace setting (`picklePaces`) only scales the renderer's clock, so the engine and these tools are unaffected.
@@ -98,8 +106,19 @@ estimated items in `site/js/sources.js` when it settles them.
   no crossing on a shuffle, split-step); run it after touching the physics, the rules or the animation.
   Gets: `findStance()` offers a lunge (`stance.lunge`) when no set stance is in time: it stops `assists[].lunge` feet short at
   running pace with `lungeArm` extra reach, stays provisional until 0.45 s before contact (a set stance replaces it), and costs a
-  weaker, attackable reply and a short recovery (`p.lungeUntil`). Sprinting back on a lob over the person (`ball.over`) picks a chase
-  stance: the body faces the back fence (`p.chaseUntil`) and the shot is a tweener (low) or flick (`special`, a high deep lob back).
+  weaker, attackable reply and a short recovery (`p.lungeUntil`). Running back on a lob over the person (`ball.over`: landing 1.5+ ft
+  behind them) picks a chase stance when sprinting, when already backing up (`p.vy<-3`), when no set stance is in time, or when the set
+  stance is 5+ ft back (also without assist): the body faces the back fence (`p.chaseUntil`) and the shot is a tweener (low) or flick
+  (`special`, a high deep lob back). The AI runs a bounced lob over it down the same way and plays one too when turned (`trick` in
+  `aiTurn()`, counted in `state.shotPlay.tricks`). Every trick sets `state.trick` {by, kind, at, clean} and signals 'trick'. Drawing
+  only: a gold swoosh along the paddle's path, afterimages (`trickTrail`), a flash with sparks at contact and the name popping up
+  (`trickFx()`). The dialog slows play as a chaser reaches the ball and after the contact (`trickSlowMotion()`), zooms toward a dive or
+  trick while slow (`view.zoom`), and for a clean trick or a diving save runs bullet time once a rally: play freezes for `spinTime` while
+  `orbitCamera()` circles the player (`view.orbit`, painted backdrop, letterbox; the camera never stands where a court corner is behind it).
+  Diving saves and Ernes set `state.trick` too (kind 'dive'/'erne': flash, "DIVING SAVE!"/"ERNE!", and a swoosh from the paddle's real
+  path, `paddleHist`). Anime style on all of them (`animeFx()`, screen space): flickering focus lines toward the player (lighter during
+  a dive's flight and as a chaser reaches the ball, full in bullet time), one inverted impact frame at a clean contact, and a manga
+  burst behind the name.
   After a point the ball keeps going (`deadBall()`: bounces, rolls, the net and fences), and a ball into the net shakes it
   (`state.netHit`, drawn in `net()`). Balance: club/club full about 52%, partial about 48%, off about 58%, rookie/rookie about 51%, pro/pro about 50% (sim seeds 3, 7, 11, 19).
   The scripted player lobs 12% of its deep shots wherever the opponent stands, so lob tuning shows up in these numbers.
@@ -149,6 +168,12 @@ estimated items in `site/js/sources.js` when it settles them.
   pace and every ball sound is panned and distance-filtered by where the ball is (`activitySound(name,level,pan,nearness)`); the crowd
   gasps at dives and gets, groans at long rallies lost, and a dead ball rattles the fence (`'fence'` event). Replays slow further around
   the deciding hit (`replay.keyAt`).
+  Dives: the engine signals 'dive', 'diveLand' (the body touches down) and 'diveSave', and keeps `state.diveAt`, `diveSavedAt`,
+  `diveSavedBy` (drawing and sound only). The dialog runs live slow motion while anyone is in the air (`diveSlowMotion()`, down
+  to 38%, only the clock fed to the engine, like Pace) and jolts on the landing (hit-stop, shake, thud, rumble). The renderer
+  draws a superman layout (both arms ahead), a longer flight with a skip on landing, speed lines, afterimages (`diveFx.trail`,
+  `athlete(...,ghost)`), a dust burst with flying grit and scuff marks that fade over about 3 s (`diveFx.skids`). The crowd
+  leans in during a dive and jumps up for a near-team save (`crowdMood`); replays slow down around a dive too (`replay.diveAt`).
 - Pool life is `site/js/pool-life.js` (`PoolLife.draw`, called from `drawNeighborhoodActivity` in `residents.js` next to the
   pool ripples, so it is in the 3D view and the pickleball scenery). It draws lap swimmers, neighbors chatting in the water,
   inner tubes, a two-player shoot-around at each pool hoop, kids under the splash-pad shower and down the slide, a cannonball
@@ -157,6 +182,16 @@ estimated items in `site/js/sources.js` when it settles them.
   comes from WorldEnv: open about 9:30 to 20:30, empty in rain or snow or with snow on the ground (so auto weather in winter
   keeps it empty), and thinner on cloudy days and in the morning and evening. Placement comes from `amenityModel` (pool rings,
   `poolProps`, chairs, tables); `PoolLife.layout` shows what it derived. Past 230 ft the figures are simplified.
+  The playground is there too (`PoolLife.playground`, called before the activity check): a kid on the belt swing (a pendulum
+  from the top beam) with a parent pushing at the back of each swing, and a kid on an 8-second loop down the slide, round to the
+  ladder, up, across the bridge and down again. The belt swing is drawn only there (not in `amenities.js`), so it hangs still
+  when the activity is off or after hours (about 8:30 to 20:00, no rain or snow falling). Kids wear coats when there is snow
+  cover.
+  Neighbors play doubles on the second court (`PoolLife.courtGame`): a looping timeline of 48 points built from a seeded
+  stream (`buildPoints()`; `PoolLife.courtPoints` to inspect), each a drop serve, a deep return, a third-shot drop, dinks and
+  the odd speed-up, ending in the net, out or a winner, with a dead ball and a walk back to serve. Court frame: u across
+  (0-20 ft), v along (0-44), net at 22. Nobody but the hitter moves faster than 11 ft/s. Same hours as the playground, not
+  with snow cover. Hidden whenever the pickleball game renders its scenery (`hideCourtShell`), so only one game is on at a time.
 - Talking neighbors: personas are in `site/data/neighbors.js` (all fictional), tied to walker groups in `residents.js`
   by their `persona` field; `site/js/neighbors.js` runs the talk panel. Replies come from the artifact's `sample`
   capability (the viewer's Claude) when it is granted, otherwise from the written lines; `?check` never calls Claude.

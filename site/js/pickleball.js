@@ -72,6 +72,19 @@ const Pickleball=(()=>{
     banger:{label:'Banger',dink:.55,drive:1.5,lob:.6,slice:.12,net:.3,speedup:.95},
     dinker:{label:'Dinker',dink:1.5,drive:.7,lob:1.25,slice:.3,net:.95,speedup:.3}
   };
+  // Game plans the opponent tries for itself, on top of its style: multipliers on the style's weights (dink, drive,
+  // lob, net, speedup), how often it picks on the backhand, and how often it plays sharp angles. It keeps a record
+  // of points won under each plan and changes plan when one is losing (sooner for better players, see adapt).
+  const gamePlans={
+    steady:{label:'Steady',note:'settling in, playing it steady'},
+    pressure:{label:'Pressure',note:'turning up the pace',drive:1.35,speedup:1.5,net:1.25,dink:.8},
+    soft:{label:'Soft game',note:'slowing it down with dinks',dink:1.5,drive:.75,speedup:.7,net:1.4},
+    lobs:{label:'Lobs',note:'trying lobs over you',lob:2.2},
+    backhand:{label:'Backhand',note:'picking on your backhand',backhand:.72},
+    angles:{label:'Angles',note:'pulling you wide with angles',angle:2.6}
+  };
+  // How readily each level adapts: reading the person's habits and changing a losing plan.
+  const adapt={rookie:.2,club:.5,pro:.75,elite:.92};
   function match(mode='match',random=Math.random,options={}){
     // Players by index: 0 is the person playing, 1 the opponent; in doubles 2 is the partner and 3 the second
     // opponent. team is index%2 (0 near, 1 far).
@@ -85,11 +98,15 @@ const Pickleball=(()=>{
       serverPlayer:0,serverNumber:doubles?2:1,right:[0,1],
       players:doubles?[player(4,-23,0),player(-4,23,1),player(-4,-23,2),player(4,23,3)]:[player(4,-23,0),player(-4,23,1)],
       ball:null,shot:'drive',power:0,charge:0,returns:0,streak:0,after:0,feedback:'',feedbackTime:0,
-      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},shotPlay:{heavy:0,matched:0,sitters:0,putaways:0,putawayWon:0,lobsOver:0,angles:0,atp:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
+      message:'Serve to begin.',clock:0,events:[],calls:[],gets:{lunge:0,tweener:0,flick:0},shotPlay:{heavy:0,matched:0,sitters:0,putaways:0,putawayWon:0,lobsOver:0,angles:0,atp:0,tricks:0},teamPlay:{middle:0,feet:0,lobOver:0,poach:0,switch:0,battles:0,exchanges:0,battlesWon:0,battlesLost:0,walls:0,called:0,drops:0,earned:0},setup:'',target:null,meter:null,preparePose:null,result:null,
       assist:assists[options.assist]!==undefined?options.assist:'full',serveMeter:null,serveGrade:'',lastFootwork:1,
       level:levels[options.level]?options.level:'club',style:styles[options.style]?options.style:'allcourt',
       scoring:scorings[options.scoring]?options.scoring:'sideout11',length:lengths[options.length]?options.length:'one',
-      games:[0,0],gameServer:0,momentum:0,zone:false,cpuRun:0};
+      games:[0,0],gameServer:0,momentum:0,zone:false,cpuRun:0,
+      // What the opponent has noticed about the person's shots (decaying counts) and the game plan it is on.
+      scout:{left:0,right:0,drive:0,dink:0,lob:0,slice:0,net:0,n:0},
+      aiPlan:{id:'steady',points:0,recent:[],switches:0,record:Object.fromEntries(Object.keys(gamePlans).map(k=>[k,{plays:0,won:0}]))},
+      aiNote:null,noted:{}};
     const mateOf=index=>state.players.find(o=>o.team===index%2&&o.index!==index)?.index??index;
     // Who on a team should take a ball arriving at x: each player covers their half; down the middle (within
     // about a foot of the gap between them) the player with the forehand there takes it.
@@ -202,6 +219,59 @@ const Pickleball=(()=>{
         state.rallyDive==='cpu'?'Opponent diving save':shots>=14?'Long rally':b.hitter===1&&b.special==='erne'?'Opponent Erne':'';
       return label?{label,shots}:null;
     }
+    // Scouting: each of the person's shots adds to decaying counts (about the last dozen shots count).
+    function scoutShot(x,kind,atNet){
+      const sc=state.scout;
+      for(const key in sc)if(key!=='n')sc[key]*=.92;
+      sc[x<0?'left':'right']++;sc[kind]=(sc[kind]??0)+1;if(atNet)sc.net++;sc.n=Math.min(40,sc.n+1);
+    }
+    // The person's habits as the opponent reads them; known once it has seen a few shots.
+    function habits(){
+      const sc=state.scout,sides=sc.left+sc.right||1,all=sc.drive+sc.dink+sc.lob+sc.slice||1;
+      return {known:sc.n>=6&&state.mode==='match',side:(sc.right-sc.left)/sides,lob:sc.lob/all,dink:sc.dink/all,drive:sc.drive/all,net:sc.net/sides};
+    }
+    // The opponents' style with the current plan and what they have read applied (the partner plays its style).
+    function playStyle(team){
+      const base=styles[state.style];
+      if(team!==1||state.mode!=='match')return base;
+      const plan=gamePlans[state.aiPlan.id],h=habits(),read=adapt[state.level]??.5;
+      const watch=(v,from,span)=>h.known?clamp((v-from)/span,0,1)*read:0;
+      const m=key=>plan[key]??1;
+      return {...base,dink:base.dink*m('dink')*(1+.4*watch(h.drive,.55,.3)),drive:base.drive*m('drive'),
+        lob:base.lob*m('lob')*(1+.8*watch(h.net,.45,.4)),slice:base.slice,net:Math.min(.98,base.net*m('net')),
+        speedup:base.speedup*m('speedup')*(1+.6*watch(h.dink,.35,.3)),backhand:plan.backhand??0,angle:plan.angle??1,
+        lobWatch:watch(h.lob,.14,.16)};
+    }
+    // After each point: score the plan, and change it when it is losing (or now and then to test another).
+    function reviewPlan(playerWon){
+      if(state.mode!=='match')return;
+      const ap=state.aiPlan,rate=adapt[state.level]??.5;
+      ap.record[ap.id].plays++;if(!playerWon)ap.record[ap.id].won++;
+      ap.points++;ap.recent.push(!playerWon);if(ap.recent.length>4)ap.recent.shift();
+      const lost=ap.recent.filter(w=>!w).length;
+      const losing=ap.points>=3&&lost>=3,restless=ap.points>=7&&random()<.25*rate;
+      if((losing&&random()<.25+.75*rate)||restless){
+        let next=ap.id,best=-Infinity;
+        for(const [id,r] of Object.entries(ap.record)){
+          if(id===ap.id)continue;
+          const score=(r.won+1)/(r.plays+2)+random()*(.45-.25*rate);
+          if(score>best){best=score;next=id;}
+        }
+        ap.id=next;ap.points=0;ap.recent=[];ap.switches++;
+        state.aiNote={text:(state.players.length>2?'Opponents':'Opponent')+': '+gamePlans[next].note,at:state.clock};
+        return;
+      }
+      // Otherwise, now and then, let the person know a habit has been noticed.
+      const h=habits();
+      if(!h.known||random()>rate)return;
+      const note=Math.abs(h.side)>.45?(h.side>0?'right':'left'):h.lob>.24?'lob':h.dink>.6?'dink':h.drive>.72?'drive':'';
+      if(note&&state.clock-(state.noted[note]??-99)>45){
+        state.noted[note]=state.clock;
+        const who=state.players.length>2?'Opponents are':'Opponent is';
+        state.aiNote={text:who+' '+({right:'reading your shots to the right',left:'reading your shots to the left',lob:'watching for your lob',
+          dink:'ready to attack your dinks',drive:'blocking back your drives'})[note],at:state.clock};
+      }
+    }
     function finish(winner,reason){
       if(state.phase!=='rally')return;
       state.highlight=highlightOf(winner===0);
@@ -217,6 +287,7 @@ const Pickleball=(()=>{
       if(state.ball?.battle)state.teamPlay[winner?'battlesLost':'battlesWon']++;
 
       const playerWon=winner===0,format=scorings[state.scoring];
+      reviewPlan(playerWon);
       // Momentum: winning rallies builds it, losing one costs a lot. The opponent's run counts rallies won.
       let enteredZone=false;
       if(playerWon){state.cpuRun=0;enteredZone=shiftMomentum(.08);}
@@ -286,7 +357,7 @@ const Pickleball=(()=>{
       state.ball.owner=stroke===0||state.players.length===2?ownerOf(1-hitter,stroke===0?-from.x:x):firstToBall(1-hitter,state.ball);
       if(stroke>0)announce(state.ball);
       // A lob that lands well behind the person: one they would have to turn and run down.
-      if(hitter===1&&shot.label==='Lob'&&y<state.players[0].y-3)state.ball.over=true;
+      if(hitter===1&&shot.label==='Lob'&&y<state.players[0].y-1.5)state.ball.over=true;
       // The same for the AI: a lob landing well behind the player it is meant for goes over their head.
       const taker=state.players[state.ball.owner];
       if(hitter!==1&&shot.label==='Lob'&&taker&&y>taker.y+3)state.ball.over=true;
@@ -485,7 +556,9 @@ const Pickleball=(()=>{
       // any shot but a lob, once the player is on that side; standing outside the sideline with Drive still waits for one.
       const waitWide=wideIntent(p)||intent.shot!=='lob'&&runsWide(p,ball,help);
       const immediate=shotContact(p,ball,-1,intent.shot);
-      if((ball.bounces||ball.stroke>=2)&&immediate&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
+      // Already running back after a lob that went over: keep running with it for the tweener or flick.
+      const runningBack=ball.over&&ball.kind==='lob'&&Boolean(ball.bounces)&&ball.vy<-2&&p.vy<-3;
+      if((ball.bounces||ball.stroke>=2)&&immediate&&!runningBack&&(immediate.quality>.40||!ball.bounces)&&(!waitWide||widePoint(p,ball)))
         return {x:p.x,y:p.y,hand,wide:waitWide};
       const b={...ball};
       let best=null,cost=Infinity,wide=null,wideCost=Infinity,last=-1,chase=null,chaseCost=Infinity;
@@ -518,10 +591,10 @@ const Pickleball=(()=>{
         }
         // Chasing a lob that has bounced behind the player: run back with the ball, net behind you, and play it
         // facing the back fence. Low, it goes between the legs (a tweener); higher, a wrist flick over the shoulder.
-        if(!waitWide&&b.kind==='lob'&&b.bounces&&b.vy<-2&&b.y<-13&&b.z>.5&&b.z<4.3){
+        if(!waitWide&&b.kind==='lob'&&b.bounces&&b.vy<-2&&b.y<-11&&b.z>.45&&b.z<4.5){
           const flick=b.z>=2.3,x=clamp(b.x+(flick?hand*1.15:0),-13,13),y=clamp(b.y+(flick?.45:.6),-26.5,-2);
           const d=Math.hypot(x-p.x,y-p.y),value=d+t*2;
-          if(d<=help.reach+3&&d<=(t+.09)*help.speed*1.08&&value<chaseCost){chase={x,y,hand,chase:true};chaseCost=value;}
+          if(d<=help.reach+3.5&&d<=(t+.09)*help.speed*1.1&&value<chaseCost){chase={x,y,hand,chase:true};chaseCost=value;}
         }
         advance(b,step);
         if(b.z<=radius&&b.vz<0){
@@ -536,8 +609,9 @@ const Pickleball=(()=>{
       lunge=lunge?.spot??null;
       // Waiting for an around-the-post ball: keep waiting unless an ordinary contact is about to be the last.
       if(waitWide)return wide??(last<.3?best:null);
-      // Sprinting back after a lob over your head plays the tweener or flick (only then: it is your choice).
-      if(chase&&ball.over&&(down.has('shift')||stick.sprint))return chase;
+      // Running back after a lob over your head plays the tweener or flick: when sprinting, when already running
+      // back, when no set stance is in time, or when the set stance would mean backing up five feet or more.
+      if(chase&&ball.over&&(down.has('shift')||stick.sprint||runningBack||!best||best.y<p.y-5))return chase;
       return best??lunge;
     }
     function strikeTime(player,ball,position,speed=15,horizon=.84){
@@ -710,8 +784,10 @@ const Pickleball=(()=>{
       }
       if(special==='drop'&&state.players.length>2&&b.stroke===1)state.teamPlay.drops++;
       const lunged=stance.lunge&&!special;
+      scoutShot(x,shot===shots.dink?'dink':shot===shots.lob||special==='tweener'||special==='flick'?'lob':shot===shots.slice?'slice':'drive',p.y>-10);
       launch(0,b,[x,y],special==='tweener'||special==='flick'?{...shots.lob,spin}:spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
-      if(special==='tweener'||special==='flick'){p.strokePose.kind=special;state.rallyTrick=special;p.chaseUntil=state.clock+swingTime+.15;}
+      if(special==='tweener'||special==='flick'){p.strokePose.kind=special;state.rallyTrick=special;p.chaseUntil=state.clock+swingTime+.15;
+        state.trick={by:p.index??0,kind:special,at:state.clock,clean};signal('trick');}
       // After a lunge the player needs a moment to push back up off the long step.
       if(lunged)p.lungeUntil=state.clock+.55;
       if(lunged||special==='tweener'||special==='flick')state.gets[lunged?'lunge':special]++;
@@ -787,7 +863,7 @@ const Pickleball=(()=>{
       }
       if(!option)return false;
       b.diveAttempted=true;
-      p.dive=option;p.swing=0;
+      p.dive=option;p.swing=0;state.diveAt=state.clock;
       if(p===state.players[0]){
         pointer=null;diveUntil=0;clearShot();
         state.message='Diving for the ball…';
@@ -810,7 +886,7 @@ const Pickleball=(()=>{
           const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy);
           if(d>6.4||d<.8)return false;
           b.diveAttempted=true;
-          p.dive={age:0,x:dx/d,y:dy/d,saved:false,erne:true,scale:clamp(d/4.05,.6,1.6)};p.swing=0;
+          p.dive={age:0,x:dx/d,y:dy/d,saved:false,erne:true,scale:clamp(d/4.05,.6,1.6)};p.swing=0;state.diveAt=state.clock;
           pointer=null;diveUntil=0;clearShot();
           state.message='Erne! Leaping around the kitchen…';
           signal('dive');
@@ -820,8 +896,11 @@ const Pickleball=(()=>{
       return false;
     }
     function diveStep(p,dt,side){
-      const dive=p.dive;
+      const dive=p.dive,before=dive.age;
       dive.age+=dt;
+      // The body hits the court (drawing and sound only: 'diveLand').
+      const touch=dive.erne?.55:.42;
+      if(before<touch&&dive.age>=touch)signal('diveLand');
       const speed=19*(dive.scale??1)*Math.max(0,1-dive.age/.49)**1.3;
       p.vx=dive.x*speed;p.vy=dive.y*speed;
       moveOnCourt(p,dt,side,p.volleyUntil>state.clock);
@@ -838,7 +917,8 @@ const Pickleball=(()=>{
         const flight=Math.max(.42,safeFlight(b,x,y,.12,shots.drive.spin),flightTime(b,x,y,shots.drive,1)*.8);
         launch(hitter,b,[x,y],shots.drive,1,b.stroke+1,flight,p.index);
         state.ball.replyQuality='weak';state.ball.special='erne';
-        p.dive.saved=true;
+        p.dive.saved=true;state.diveSavedAt=state.clock;state.diveSavedBy=hitter;
+        state.trick={by:p.index,kind:'erne',at:state.clock,clean:true};signal('diveSave');
         state.returns++;state.streak++;
         state.feedback='Erne!';state.feedbackTime=state.clock+1.3;
         state.message='Erne! Put away from outside the post.';
@@ -851,6 +931,9 @@ const Pickleball=(()=>{
       launch(hitter,b,[x,y],shots.lob,.40,b.stroke+1,flight,p.index);
       if(hitter===0)state.ball.replyQuality='attack';
       p.dive.saved=true;state.rallyDive=hitter===0?'player':'cpu';
+      state.diveSavedAt=state.clock;state.diveSavedBy=hitter;
+      // Drawn like a trick shot: flash, swoosh and the name over the player (state.trick is drawing only).
+      state.trick={by:p.index,kind:'dive',at:state.clock,clean:true};signal('diveSave');
       if(hitter===0){state.returns++;state.streak++;}
       state.feedback=hitter===0?'Diving save':'Opponent diving save';state.feedbackTime=state.clock+1.25;
       state.message=hitter===0?'Lob saved. Recover for an attacking reply.':'Opponent saves it with a lob.';
@@ -1114,7 +1197,7 @@ const Pickleball=(()=>{
     // (+1 far, -1 near); depths are measured from the net on its own side. Returns true when it hit the ball.
     function aiTurn(pl,dt){
       const b=state.ball,team=pl.team,s=team?1:-1,plan=pl.plan;
-      const practice=state.mode==='practice',level=levels[state.level],style=styles[state.style];
+      const practice=state.mode==='practice',level=levels[state.level],style=playStyle(team);
       const receiving=b.hitter!==team;
       // A partner gives way when the player has a shot under way.
       const takes=receiving&&b.owner===pl.index&&!(team===0&&(intent||stance));
@@ -1130,17 +1213,19 @@ const Pickleball=(()=>{
       const sloppy=mate&&!practice?Math.max(level.error*(team&&state.level==='rookie'?rookieDoublesError:doublesError[team]),doublesErrorFloor[team])/level.error:1;
       // A lob over its head: turning to chase it takes a moment longer (in singles; in doubles the partner reads it too).
       const overHead=receiving&&b.over&&!b.bounces&&!practice;
-      const reacting=receiving&&(practice||shotClock>level.react*(mate&&b.kind==='lob'?.5:atNet?.6:1)+(overHead&&!mate?.18:0));
+      const reacting=receiving&&(practice||shotClock>level.react*(mate&&b.kind==='lob'?.5:atNet?.6:1)+(overHead&&!mate?.18*(1-.6*(style.lobWatch??0)):0));
       // Between shots it recovers to the baseline area, or to the kitchen line when its plan says so.
       // In doubles a player not heading to the net stays near the baseline rather than in mid-court.
-      const recoveryDepth=practice?14.5:plan.net?7.75:mate?clamp(s*pl.y,16,19.5):clamp(s*pl.y,11.5,17);
+      const recoveryDepth=practice?14.5:plan.net?7.75+1.5*(style.lobWatch??0):mate?clamp(s*pl.y,16,19.5):clamp(s*pl.y,11.5,17);
       const incomingDepth=reacting&&takes?clamp(s*b.land[1]+1.55,3.2,25):recoveryDepth;
       // Anticipation: as the player winds up, the opponent leans and steps toward the side it reads from the
       // aim. Better players read it right more often; a wrong guess leaves the other side open.
       if(!practice&&team===1&&b.hitter===1&&b.owner===0&&stance&&state.target&&stance.contactAt-state.clock<.42&&plan.guessFor!==b){
         plan.guessFor=b;
         const toward=Math.sign(state.target[0]-clamp(p.x*.23,-2.4,2.4))||1;
-        plan.guess=(random()<.35+level.read*.55?toward:-toward)*(.55+.75*level.read);
+        // A wrong read leans the wrong way, unless it has noticed a habit: then it leans the way the person usually goes.
+        const h=habits(),habit=h.known&&Math.abs(h.side)>.3&&random()<.3+.7*(adapt[state.level]??.5)?Math.sign(h.side):0;
+        plan.guess=(random()<.35+level.read*.55?toward:habit||-toward)*(.55+.75*level.read);
       }
       if(reacting)plan.guess=0;
       // In doubles each player covers its half (the side of its partner it stands on). The pair moves together,
@@ -1173,6 +1258,11 @@ const Pickleball=(()=>{
       if(mate&&reacting&&takes&&!b.smashSpot){
         const meet=interceptAt(pl,b,s,(practice?15.4:level.run)*.9,level.reach+doublesReach);
         if(meet){incomingX=meet[0];chaseDepth=meet[1];}
+      }
+      // A lob that got over it and bounced away: run back with the ball, facing the back fence, to play a tweener or
+      // a flick (or a scrambled lob) just after it passes.
+      if(!practice&&b.over&&b.bounces&&takes&&reacting&&s*b.vy>2&&!pl.dive&&!b.overheld){
+        incomingX=clamp(b.x+b.vx*.1,-11.8,11.8);chaseDepth=clamp(s*b.y+.5,3,26.5);pl.chaseUntil=state.clock+.3;
       }
       // Running back for a lob over its head is slower than running forward or across.
       const runLimit=(practice?15.4:level.run)*(.85+.15*pl.stamina)*(overHead&&s*pl.vy>0?.66:1);
@@ -1208,7 +1298,9 @@ const Pickleball=(()=>{
         if(matched&&team===1)state.shotPlay.matched++;
         // Scrambling back for a lob that went over its head: a defensive lob back or a weak, floating reply.
         const scrambling=!practice&&b.over&&Boolean(b.bounces)&&!cpuHit.overhead;
-        const lobBack=scrambling&&random()<.5;
+        // Turned and running with the ball, it plays a tweener (low) or a squash flick (higher) back high and deep.
+        const trick=scrambling&&state.clock<(pl.chaseUntil??-9)&&s*b.y>s*pl.y-.8&&b.z<4.5&&random()<.55+.35*level.read?(b.z>=2.3?'flick':'tweener'):'';
+        const lobBack=scrambling&&(Boolean(trick)||random()<.5);
         if(scrambling&&team===1)state.shotPlay.lobsOver++;
         const weak=(b.replyQuality==='weak'&&!wall&&!matched)||scrambling&&!lobBack,strong=b.replyQuality==='strong'&&!scrambling;
         // fore: the direction of the target player's forehand in court x (near players face +y).
@@ -1230,7 +1322,7 @@ const Pickleball=(()=>{
           !strong&&s*p.y<-14&&random()<.35*style.dink?shots.dink:random()<style.slice?shots.slice:shots.drive;
         const side=p.x>0?-1:1;
         // Reading the player: aim at the backhand rather than simply away.
-        const backhand=!practice&&random()<level.read*.4;
+        const backhand=!practice&&random()<Math.max(level.read*.4,(style.backhand??0)*(.5+.5*level.read));
         let aim=battleShot==='punch'?clamp(hitter.x+(random()-.5)*2,-8.5,8.5):battleShot==='counter'?clamp(p.x+.4*fore,-8,8):battleShot==='block'?clamp((random()-.5)*6,-6,6):speedup?clamp(p.x+.9*fore,-8,8):attack?side*(practice?6:Math.min(8.5,level.width+1))+(random()-.5)*.65:
           weak?clamp(p.x*.62+(random()-.5)*3,-5.8,5.8):
           strong?(practice?side*4.2:side*level.width)+(random()-.5)*1.6:
@@ -1246,7 +1338,7 @@ const Pickleball=(()=>{
         // A sharp angle: a short dink crosscourt to the sideline that carries on wide of the net post after the bounce,
         // pulling the player off the court (and opening an around-the-post shot for one who gets out there).
         if(!practice&&!battle&&!wall&&!attack&&!speedup&&!lob&&!weak&&!cpuHit.overhead&&spin===shots.dink&&short&&s*p.y<11&&
-          random()<.1+.16*level.read){
+          random()<(.1+.16*level.read)*(style.angle??1)){
           const wing=Math.abs(pl.x)>1.5?-Math.sign(pl.x):random()<.5?-1:1;
           aim=wing*9.4;depth=4.3+random()*1.2;tactic='angle';
           if(team===1)state.shotPlay.angles++;
@@ -1294,6 +1386,11 @@ const Pickleball=(()=>{
             Math.max(natural,clear);
           launch(team,b,[aim,depth],shotType,power,b.stroke+1,flight,pl.index);
           if(mistake==='popup')state.ball.kind='lob';
+          if(trick){
+            pl.strokePose.kind=trick;pl.chaseUntil=state.clock+.4;state.shotPlay.tricks++;
+            state.trick={by:pl.index,kind:trick,at:state.clock,clean:!mistake};signal('trick');
+            if(team===0&&!mistake)state.rallyTrick=trick;
+          }
           if(heavy&&!mistake)state.ball.heavy=heavy;
           // A weak reply floats up: a sitter for the other side to put away.
           if(weak&&!mistake&&!tight){state.ball.sitter=true;if(team===1)state.shotPlay.sitters++;}
@@ -1388,6 +1485,10 @@ const Pickleball=(()=>{
           const hand=strike.contact[0]<p.x?-1:1;
           if(!stance)stance={manual:true};
           Object.assign(stance,{x:p.x,y:p.y,hand,contactAt:strike.at,lastAt:strike.last});
+          // Running back after a lob over your head, with the contact behind you: a tweener or a flick.
+          const [,cy,cz]=strike.contact;
+          stance.chase=Boolean(b.over&&b.kind==='lob'&&b.bounces&&b.vy<-2&&p.vy<-3&&!strike.overhead&&cy<-11&&cz>.45&&cz<4.5);
+          if(stance.chase)p.chaseUntil=Infinity;
           prepare(strike);
         }
       }else if(intent&&help&&stance?.lunge&&state.clock<stance.contactAt-.45){
@@ -1527,6 +1628,8 @@ const Pickleball=(()=>{
     newMatch:()=>{Object.assign(state,{score:[0,0],games:[0,0],server:0,gameServer:0,phase:'point',after:1,momentum:0,zone:false,cpuRun:0,
       serverPlayer:0,serverNumber:state.players.length>2?2:1,right:[0,1]});},
     // For tools/pickleball-shots.js: the flight model, so tests can launch balls and check the physics.
+    // For tools/pickleball-shots.js: the opponent's scouting and game plans.
+    scouting:{shot:scoutShot,habits,review:reviewPlan,playStyle},
     physics:{launch,advance,bounce,safeFlight,netHeight,gOf,radius},setStyle:name=>{if(styles[name])state.style=name;},
     release:()=>{down.clear();clearShot();pointer=null;diveUntil=0;state.serveMeter=null;
       stick.move[0]=stick.move[1]=stick.aim[0]=stick.aim[1]=0;stick.sprint=false;},shots};
@@ -1827,6 +1930,8 @@ const PickleballPose=(()=>{
     let support=blend([-.76,.57,3.37],
       swing?.kind==='smash'?blend(pointAt,[-.64,.73,3.4],follow):serving?[-.42,1.08,2.38]:[-.93,handSide===1?.82:-.39,3.58-bend*.43],
       serving&&!active?1:weight);
+    // Mid-dive both arms stretch out ahead, superman style.
+    if(p.dive&&!p.dive.erne){const d=[side*p.dive.x,side*p.dive.y];support=[d[0]*1.5-.35,d[1]*1.3,3.55];}
     if(calm||won||lost){
       support=blend(support,[-.66,.05,2.45],calm*(1-won)*(1-lost));
       support=blend(support,react?.final?[-.55,.3,5.5]:[-.82,.45,3.2],won);
@@ -1863,8 +1968,10 @@ function pickleballCourt(canvas,scenery){
   let cam=pickleCameras.classic,camName='classic',hx=W/2,pan=0,pixelRatio=0,bg=null;
   const backgrounds=new Map();
   let sin=Math.sin(cam.pitch),cos=Math.cos(cam.pitch),yawSin=0,yawCos=1;
+  // name: a preset, or a camera object (the bullet-time orbit, drawn as 'orbit').
   function useCamera(name){
-    cam=pickleCameras[name]??pickleCameras.classic;camName=name;
+    const custom=typeof name==='object';
+    cam=custom?name:pickleCameras[name]??pickleCameras.classic;camName=custom?'orbit':name;
     sin=Math.sin(cam.pitch);cos=Math.cos(cam.pitch);yawSin=Math.sin(cam.yaw);yawCos=Math.cos(cam.yaw);
   }
   // Distance in front of the camera, used to paint far things first.
@@ -1896,14 +2003,21 @@ function pickleballCourt(canvas,scenery){
     c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);
     c.strokeStyle=color;c.lineWidth=width;c.stroke();
   }
+  // Clipped to just in front of the camera (the orbit camera can stand on the paving inside the court's pad).
   function courtQuad(c,x0,y0,x1,y1,color){
-    shape(c,[project(x0,y0),project(x1,y0),project(x1,y1),project(x0,y1)],color);
+    const corners=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],near=.6,out=[];
+    corners.forEach((a,i)=>{
+      const b=corners[(i+1)%4],da=depth(...a),db=depth(...b);
+      if(da>=near)out.push(a);
+      if((da>=near)!==(db>=near)){const t=(near-da)/(db-da);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}
+    });
+    if(out.length>2)shape(c,out.map(([x,y])=>project(x,y)),color);
   }
   function drawBackground(canvas){
     const c=canvas.getContext('2d'),BW=W+2*margin;
     c.setTransform(pixelRatio,0,0,pixelRatio,0,0);
     // With the 3D scenery behind it, this layer is only the court and its fences; otherwise it paints a stand-in.
-    if(!scenery||sceneryFailed){
+    if(!scenery||sceneryFailed||camName==='orbit'){
       const sky=c.createLinearGradient(0,0,0,260);
       sky.addColorStop(0,'#81acd0');sky.addColorStop(.64,'#c4dde6');sky.addColorStop(1,'#eff0d9');
       c.fillStyle=sky;c.fillRect(0,0,BW,H);
@@ -1928,6 +2042,9 @@ function pickleballCourt(canvas,scenery){
         }
       }
       courtQuad(c,...pad,'#748d78');
+      // The bullet-time orbit paints this stand-in even with the 3D scenery: after dark, a night sky over it.
+      const night=camName==='orbit'?WorldEnv.get().night:0;
+      if(night>.05){c.fillStyle='rgba(12,22,44,'+(.55*night).toFixed(3)+')';c.fillRect(0,0,BW,H);}
     }
     // With the scenery, the paving around the court is the 3D map's own; this court lies over its twin there.
     const acrylic=c.createLinearGradient(0,172,0,H);
@@ -1938,6 +2055,7 @@ function pickleballCourt(canvas,scenery){
     courtQuad(c,-10,-7,10,7,kitchen);
     for(let i=0;i<3900;i++){
       const x=rand(i*2+101)*33-16.5,y=rand(i*2+102)*57-29;
+      if(depth(x,y)<.6)continue;
       const [px,py,d]=project(x,y);
       c.fillStyle=i%4===0?'#112d3c24':'#f5fff41f';
       c.fillRect(px,py,Math.max(.4,d*.030),Math.max(.35,d*.018));
@@ -2017,30 +2135,53 @@ function pickleballCourt(canvas,scenery){
     return tints.get(key);
   }
   const skins=[['#bf8761','#955f45'],['#98674e','#744c3d'],['#8a5a3c','#6b432c'],['#d3a07c','#a8775a']];
-  function athlete(p,near,clock,prep){
+  // ghost: an afterimage of a diving player (no shadow, dust or speed lines).
+  function athlete(p,near,clock,prep,ghost=false){
     const {x,y,dive}=p,side=near?1:-1,index=p.index??(near?0:1);
     const pose=PickleballPose.sample(p,side,clock,prep);
     const lean=dive?Math.min(1,dive.age/.17,Math.max(0,(Pickleball.diveTime-dive.age)/.31)):0;
     const angle=lean*(dive?.erne?.38:1.48),tip=Math.sin(angle),upright=Math.cos(angle);
-    const lift=dive?Math.sin(Math.PI*Math.min(1,dive.age/.44))*(dive.erne?2.1:1.22):0;
-    function point([u,v,z]){
-      if(!dive)return project(x+side*u,y+side*v,z);
+    // A dive flies until the body touches down, then skips once off the court before it slides.
+    const touch=dive?.erne?.55:.42,landed=dive?dive.age-touch:-1;
+    const lift=dive?Math.sin(Math.PI*Math.min(1,dive.age/touch))*(dive.erne?2.1:1.6)+
+      (landed>0&&landed<.18&&!dive.erne?Math.sin(Math.PI*landed/.18)*.3:0):0;
+    function world([u,v,z]){
+      if(!dive)return [x+side*u,y+side*v,z];
       const along=z-2.65,shift=along*tip;
-      return project(x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*(dive.erne?.4:1.88)+lift));
+      return [x+side*u+dive.x*shift,y+side*v+dive.y*shift,Math.max(.12,2.65+along*upright-lean*(dive.erne?.4:1.88)+lift)];
     }
+    const point=q=>project(...world(q));
     const [px,py,k]=project(x,y,0);
     const kit=kits[index],[skin,skinShade]=skins[index];
-    // A soft shadow: a wide faint one and a darker core under the feet.
-    ellipse(g,px+k*.57,py+k*.14,k*(1.2+lean*.7),k*.27,'#12363e2e',-.14);
-    ellipse(g,px+k*.35,py+k*.08,k*(.78+lean*.6),k*.16,'#12363e4a',-.14);
-    // Dust where a dive lands: a few puffs that spread and fade behind the sliding body.
-    if(dive){
-      const landed=dive.age-(dive.erne?.55:.42);
-      if(landed>0&&landed<.5){
-        const fade=1-landed/.5,grow=.4+landed*2.4;
-        for(const [i,[ox,oy]] of [[-.7,-.3],[.6,-.5],[-.2,-.9],[.9,.1]].entries()){
-          const [dx,dy,dk]=project(x-dive.x*(.6+i*.25)+ox*grow*.6,y-dive.y*(.6+i*.25)+oy*grow*.4,.1);
-          ellipse(g,dx,dy,dk*.32*grow,dk*.14*grow,'rgba(214,206,182,'+(.42*fade)+')');
+    if(!ghost){
+      // A soft shadow: a wide faint one and a darker core under the feet.
+      ellipse(g,px+k*.57,py+k*.14,k*(1.2+lean*.7),k*.27,'#12363e2e',-.14);
+      ellipse(g,px+k*.35,py+k*.08,k*(.78+lean*.6),k*.16,'#12363e4a',-.14);
+    }
+    if(dive&&!ghost){
+      // Speed lines trail the body while it flies.
+      if(landed<0&&dive.age>.06){
+        const fade=Math.min(1,(dive.age-.06)/.08)*Math.min(1,-landed/.08);
+        for(const [i,z] of [1.1,1.9,2.7,3.5].entries()){
+          const a=world([(i%2?.25:-.25),0,z]),len=1.6+i%2*.9;
+          const b=[a[0]-dive.x*len,a[1]-dive.y*len,a[2]];
+          const pa=project(a[0]-dive.x*.7,a[1]-dive.y*.7,a[2]),pb=project(...b);
+          line(g,pa,pb,'rgba(255,255,255,'+(.55*fade)+')',Math.max(1,pa[2]*.07));
+        }
+      }
+      // Touchdown: a burst of court dust behind the sliding body, and grit spraying ahead of it.
+      if(landed>0&&landed<.7){
+        const fade=1-landed/.7,grow=.5+landed*3;
+        for(const [i,[ox,oy]] of [[-.7,-.3],[.6,-.5],[-.2,-.9],[.9,.1],[-1,.4],[1.1,-.2],[.1,.8]].entries()){
+          const [dx,dy,dk]=project(x-dive.x*(.4+i*.22)+ox*grow*.7,y-dive.y*(.4+i*.22)+oy*grow*.5,.1+landed*.5*(i%3));
+          ellipse(g,dx,dy,dk*.38*grow,dk*.17*grow,'rgba(222,214,190,'+(.5*fade)+')');
+        }
+        if(landed<.4)for(let i=0;i<9;i++){
+          const a=(i/9-.5)*1.4,cx=Math.cos(a),sx=Math.sin(a),run=2.2+landed*9*(1+i%3*.25);
+          const fx=dive.x*cx-dive.y*sx,fy=dive.y*cx+dive.x*sx,h=landed*(4.2+i%4)-16*landed*landed;
+          if(h<0)continue;
+          const [gx,gy,gk]=project(x+fx*run,y+fy*run,h+.1);
+          ellipse(g,gx,gy,gk*.06,gk*.05,'rgba(240,234,214,'+(1-landed/.4)+')');
         }
       }
     }
@@ -2111,6 +2252,47 @@ function pickleballCourt(canvas,scenery){
             prep?PickleballPose.sample(p,side,back,{...prep,secondsLeft:prep.secondsLeft+i*.018}):null;
           if(earlier)paddleFace(1,'rgba(226,246,212,'+(.32-i*.08)+')',earlier);
         }
+      }
+      // Tweener or flick: a glowing swoosh along the paddle's path through the swing and follow-through.
+      // The paddle's real path (a dive carries the whole body, so earlier poses alone would miss it).
+      if(!ghost){
+        let hist=paddleHist.get(index);
+        if(!hist||clock<(hist.at(-1)?.t??-9))paddleHist.set(index,hist=[]);
+        if(hist.at(-1)?.t!==clock)hist.push({t:clock,a:world(offset(pose.paddle,.5,0)),b:world(offset(pose.paddle,-.42,0))});
+        while(hist.length&&hist[0].t<clock-.3)hist.shift();
+      }
+      const savedAt=lastState?.diveSavedAt??-9,diveSwing=!ghost&&dive?.saved&&clock-savedAt>=0&&clock-savedAt<.42;
+      if(diveSwing){
+        const hist=paddleHist.get(index).filter(h=>h.t>=savedAt-.12),fade=clamp(1-(clock-savedAt-.2)/.22,0,1);
+        g.save();g.globalCompositeOperation='lighter';
+        for(let i=1;i<hist.length;i++){
+          const w=i/hist.length,[a0,a1,b0,b1]=[hist[i-1].a,hist[i-1].b,hist[i].a,hist[i].b].map(q=>project(...q));
+          g.fillStyle='rgba(255,214,96,'+(.72*w*fade).toFixed(3)+')';
+          g.beginPath();g.moveTo(a0[0],a0[1]);g.lineTo(b0[0],b0[1]);g.lineTo(b1[0],b1[1]);g.lineTo(a1[0],a1[1]);g.closePath();g.fill();
+          line(g,a0,b0,'rgba(255,250,224,'+(.95*w*fade).toFixed(3)+')',Math.max(1.2,k*.1*w));
+        }
+        g.restore();
+      }
+      const trickSwing=stroke&&(stroke.kind==='tweener'||stroke.kind==='flick')&&since>=0&&since<.42&&!ghost;
+      const trickPrep=!ghost&&(prep?.kind==='tweener'||prep?.kind==='flick')&&prep.secondsLeft!==undefined&&prep.secondsLeft<.2;
+      if(trickSwing||trickPrep){
+        const tips=[];
+        for(let i=0;i<=14;i++){
+          const back=clock-i*.02;
+          const earlier=trickSwing&&back>=stroke.at?(i?PickleballPose.sample(p,side,back,null):pose):
+            prep?PickleballPose.sample(p,side,back,{...prep,secondsLeft:prep.secondsLeft+i*.02}):null;
+          if(!earlier)break;
+          tips.push([point(offset(earlier.paddle,.5,0,earlier)),point(offset(earlier.paddle,-.42,0,earlier))]);
+        }
+        const fade=trickSwing?clamp(1-(since-.22)/.2,0,1):1-prep.secondsLeft/.2;
+        g.save();g.globalCompositeOperation='lighter';
+        for(let i=tips.length-1;i>0;i--){
+          const [a0,a1]=tips[i],[b0,b1]=tips[i-1],w=1-i/tips.length;
+          g.fillStyle='rgba(255,214,96,'+(.72*w*fade).toFixed(3)+')';
+          g.beginPath();g.moveTo(a0[0],a0[1]);g.lineTo(b0[0],b0[1]);g.lineTo(b1[0],b1[1]);g.lineTo(a1[0],a1[1]);g.closePath();g.fill();
+          line(g,a0,b0,'rgba(255,250,224,'+(.95*w*fade).toFixed(3)+')',Math.max(1.2,k*.1*w));
+        }
+        g.restore();
       }
       // The grip, wrapped in the team colour, then the face inside a dark edge guard with a lighter sweet spot.
       capsule(pose.arms[1][2],offset(pose.paddle,-.46,0),.1,.09,kit[2],.2);
@@ -2224,7 +2406,7 @@ function pickleballCourt(canvas,scenery){
   // Screen boxes around the fans behind the far fence: the background leaves its fence out of them and the fence
   // is drawn there again over the fans, so they stand behind it.
   function fanBoxes(){
-    if(cam.yaw)return [];
+    if(cam.yaw||camName==='orbit')return [];
     return fans.filter(f=>!f.seat).map(f=>{
       const a=project(f.x-1.6,f.y,-.2),b=project(f.x+1.6,f.y,7.9);
       return [Math.floor(Math.min(a[0],b[0])),Math.floor(Math.min(a[1],b[1])),Math.ceil(Math.abs(b[0]-a[0]))+1,Math.ceil(Math.abs(a[1]-b[1]))+1];
@@ -2240,6 +2422,15 @@ function pickleballCourt(canvas,scenery){
       if(!r.playerWon&&long)return {kind:'groan',since,span:2.4};
       if(r.playerWon)return {kind:'clap',since,span:long?2.6:1.5,some:!long};
     }
+    // Dives: everyone leans in with hands to their faces, then jumps up for a diving save by the near team.
+    const saved=state.clock-(state.diveSavedAt??-9);
+    if(state.phase==='rally'&&saved>=0&&saved<1.8)return state.diveSavedBy===0?{kind:'cheer',since:saved,span:1.8}:{kind:'clap',since:saved,span:1.5};
+    // A tweener or flick: "ooh" as it is played, then a cheer (near team) or applause if it was clean.
+    const tricked=state.clock-(state.trick?.at??-9);
+    if(state.phase==='rally'&&tricked>=0&&tricked<1.6)
+      return !state.trick.clean||tricked<.35?{kind:'ooh',since:tricked,span:1.6}:state.trick.by%2===0?{kind:'cheer',since:tricked-.35,span:1.25}:{kind:'clap',since:tricked-.35,span:1.25};
+    const diving=state.clock-(state.diveAt??-9);
+    if(state.phase==='rally'&&diving>=0&&diving<1.1)return {kind:'ooh',since:diving,span:1.1};
     const land=state.landing;
     if(state.phase==='rally'&&land?.close&&state.clock-land.at<1.2)return {kind:'ooh',since:state.clock-land.at,span:1.2};
     if(state.phase==='rally'&&(state.ball?.stroke??0)>=10)return {kind:'tense',since:9,span:99};
@@ -2413,15 +2604,42 @@ function pickleballCourt(canvas,scenery){
     try{return scenery.view(camName,cam,W+2*margin,now,calm);}
     catch(error){console.warn('Court scenery unavailable',error);sceneryFailed=true;backgrounds.clear();return null;}
   }
+  const diveFx={trail:new Map(),skids:[],clock:-1},trickTrail=new Map(),paddleHist=new Map();
+  let orbitBg=null;
+  // Bullet time: a camera that circles a player frozen at a trick shot or a diving save, from behind them round
+  // toward the sideline they are nearer, pushing in as it goes. o: {by, u (0 to 1), low (a dive: aim lower)}.
+  // It never stands where any corner of the court would be behind it, so the court always draws whole.
+  function orbitCamera(state,o){
+    const p=state.players[o.by],team=p.team??o.by%2,back=team===0?-1:1,turn=Math.sign(p.x)||(team===0?1:-1);
+    const e=clamp(o.u,0,1),ease=e*e*(3-2*e),theta=(-.3+1.6*ease)*turn;
+    const dir=[Math.sin(theta),back*Math.cos(theta)],h=6.8-2.6*ease,fz=o.low?1.4:2.9;
+    const corners=[[-10.7,-22.7],[10.7,-22.7],[-10.7,22.7],[10.7,22.7]];
+    let R=17-4.5*ease,cx=0,cy=0;
+    for(let i=0;i<80;i++){
+      cx=p.x+dir[0]*R;cy=p.y+dir[1]*R;
+      if(corners.every(([x,y])=>(cx-x)*dir[0]+(cy-y)*dir[1]>1.5))break;
+      R+=.5;
+    }
+    const dist=Math.hypot(p.x-cx,p.y-cy);
+    return {x:cx,y:cy,z:h,yaw:Math.atan2(p.x-cx,p.y-cy),pitch:Math.atan2(h-fz,dist),focal:600+220*ease,follow:0};
+  }
+  const trickKind=k=>k==='tweener'||k==='flick';
   function draw(state,view={}){
     lastState=state;lastView=view;
-    useCamera(view.camera??'classic');
+    const orbit=view.orbit&&state.players[view.orbit.by]?view.orbit:null;
+    useCamera(orbit?orbitCamera(state,orbit):view.camera??'classic');
     const scale=Math.min(2,Math.max(1,Math.round(displayedWidth/900*(window.devicePixelRatio||1)*4)/4));
     if(pixelRatio!==scale){
       pixelRatio=scale;backgrounds.clear();
       canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
     }
-    bg=backgrounds.get(camName);
+    if(orbit){
+      // The orbit moves every frame: repaint its background (the painted stand-in, since the 3D scenery is
+      // rendered only from the game cameras).
+      if(!orbitBg||orbitBg.height!==canvas.height){orbitBg=document.createElement('canvas');orbitBg.width=Math.round((W+2*margin)*scale);orbitBg.height=canvas.height;}
+      orbitBg.getContext('2d').setTransform(1,0,0,1,0,0);orbitBg.getContext('2d').clearRect(0,0,orbitBg.width,orbitBg.height);
+      hx=W/2+margin;drawBackground(orbitBg);bg=orbitBg;
+    }else bg=backgrounds.get(camName);
     if(!bg){
       bg=document.createElement('canvas');bg.width=Math.round((W+2*margin)*scale);bg.height=canvas.height;
       hx=W/2+margin;drawBackground(bg);backgrounds.set(camName,bg);
@@ -2432,8 +2650,14 @@ function pickleballCourt(canvas,scenery){
     pan=view.snap?goal:pan+(goal-pan)*.08;
     hx=W/2-pan;
     const [shakeX,shakeY]=view.shake??[0,0];
-    g.setTransform(scale,0,0,scale,shakeX*scale,shakeY*scale);
-    const far=sceneryView(view.now,view.replay?'never':sceneryCalm(state));
+    // A slow-motion zoom toward the action (a dive, a tweener or a flick): the whole court scales about that point.
+    let zk=1,zx=0,zy=0;
+    if(!orbit&&view.zoom&&view.zoom.k>1.002){
+      const [fx,fy]=project(...view.zoom.at);
+      zk=view.zoom.k;zx=clamp(fx,60,W-60)*(1-zk);zy=clamp(fy,60,H-60)*(1-zk);
+    }
+    g.setTransform(scale*zk,0,0,scale*zk,(shakeX+zx)*scale,(shakeY+zy)*scale);
+    const far=orbit?null:sceneryView(view.now,view.replay?'never':sceneryCalm(state));
     if(far){
       g.fillStyle='#8caa72';g.fillRect(-margin,0,W+2*margin,H);
       const {image}=far,k=far.scale,x=W/2-pan-image.width*k/2,y=hy-image.height*k/2;
@@ -2456,7 +2680,32 @@ function pickleballCourt(canvas,scenery){
       }
     }
     g.drawImage(bg,-margin-pan,0,W+2*margin,H);
-    const fansNow=crowd(state);
+    // Dives leave afterimages in the air and scuff marks on the court (drawing only; a replay rewinds the clock,
+    // which clears them).
+    if(state.clock<diveFx.clock-.01){diveFx.trail.clear();diveFx.skids.length=0;}
+    diveFx.clock=state.clock;
+    state.players.forEach((p,i)=>{
+      const trail=diveFx.trail.get(i)||[];
+      if(p.dive){
+        trail.push({t:state.clock,x:p.x,y:p.y,age:p.dive.age});
+        while(trail.length&&trail[0].t<state.clock-.3)trail.shift();
+        if(!p.dive.erne&&p.dive.age>=.42){
+          let skid=diveFx.skids.find(m=>m.player===i&&m.live);
+          if(!skid){skid={player:i,live:true,dx:p.dive.x,dy:p.dive.y,a:[p.x+p.dive.x*.3,p.y+p.dive.y*.3]};diveFx.skids.push(skid);}
+          skid.b=[p.x+p.dive.x*1.7,p.y+p.dive.y*1.7];skid.end=state.clock;
+        }
+      }else{trail.length=0;for(const m of diveFx.skids)if(m.player===i)m.live=false;}
+      diveFx.trail.set(i,trail);
+    });
+    diveFx.skids=diveFx.skids.filter(m=>state.clock-m.end<3.6);
+    for(const m of diveFx.skids){
+      const fade=1-clamp((state.clock-m.end-.6)/3,0,1);
+      for(const [sd,w] of [[-1,.2],[0,.3],[1,.2]]){
+        const ox=-m.dy*.32*sd,oy=m.dx*.32*sd,a=project(m.a[0]+ox,m.a[1]+oy,.02),e=project(m.b[0]+ox,m.b[1]+oy,.02);
+        line(g,a,e,'rgba(232,226,204,'+(.5*fade).toFixed(3)+')',Math.max(1,a[2]*w));
+      }
+    }
+    const fansNow=orbit?{far:[],items:[]}:crowd(state);
     if(fansNow.far.length){
       for(const drawFan of fansNow.far)drawFan();
       g.save();g.beginPath();
@@ -2514,6 +2763,36 @@ function pickleballCourt(canvas,scenery){
       {d:depth(0,0)+(cam.yaw?0:.01),draw:net},
       ...fansNow.items
     ];
+    // Afterimages of a flying dive: fading copies where the body was a moment ago.
+    state.players.forEach((p,i)=>{
+      if(!p.dive||p.dive.age>(p.dive.erne?.6:.47))return;
+      const team=p.team??i%2,trail=diveFx.trail.get(i)||[];
+      for(const [lag,alpha] of [[.05,.3],[.1,.19],[.15,.1]]){
+        const h=trail.find(e=>e.t>=state.clock-lag-.008);
+        if(!h||h.t>state.clock-lag+.02)continue;
+        const ghost={...p,x:h.x,y:h.y,dive:{...p.dive,age:h.age}};
+        items.push({d:depth(h.x,h.y)+.002,draw:()=>{g.save();g.globalAlpha=alpha;athlete(ghost,team===0,h.t,null,true);g.restore();}});
+      }
+    });
+    // A tweener or flick: afterimages of the body through the run and the swing.
+    if(!view.replay&&!orbit)state.players.forEach((p,i)=>{
+      const trail=trickTrail.get(i)||[],stroke=p.strokePose;
+      const active=state.clock<(p.chaseUntil??-9)||trickKind(stroke?.kind)&&state.clock-stroke.at<.3;
+      if(!active||state.clock<(trail.at(-1)?.t??-9)){trail.length=0;}
+      if(active&&!(trail.at(-1)?.t===state.clock))trail.push({t:state.clock,x:p.x,y:p.y});
+      while(trail.length&&trail[0].t<state.clock-.25)trail.shift();
+      trickTrail.set(i,trail);
+    });
+    state.players.forEach((p,i)=>{
+      const stroke=p.strokePose,since=stroke?state.clock-stroke.at:9;
+      if(!trickKind(stroke?.kind)||since<-.01||since>.3)return;
+      const team=p.team??i%2,trail=trickTrail.get(i)||[];
+      for(const [lag,alpha] of [[.06,.28],[.12,.17],[.18,.09]]){
+        const h=trail.find(e=>e.t>=state.clock-lag-.01);
+        if(!h||h.t>state.clock-lag+.02)continue;
+        items.push({d:depth(h.x,h.y)+.002,draw:()=>{g.save();g.globalAlpha=alpha;athlete({...p,x:h.x,y:h.y},team===0,h.t,null,true);g.restore();}});
+      }
+    });
     if(b)items.push({d:depth(b.x,b.y)-.3,draw:()=>ball(b)});
     if(state.phase==='ready'){
       const p=state.players[serverPlayer],f=state.server===0?1:-1,swing=state.serveSwing;
@@ -2530,10 +2809,26 @@ function pickleballCourt(canvas,scenery){
       }
       items.push({d:depth(p.x,p.y)-.5,draw:()=>ball({x:at[0],y:at[1],z:at[2],trail:[]})});
     }
-    items.sort((a,c)=>c.d-a.d).forEach(item=>item.draw());
+    // The orbit camera stands on the court: leave out anything beside or behind it.
+    (orbit?items.filter(item=>item.d>1.2):items).sort((a,c)=>c.d-a.d).forEach(item=>item.draw());
+    trickFx(state,Boolean(view.replay),Boolean(orbit));
+    if(orbit){
+      g.setTransform(scale,0,0,scale,0,0);
+      animeFx(state,true,1,0,0);
+      // Letterbox, a vignette, and a white flash at the cut in and out.
+      const vignette=g.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,W*.62);
+      vignette.addColorStop(0,'rgba(8,14,18,0)');vignette.addColorStop(1,'rgba(8,14,18,.55)');
+      g.fillStyle=vignette;g.fillRect(0,0,W,H);
+      const bar=H*.085*clamp(Math.min(orbit.u,1-orbit.u)/.08,0,1);
+      g.fillStyle='#05090b';g.fillRect(0,0,W,bar);g.fillRect(0,H-bar,W,bar);
+      const flash=Math.max(1-orbit.u/.07,1-(1-orbit.u)/.05,0);
+      if(flash>0){g.fillStyle='rgba(255,252,236,'+(.55*flash).toFixed(3)+')';g.fillRect(0,0,W,H);}
+      return;
+    }
     if(!view.replay)for(const c of state.calls??[])callBubble(state,c);
     if(b&&state.phase==='rally'&&b.hitter===1&&!view.replay)shotName(state,b);
     g.setTransform(scale,0,0,scale,0,0);
+    animeFx(state,false,zk,zx,zy);
     if(view.replay){replayBadge(view.replay);return;}
     for(const p of state.players)if(p.stamina<.97)staminaBar(p);
     if(state.momentum!==undefined&&(state.momentum>0||state.zone))momentumBar(state);
@@ -2544,8 +2839,99 @@ function pickleballCourt(canvas,scenery){
       g.fillStyle='#172e2de6';g.beginPath();g.roundRect((W-width)/2,25,width,33,16);g.fill();
       g.fillStyle='#f6f3db';g.fillText(state.feedback,W/2,42);
     }
+    if(state.aiNote)aiNote(state);
     if(meter||serving)hud(state,meter,serving);
     if(view.paused)pausedBanner(view.paused);
+  }
+  // Anime-style action for a trick shot, a diving save and a dive in flight: focus lines rushing in from the edges
+  // toward the player (redrawn at random each frame, so they flicker), and on the hit itself one inverted impact
+  // frame. Screen space; zk, zx, zy are the slow-motion zoom, so the lines meet on the player as drawn.
+  function animeFx(state,frozen,zk,zx,zy){
+    const t=state.trick,age=t?state.clock-t.at:9;
+    let who=null,power=0;
+    if(t&&state.players[t.by]&&age>=0&&age<.6){who=state.players[t.by];power=frozen?1:1-age/.6;}
+    for(const p of state.players)if(p.dive&&!p.dive.saved&&p.dive.age<(p.dive.erne?.55:.42)&&p.dive.age>.04&&power<.55){who=p;power=.55;}
+    // Running down a lob for a trick, as the ball arrives: lighter lines that build up.
+    const b=state.ball;
+    if(b&&state.phase==='rally'&&power<.45)for(const p of state.players){
+      if(state.clock>=(p.chaseUntil??-9)||!b.bounces||b.hitter===(p.team??p.index%2))continue;
+      const d=Math.hypot(b.x-p.x,b.y-p.y),near=.45*clamp((4.5-d)/2.5,0,1);
+      if(near>power){who=p;power=near;}
+    }
+    if(!who||power<=.02)return;
+    const low=who.dive?1.3:2.4,[px,py]=project(who.x,who.y,low);
+    const cx=clamp(px*zk+zx,40,W-40),cy=clamp(py*zk+zy,40,H-40);
+    const outer=Math.hypot(W,H),lines=frozen?84:64;
+    g.save();
+    for(let i=0;i<lines;i++){
+      const a=(i+Math.random()*.8)/lines*Math.PI*2,inner=H*(.2+Math.random()*.24)*(frozen?1.15:1),half=(.004+Math.random()*.011);
+      const ca=Math.cos(a),sa=Math.sin(a);
+      g.fillStyle=i%5===0?'rgba(20,28,34,'+(.35*power).toFixed(3)+')':'rgba(255,255,255,'+((.35+Math.random()*.4)*power).toFixed(3)+')';
+      g.beginPath();g.moveTo(cx+ca*inner,cy+sa*inner);
+      g.lineTo(cx+Math.cos(a-half)*outer,cy+Math.sin(a-half)*outer);g.lineTo(cx+Math.cos(a+half)*outer,cy+Math.sin(a+half)*outer);
+      g.closePath();g.fill();
+    }
+    // The impact frame: colours inverted for an instant at the contact.
+    if(!frozen&&age>=0&&age<.03&&t.clean){g.globalCompositeOperation='difference';g.fillStyle='#ffffff';g.fillRect(0,0,W,H);}
+    g.restore();
+  }
+  // A tweener or flick: a gold flash and sparks at the contact, and the shot's name popping up over the player.
+  function trickFx(state,replaying,frozen){
+    const t=state.trick,p=t&&state.players[t.by];
+    if(!p)return;
+    const age=state.clock-t.at,stroke=p.strokePose;
+    if(age<-.01||age>1.4)return;
+    if(stroke&&Math.abs(stroke.at-t.at)<.01&&age<.42){
+      const [x,y,k]=project(...stroke.contact),grow=.4+age*5,fade=(1-age/.42)*(frozen?.45:1);
+      g.save();g.globalCompositeOperation='lighter';
+      const glow=g.createRadialGradient(x,y,0,x,y,k*grow*.9);
+      glow.addColorStop(0,'rgba(255,240,170,'+(.85*fade).toFixed(3)+')');glow.addColorStop(1,'rgba(255,190,70,0)');
+      g.fillStyle=glow;g.beginPath();g.arc(x,y,k*grow*.9,0,Math.PI*2);g.fill();
+      g.strokeStyle='rgba(255,236,160,'+(.9*fade).toFixed(3)+')';g.lineWidth=Math.max(1,k*.06*fade+.5);
+      g.beginPath();g.ellipse(x,y,k*grow,k*grow*.55,0,0,Math.PI*2);g.stroke();
+      for(let i=0;i<12;i++){
+        const a=i/12*Math.PI*2+t.at*7,r0=k*(.3+age*3.2),r1=r0+k*(.35+(i%3)*.18)*fade;
+        line(g,[x+Math.cos(a)*r0,y+Math.sin(a)*r0*.7],[x+Math.cos(a)*r1,y+Math.sin(a)*r1*.7],'rgba(255,226,120,'+fade.toFixed(3)+')',Math.max(1,k*.05));
+      }
+      g.restore();
+    }
+    if(replaying)return;
+    const [x,y0,k]=project(p.x,p.y,7.4),team=p.team??t.by%2,y=Math.max(y0,frozen?H*.2:46);
+    const pop=age<.12?1.7-.7*age/.12:1+.04*Math.sin(age*9)*Math.max(0,1-age),fade=clamp((1.4-age)/.3,0,1);
+    const size=Math.round(clamp(k*(t.clean?.62:.44),16,t.clean?34:22)*pop);
+    const label=({tweener:'Tweener',flick:'Squash flick',dive:'Diving save',erne:'Erne'}[t.kind]??'')+(t.clean?'!':'');
+    g.save();g.globalAlpha=fade;g.translate(x,y-age*k*.5);g.rotate(-.07);
+    g.font='900 italic '+size+'px system-ui';g.textAlign='center';g.textBaseline='middle';
+    if(t.clean){
+      // A manga burst behind the name: a spiky star, white with an ink outline, jittering a little.
+      const tw=g.measureText(label.toUpperCase()).width,rx=tw*.66+size*.5,ry=size*1.15,spikes=18;
+      g.beginPath();
+      for(let i=0;i<spikes*2;i++){
+        const a=i/(spikes*2)*Math.PI*2,r=i%2?.78:1.08+.12*Math.sin(i*7.3+t.at*13+Math.floor(age*14));
+        const px=Math.cos(a)*rx*r,py=Math.sin(a)*ry*r;i?g.lineTo(px,py):g.moveTo(px,py);
+      }
+      g.closePath();g.fillStyle=team===0?'#fffdf0':'#fff1ea';g.fill();
+      g.lineWidth=Math.max(2,size*.1);g.strokeStyle='#172225';g.stroke();
+    }
+    g.lineJoin='round';g.lineWidth=Math.max(3,size*.2);g.strokeStyle='#172225';g.strokeText(label.toUpperCase(),0,0);
+    const fill=g.createLinearGradient(0,-size/2,0,size/2);
+    if(team===0){fill.addColorStop(0,'#fff6c4');fill.addColorStop(1,'#ffbe3c');}else{fill.addColorStop(0,'#ffe2d6');fill.addColorStop(1,'#ff8a64');}
+    g.fillStyle=t.clean?fill:'#e8eee4';g.fillText(label.toUpperCase(),0,0);
+    g.restore();
+  }
+  // The opponent's thinking: a change of game plan, or a habit of yours it has noticed. Slides in under the top
+  // edge for a few seconds.
+  function aiNote(state){
+    const age=state.clock-state.aiNote.at;
+    if(age<0||age>4.2)return;
+    const slide=Math.min(1,age/.25,(4.2-age)/.35);
+    g.save();g.globalAlpha=clamp(slide,0,1);
+    g.font='700 14px system-ui';g.textAlign='left';g.textBaseline='middle';
+    const text=state.aiNote.text,w=g.measureText(text).width+46,x=(W-w)/2,y=70-12*(1-slide);
+    g.fillStyle='#3a1f1ae6';g.beginPath();g.roundRect(x,y,w,28,14);g.fill();
+    g.fillStyle='#ff9f7a';g.beginPath();g.arc(x+17,y+14,5,0,Math.PI*2);g.fill();
+    g.fillStyle='#ffe9de';g.fillText(text,x+30,y+15);
+    g.restore();
   }
   // A doubles call over a player's head: "Mine!", "Yours!", "Switch!". Your partner's are brighter.
   function callBubble(state,c){
@@ -2575,6 +2961,8 @@ function pickleballCourt(canvas,scenery){
     if(b.battle)name=b.battle>1?'Counter · hands battle':'Speed-up · hands battle';
     // Pressure on the ball: a sitter to put away, or a heavy ball that only a perfect reply turns around.
     if(b.tactic==='angle')name='Sharp angle';
+    const trickPose=hitter.strokePose?.kind;
+    if(trickPose==='tweener'||trickPose==='flick')name=trickPose==='tweener'?'Tweener!':'Squash flick!';
     if(b.sitter)name='Sitter · put it away';
     else if(b.heavy&&name)name='Heavy '+name.charAt(0).toLowerCase()+name.slice(1);
     if(!name)return;
@@ -2911,7 +3299,8 @@ function startPickleball(mode='match'){
   const tricks=(dive,sprint,callKey)=>[
     'Pressure: a perfect shot forces a floating Sitter (gold trail) unless they match it, which sends back a Heavy ball that only a perfect reply turns around. Drive or smash a sitter for a Put-away.',
     'Shots: drive is topspin and dips, slice stays low, a dink from deep is a third-shot drop, a dink on a hard volley is a reset.',
-    'Specials: a sharp angle wide of the post takes you out for an around-the-post shot; a perfect lob gets over a player at the net; on a lob over you, sprint back ('+sprint+') for a tweener or flick; '+dive+' on a wide volley at the kitchen line is an Erne.',
+    'The opponent learns: keep hitting the same shot or side and it reads you, so mix it up. It also tries game plans of its own (pace, dinks, lobs, your backhand, angles) and drops the ones that lose.',
+    'Specials: a sharp angle wide of the post takes you out for an around-the-post shot; a perfect lob gets over a player at the net; on a lob over you, run back (or sprint, '+sprint+') for a tweener or flick; '+dive+' on a wide volley at the kitchen line is an Erne.',
     ...(mode==='doubles'?['Doubles: the forehand takes the middle. '+callKey+' calls "Mine!" or "Yours!". Serving, earn the net with a good third-shot drop; at the net a hard ball starts a hands battle with shorter windows.']:[])
   ];
   function syncGuide(){
@@ -3203,7 +3592,9 @@ function startPickleball(mode='match'){
       if(frames[i].clock<from)break;
       if(a&&b&&a.stroke!==b.stroke){keyAt=frames[i].clock;break;}
     }
-    replay={label,clock:from,end:end+.45,index:0,first:true,keyAt};
+    // A dive in the replay slows down too, through the flight and the landing.
+    const dived=frames.find(f=>f.clock>=from&&f.players.some(p=>p.dive&&p.dive.age<.05));
+    replay={label,clock:from,end:end+.45,index:0,first:true,keyAt,diveAt:dived?dived.clock+.25:null};
     hit.classList.remove('pickle-timed');
   }
   // The line review (court.review) replays the deciding shot's flight from the kept frames.
@@ -3232,7 +3623,8 @@ function startPickleball(mode='match'){
         hint:padConnected?'Press A to skip':touch.hidden?'Press a shot key to skip':'Tap a shot to skip'});
       return;
     }
-    const near=replay.keyAt===null?0:Math.exp(-(((replay.clock-replay.keyAt)/.32)**2));
+    const near=Math.max(replay.keyAt===null?0:Math.exp(-(((replay.clock-replay.keyAt)/.32)**2)),
+      replay.diveAt===null?0:Math.exp(-(((replay.clock-replay.diveAt)/.4)**2)));
     replay.clock+=dt*replaySpeed*(1-.6*near);
     while(replay.index<frames.length-1&&frames[replay.index+1].clock<=replay.clock)replay.index++;
     const shot=frames[replay.index];
@@ -3240,6 +3632,49 @@ function startPickleball(mode='match'){
     court.draw({...shot,phase:shot.ball?'rally':'point',target:null,meter:null,feedback:'',serveMeter:null,server:state.server,serverPlayer:state.serverPlayer},
       {camera:'side',replay:{label:replay.label,hint:padConnected?'Press A to skip':touch.hidden?'Press a shot key to skip':'Tap a shot to skip'},snap:replay.first});
     replay.first=false;
+  }
+  // Live slow motion while anyone is flying through a dive: down to 38% speed in the air, back to full as the body
+  // slides to a stop. Like the Pace setting it only scales the clock fed to the engine.
+  const clamp=Pickleball.clamp;
+  // A tweener or flick slows too: as a player running down a lob reaches the ball, and just after the contact.
+  function trickSlowMotion(){
+    let slow=1;
+    const b=state.ball,t=state.trick;
+    if(t){const a=state.clock-t.at;if(a>=0&&a<.6)slow=a<.2?.34:.34+.66*(a-.2)/.4;}
+    if(b&&state.phase==='rally')state.players.forEach((p,i)=>{
+      if(state.clock>=(p.chaseUntil??-9)||b.hitter===(p.team??i%2)||!b.bounces)return;
+      const d=Math.hypot(b.x-p.x,b.y-p.y);
+      if(d<4.5)slow=Math.min(slow,.4+.6*clamp((d-1.5)/3,0,1));
+    });
+    return slow;
+  }
+  // Who the slow motion is about: a diving player, or the one playing a trick shot.
+  function slowSubject(){
+    const diver=state.players.find(p=>p.dive);
+    if(diver)return [diver.x,diver.y,1.4];
+    const t=state.trick,b=state.ball;
+    if(t&&state.clock-t.at<.6&&state.clock>=t.at){const p=state.players[t.by];return [p.x,p.y,2.2];}
+    const chaser=b&&state.players.find(p=>state.clock<(p.chaseUntil??-9)&&Math.hypot(b.x-p.x,b.y-p.y)<4.5);
+    return chaser?[chaser.x,chaser.y,2.2]:null;
+  }
+  const zoom={k:1,at:[0,0,2]};
+  // Bullet time: at a clean tweener or flick, or a diving save, play freezes while the camera circles the player.
+  // Once a rally at most, and not in practice.
+  const spinTime=1.7;
+  let spin=null,spinServe=-1;
+  function startSpin(by,low){
+    if(spinServe===serveClock||state.mode==='practice'||!state.players[by])return;
+    // Play runs on a moment first, so the freeze catches the swing's follow-through (or the body in the air).
+    spinServe=serveClock;spin={by,low,t:0,from:state.clock+(low?.05:.1)};
+  }
+  function diveSlowMotion(){
+    let slow=1;
+    for(const p of state.players){
+      if(!p.dive)continue;
+      const a=p.dive.age,touch=p.dive.erne?.55:.42;
+      slow=Math.min(slow,a<.06?1-.62*a/.06:a<touch+.04?.38:a<touch+.3?.38+.62*(a-touch-.04)/.26:1);
+    }
+    return slow;
   }
   // Hit-stop and shake give perfect shots and smashes some weight.
   let hitStop=0,shake=0,shakeTime=0,lastLanding=null,lastLineCall=null;
@@ -3269,8 +3704,17 @@ function startPickleball(mode='match'){
       if(!dialog.open||closePickleball!==cleanup)return; // Start on the pad restarted the game.
       const elapsed=last===null?0:Math.min(.11,Math.max(0,(now-last)/1000));
       if(paused){last=now;frame=requestAnimationFrame(render);return;}
-      if(hitStop>0)hitStop=Math.max(0,hitStop-elapsed);
-      else carry+=elapsed*picklePaces[pace].scale;
+      const slow=Math.min(diveSlowMotion(),trickSlowMotion());
+      const spinning=spin&&state.clock>=spin.from;
+      if(spin&&state.phase!=='rally'&&!spinning)spin=null;
+      if(spinning){spin.t+=elapsed;if(spin.t>=spinTime)spin=null;}
+      else if(hitStop>0)hitStop=Math.max(0,hitStop-elapsed);
+      else carry+=elapsed*picklePaces[pace].scale*slow;
+      // Zoom toward the action while it plays slowly, easing back out after.
+      const subject=slow<.97?slowSubject():null;
+      const zoomTo=subject?1+.42*clamp((1-slow)/.62,0,1):1,ease=1-Math.exp(-elapsed*(subject?5:3.5));
+      zoom.k+=(zoomTo-zoom.k)*ease;
+      if(subject)zoom.at=zoom.at.map((v,i)=>v+(subject[i]-v)*Math.min(1,ease*2));
       const step=1/120;
       while(carry>=step){engine.tick(step);carry-=step;}
       if(!replay)record();
@@ -3292,6 +3736,20 @@ function startPickleball(mode='match'){
           if(event==='clap'&&state.highlight)continue;
         }
         if(event==='dive')activitySound('court-gasp',.3);
+        // The body hits the court: a jolt and a thud; a save gets the crowd going.
+        if(event==='diveLand'){hitStop=.05;shake=5.5;shakeTime=0;activitySound('court-bounce',.5);if(pad)rumble(pad,.8,.5,200);continue;}
+        if(event==='diveSave'){
+          activitySound(state.diveSavedBy===0?'court-cheer':'court-crowd',.28);
+          const saver=state.players.findIndex(p=>p.dive?.saved);
+          if(saver>=0)startSpin(saver,true);
+          continue;
+        }
+        if(event==='trick'){
+          activitySound('court-gasp',.34);if(state.trick?.clean)activitySound('court-perfect',.5);
+          if(pad)rumble(pad,.5,.7,160);
+          if(state.trick?.clean)startSpin(state.trick.by,false);
+          continue;
+        }
         if(placedSounds.has(event)&&state.ball){
           const b=state.ball,speed=Math.hypot(b.vx,b.vy);
           const clamp=Pickleball.clamp,level=paddleSounds.has(event)?.43*clamp(.62+speed/70,.62,1.2):.43;
@@ -3343,7 +3801,8 @@ function startPickleball(mode='match'){
       if(state.phase==='rally'&&replay)stopReplay();
       shakeTime+=elapsed;
       const shaking=shake*Math.max(0,1-shakeTime/.28);
-      const view={camera,shake:shaking?[(Math.random()-.5)*2*shaking,(Math.random()-.5)*2*shaking]:[0,0]};
+      const view={camera,shake:shaking?[(Math.random()-.5)*2*shaking,(Math.random()-.5)*2*shaking]:[0,0],
+        zoom:zoom.k>1.002?{k:zoom.k,at:zoom.at}:null,orbit:spin&&state.clock>=spin.from?{by:spin.by,low:spin.low,u:spin.t/spinTime}:null};
       // Every frame is drawn: players walk back, the crowd reacts and the scenery moves between points too.
       if(replay)drawReplay(elapsed);
       else court.draw(state,view);
