@@ -1,0 +1,1059 @@
+{
+ "note": "Public marketing floor plans from the builders. Images are not committed (sources/plans/ is gitignored); python3 tools/fetch_plans.py re-fetches them and checks the hashes. Role \"fixture\" = accuracy test only.",
+ "plans": [
+  {
+   "builder": "harbor",
+   "slug": "addison",
+   "name": "Addison",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/addison",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/addison-fp1base_45a03d148338be4e.png",
+     "file": "sources/plans/harbor/addison-1.png",
+     "sha256": "938b6702b65afd730403a2787516c13cc04d2fc5f069c40c64eff812983fbee5",
+     "bytes": 521759
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/addison-fp2base_f8e7f314a34c10b3.png",
+     "file": "sources/plans/harbor/addison-2.png",
+     "sha256": "9d38fcd44fb2186d55cdd5ce969817f656b77213215817234d12d035905ba4d5",
+     "bytes": 656441
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "adrian",
+   "name": "Adrian",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/adrian",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/adrian-ec-fp1base_7c4c5921706382ad.png",
+     "file": "sources/plans/harbor/adrian-1.png",
+     "sha256": "4e88aae58211ffad483dc1dbb9096a35f658b966cc78116b3403723310c99765",
+     "bytes": 999504
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "alexander",
+   "name": "Alexander",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/alexander",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/alexander-fp1base_538759b83d8f00e0.png",
+     "file": "sources/plans/harbor/alexander-1.png",
+     "sha256": "230692808cb5f08ab5998d80cae64dc8d52ce11ee8e1c22c0e335562a26f86d3",
+     "bytes": 236227
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/alexander-fp2base_557e528c0d84690c.png",
+     "file": "sources/plans/harbor/alexander-2.png",
+     "sha256": "848f886e66bfeaeb5effe89b883ef2c77975024726276bfb79d729d2351301cf",
+     "bytes": 609044
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "atwater",
+   "name": "Atwater",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/atwater",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "fp1base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/atwater-fp1base_647729137140c260.png",
+     "file": "sources/plans/harbor/atwater-1.png",
+     "sha256": "b631749f595d99e296f01aa469c4dd09baba779d5d9e133b66cfe1fd428dcf46",
+     "bytes": 508601
+    },
+    {
+     "floor": 2,
+     "label": "fp2base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/atwater-fp2base_0336a8ae703dce85.png",
+     "file": "sources/plans/harbor/atwater-2.png",
+     "sha256": "6f5d923cddb6b50851b2490481d7e6b77bae3e445dc5c7819396d9223af538af",
+     "bytes": 741960
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "bradford",
+   "name": "Bradford",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/bradford",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/bradford-cl-fp1base_581375ffcec50d92.png",
+     "file": "sources/plans/harbor/bradford-1.png",
+     "sha256": "9122d9658d9e9b4169d2b11083672fbc544f3207c0b60efed82328d0b071d2f6",
+     "bytes": 515557
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/bradford-fp2base_be327967725ffa77.png",
+     "file": "sources/plans/harbor/bradford-2.png",
+     "sha256": "4fea5ec5c5a5a712506f97d6166b48562a657256281d8c877cceabb460652c3d",
+     "bytes": 642463
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "bridgeport",
+   "name": "Bridgeport",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/bridgeport",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/bridgeport-fp1base_d95515401e8d1033.png",
+     "file": "sources/plans/harbor/bridgeport-1.png",
+     "sha256": "d1601b87637ef4e772567ab324874d14dff637e92bd33dcfd83e9c1b97227079",
+     "bytes": 492131
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/bridgeport-fp2base_4d9422970c2041cd.png",
+     "file": "sources/plans/harbor/bridgeport-2.png",
+     "sha256": "84975365dc82576b45fe3f3283e1c5f193de245e026f9fa236e7fb193ff91dc2",
+     "bytes": 642796
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "caroline",
+   "name": "Caroline",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/caroline",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/caroline-fp1base_a8d8bbb576f20a65.png",
+     "file": "sources/plans/harbor/caroline-1.png",
+     "sha256": "d589848a1cbf45cb83e46c807f1f267124a708d5492ba617d6f656c7e22ce268",
+     "bytes": 737905
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "caspian",
+   "name": "Caspian",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/caspian",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "fp1base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/caspian-fp1base_0fca799c09cf71e2.png",
+     "file": "sources/plans/harbor/caspian-1.png",
+     "sha256": "d2cd87145e1c96334061804fdf1bdee406d33d2c9bf0f5771861a522a8fff31a",
+     "bytes": 860461
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "catalina",
+   "name": "Catalina",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/catalina",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/catalina-fp1base_374bd4adbb9bf962.png",
+     "file": "sources/plans/harbor/catalina-1.png",
+     "sha256": "f57e45100295d31b5f5411bd7e212bdbfa1120b459db58dca17eb321413aa8bf",
+     "bytes": 530635
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/catalinawf-fp2base_1559041d793655b8.png",
+     "file": "sources/plans/harbor/catalina-2.png",
+     "sha256": "893a93128125aa499fd6e08896ab8eb17090c4fd202f52dafeed2e5f5fbdace2",
+     "bytes": 676306
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "charleston",
+   "name": "Charleston",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/charleston",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/charleston-c-fp1base_b5fce1c5e0515efc.png",
+     "file": "sources/plans/harbor/charleston-1.png",
+     "sha256": "780284caa8636d17abb9fef978d94d4390aecbf88b7cda6db57a89da2573246c",
+     "bytes": 999773
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "conway",
+   "name": "Conway",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/conway",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/conway-fp1-base_0cbab708c2a5da0f.png",
+     "file": "sources/plans/harbor/conway-1.png",
+     "sha256": "232a1f35713608936c1d7aa358bf143c2a585f3c47c00955a87de08bbe6dd180",
+     "bytes": 528775
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/conway-fp2-base_e55c171815efab99.png",
+     "file": "sources/plans/harbor/conway-2.png",
+     "sha256": "63c1a26bb08ab3b4384c803d14eefe7911cbddbf6898eaf5b79c160aa557e33f",
+     "bytes": 559587
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "coral",
+   "name": "Coral",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/coral",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/coral-fp1base_c42f2af8b0bc865e.png",
+     "file": "sources/plans/harbor/coral-1.png",
+     "sha256": "e95361e8cd76bb42833f1546fc02236574949161a85ae443c25d60b84622c09b",
+     "bytes": 826158
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "donovan",
+   "name": "Donovan",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/donovan",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/donovan-fp1base_bd4ddfc731538045.png",
+     "file": "sources/plans/harbor/donovan-1.png",
+     "sha256": "a2c74f098983eaff21646449bb1d6cc8aef1d38ed14dd01edbc066fe4ffcd911",
+     "bytes": 232582
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/donovan-fp2base_d900817520862013.png",
+     "file": "sources/plans/harbor/donovan-2.png",
+     "sha256": "800efcbf8bb96656c68113ead2ec7bcc5a7dd1c6b1fa842208cb51032f117c83",
+     "bytes": 610980
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "dover",
+   "name": "Dover",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/dover",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/dover-fp1base_97bb2233e6ee0669.png",
+     "file": "sources/plans/harbor/dover-1.png",
+     "sha256": "45c1b8c10ab0e7ece27ef037cbc30d99d4d6f7e83e362b9612aef3f3a3392993",
+     "bytes": 431052
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/dover-p-fp2base_4959e96e6fcd2b10.png",
+     "file": "sources/plans/harbor/dover-2.png",
+     "sha256": "8907d2b200398849c40c5c3d4aa934a83b0ba4385ba7956fa74caa838983677a",
+     "bytes": 578071
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "drake",
+   "name": "Drake",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/drake",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/drake-fp1base_a573c2df0e203836.png",
+     "file": "sources/plans/harbor/drake-1.png",
+     "sha256": "9daabffcb94b4863cf79c20e87f71acba7e0fb354cf2a7402840b3be14539a09",
+     "bytes": 937128
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "everett",
+   "name": "Everett",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/everett",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/everett-fp1base_37023f2ad15f2e06.png",
+     "file": "sources/plans/harbor/everett-1.png",
+     "sha256": "807d01b1e65ae07fb92e19583415bc37e370d206c9746285c7a816bccac9fbf6",
+     "bytes": 251100
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/everett-fp2luxbath_e919baa2cfe854ab.png",
+     "file": "sources/plans/harbor/everett-2.png",
+     "sha256": "aaf86b75843a8c9ac524e6d7398e37bb3c0645a56eee741fa9d14b0fb0a5f775",
+     "bytes": 626481
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "harrington",
+   "name": "Harrington",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/harrington",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/harrington-cr_fp1base_e25d3169a2437f3a.png",
+     "file": "sources/plans/harbor/harrington-1.png",
+     "sha256": "65988929c9515738c3a69be08244e754300a0838ed1eebbbbad09c75c945919d",
+     "bytes": 502367
+    },
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/harrington-p_fp1base_1_450955b85edf98e0.png",
+     "file": "sources/plans/harbor/harrington-1.png",
+     "sha256": "8ff7fb34aae87e60b8ae1f9097e197929d3afce676bde85967ca4d09ce3ebfde",
+     "bytes": 506375
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/harrington-fp2base_76eab0010e172f7f.png",
+     "file": "sources/plans/harbor/harrington-2.png",
+     "sha256": "5e2108e778498e172af1186bbd00494e43ce665235fa3cb41702146b9ae65171",
+     "bytes": 591774
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "hudson",
+   "name": "Hudson",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/hudson",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "Prarie-fp1base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/hudson-c-fp1base_0ade3896202f5038.png",
+     "file": "sources/plans/harbor/hudson-1.png",
+     "sha256": "73d08f5f7342821655492682c3e7e16a4c8285e98b2d31f581a4fb33077e12ca",
+     "bytes": 498791
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/hudson-bc-fp2base_04b8ae2c5082b47c.png",
+     "file": "sources/plans/harbor/hudson-2.png",
+     "sha256": "1ed007069948c05c721fef46c8165a2f90aafc66cf109d990d0181ead7e89576",
+     "bytes": 673955
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "mckinley",
+   "name": "Mckinley",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/mckinley",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/mckinley-fp1base_437ef78c6a92062e.png",
+     "file": "sources/plans/harbor/mckinley-1.png",
+     "sha256": "1f174bb68fbd3281014a37f0b834d6e6a377a98961f7b23f776250d623747dea",
+     "bytes": 851205
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "mitchell",
+   "name": "Mitchell",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/mitchell",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/mitchell-fp1base_9b97dc540b0c3b67.png",
+     "file": "sources/plans/harbor/mitchell-1.png",
+     "sha256": "5ac1feb5c9faf32da88b969f5a8be70569b03574a21df55b3dcbe90254d808d6",
+     "bytes": 237704
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/mitchell-fp2base_6ed0e0c46b8fe909.png",
+     "file": "sources/plans/harbor/mitchell-2.png",
+     "sha256": "5409241395f079fc8ad4b003dd48ce8bdfab225c3b645f3fc2b45e1b0b5f6ec8",
+     "bytes": 470261
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "oliver",
+   "name": "Oliver",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/oliver",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/oliver-fp1base_dcf3a7dfc7e1c281.png",
+     "file": "sources/plans/harbor/oliver-1.png",
+     "sha256": "44ff98f2d0d30e67efbe229d25fb789f555ff5bc038aa70067f50d40b01378c6",
+     "bytes": 213313
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/alexander-fp2base_55d2e75fad409398.png",
+     "file": "sources/plans/harbor/oliver-2.png",
+     "sha256": "6442f7ebdcde9c1751ec87f0e13b000df79dfbaf678c761cf9380fa05a7cec94",
+     "bytes": 455538
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "quentin",
+   "name": "Quentin",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/quentin",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/quentin-fp1base_bf2180ebfa30981c.png",
+     "file": "sources/plans/harbor/quentin-1.png",
+     "sha256": "d57c8bf84362aadcbeaec1d07a2fb5740cdb6bb6078600fdf000931dd1bcaac9",
+     "bytes": 218976
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/quentin-fp2base_b0660cb158880392.png",
+     "file": "sources/plans/harbor/quentin-2.png",
+     "sha256": "3a82c61b89915c812c42adc0ea23a4944ab62135ce1d4747dfd027a907ecd88c",
+     "bytes": 367394
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "saybrook",
+   "name": "Saybrook",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/saybrook",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/saybrook-fp1base_e3bb2bb1c1ee362a.png",
+     "file": "sources/plans/harbor/saybrook-1.png",
+     "sha256": "a0de2483197b8fa2cf7d1652847107c9343b8c40dc0257ce8b487655dcfdba9f",
+     "bytes": 776117
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "sheridan",
+   "name": "Sheridan",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/sheridan",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/sheridan-fp1base_5bc0efb488269601.png",
+     "file": "sources/plans/harbor/sheridan-1.png",
+     "sha256": "a7ecfebd4891fffcee4d31f18de2c126db675a583a84f7ff45141711788fe3b6",
+     "bytes": 524923
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/sheridan-fp2base_cd3b4df2ffa9a83a.png",
+     "file": "sources/plans/harbor/sheridan-2.png",
+     "sha256": "ac02bcb120f330b1b1d9328ea343e2858adab5c004d5ccc631a8a1a0ddad90c4",
+     "bytes": 657072
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "siena",
+   "name": "Siena",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/siena",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/siena-fp1base_97316abc3a90bf67.png",
+     "file": "sources/plans/harbor/siena-1.png",
+     "sha256": "3c241bd8b9f9d1f2df0a870cd6173b6e1340f3d07226690b79ec0585dc314a35",
+     "bytes": 815158
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "spencer",
+   "name": "Spencer",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/spencer",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/spencer-fp1base_95138df7242c9eac.png",
+     "file": "sources/plans/harbor/spencer-1.png",
+     "sha256": "4e17ca25103092310739fb863b0ad4c615ea1aa4b1b73ac100b108f048971f74",
+     "bytes": 211210
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/spencer-fp2base_23317661cd934738.png",
+     "file": "sources/plans/harbor/spencer-2.png",
+     "sha256": "5c901ccdf293365610511e0ca44e509df921bfe09d96cf5c3100ef942c375827",
+     "bytes": 433756
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "violet",
+   "name": "Violet",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/violet",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/violet-fp1base_95d3d65044166b10.png",
+     "file": "sources/plans/harbor/violet-1.png",
+     "sha256": "6560919b71a38291d103783d32e6bbd866946f23ebdeb69eb6d63cd21fd925eb",
+     "bytes": 734951
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "wesley",
+   "name": "Wesley",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/wesley",
+   "garagePosition": "LEFT",
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/wesley-fp1base_317981414d901e30.png",
+     "file": "sources/plans/harbor/wesley-1.png",
+     "sha256": "7b01e80d46591f61e6d4bb27a68de87f5a2908cfdc9f58ae501573c24e9ee2d8",
+     "bytes": 220022
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/wesley-fp2base_d9524b3824fb7565.png",
+     "file": "sources/plans/harbor/wesley-2.png",
+     "sha256": "e44465eb26818e3ffe13e795c0a4c0ce6a6be4ca73808201dac57fb82e879484",
+     "bytes": 403393
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "windsor",
+   "name": "Windsor",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/windsor",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/windsor-fp1baseprairie_c185c7479544d139.png",
+     "file": "sources/plans/harbor/windsor-1.png",
+     "sha256": "ed4c82b8b1c717785d8c38791019cdb5de47ab7435945c4f745c10817df83ef4",
+     "bytes": 932653
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "harbor",
+   "slug": "wingra",
+   "name": "Wingra",
+   "page": "https://harborhomeswi.com/communities/wi/oconomowoc/olde-highlander/plan/wingra",
+   "garagePosition": null,
+   "svgMirroring": false,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor Base",
+     "url": "https://anewgocdn.us/fetch/asset/app/harborhomes/images/floorplans/wingra-fp1-base_41529ad398d1581d.png",
+     "file": "sources/plans/harbor/wingra-1.png",
+     "sha256": "04ef67cb83ef9addae2491937c26c3caa3beac8facd26f605e29361bf5f02a9b",
+     "bytes": 878268
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "acacia",
+   "name": "Acacia",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/acacia/",
+   "sqft": 2362,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "Acacia First",
+     "url": "https://media.homefiniti.com/366/2025/3/20/Acacia_First.jpg",
+     "file": "sources/plans/tob/acacia-1.jpg",
+     "sha256": "1aea04b110081eea874420294839003ab5695a33420742faf7aff98f84502b73",
+     "bytes": 49395
+    },
+    {
+     "floor": 2,
+     "label": "Acacia Second",
+     "url": "https://media.homefiniti.com/366/2025/3/20/Acacia_Second.jpg",
+     "file": "sources/plans/tob/acacia-2.jpg",
+     "sha256": "e6bfbf2f46428090d3c1cf0b30f081e59116b08f6682cda9d853a848502795e9",
+     "bytes": 50952
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "alpine",
+   "name": "Alpine",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/alpine/",
+   "sqft": 2281,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2025/12/9/First_Floor.png",
+     "file": "sources/plans/tob/alpine-1.png",
+     "sha256": "2dc912e8a086664533c3b237764e47c6b6f2fe586229deb6eb234c4fc039a9e0",
+     "bytes": 49938
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2025/12/9/Second_Floor.png",
+     "file": "sources/plans/tob/alpine-2.png",
+     "sha256": "c68e06845dcbd39746a542592e5a835994842ca4fb764cb064bbdd245687558d",
+     "bytes": 26839
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "birchwood",
+   "name": "Birchwood",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/birchwood/",
+   "sqft": 2685,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2025/11/4/2025-11-04_08-49-06.jpg",
+     "file": "sources/plans/tob/birchwood-1.jpg",
+     "sha256": "fe95670c289df8ff46db576c4379186ad4b320c6a0aa2a5992d60d21e94dd313",
+     "bytes": 101149
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2025/11/4/2025-11-04_08-50-54.jpg",
+     "file": "sources/plans/tob/birchwood-2.jpg",
+     "sha256": "aa7989efd31617a321f26e809c3d2ab7ec03cebf5f191c62779069be5239f494",
+     "bytes": 61679
+    }
+   ],
+   "role": "fixture"
+  },
+  {
+   "builder": "tob",
+   "slug": "clare",
+   "name": "Clare",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/clare/",
+   "sqft": 2630,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/5/11/2026-05-11_08-40-23.jpg",
+     "file": "sources/plans/tob/clare-1.jpg",
+     "sha256": "8c0344a8e283e63adc970ad3b388a0972da76af4e434de9fe985b489e79e48cb",
+     "bytes": 49788
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2026/5/11/2026-05-11_08-40-40.jpg",
+     "file": "sources/plans/tob/clare-2.jpg",
+     "sha256": "99747439715fb24faca3d8d3f88ec1d0bd6ce2b4616ed280b4a0bdc694b6983e",
+     "bytes": 33969
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "evergreen",
+   "name": "Evergreen",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/evergreen/",
+   "sqft": 2432,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/3/30/Evergreen_1st.jpg",
+     "file": "sources/plans/tob/evergreen-1.jpg",
+     "sha256": "338219723e91a25e8a6205b077cc9a1289993a97e3f9a552f39cfb60104a3d18",
+     "bytes": 39466
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2026/3/30/Evergreen_2nd.jpg",
+     "file": "sources/plans/tob/evergreen-2.jpg",
+     "sha256": "bd83316f8fd5a980aeb5c01d6dd4f448d35fc4ac0a59d32b139412d72d95ff52",
+     "bytes": 38616
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "holly",
+   "name": "Holly",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/holly/",
+   "sqft": 1972,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/2/2/2026-02-02_14-57-21.png",
+     "file": "sources/plans/tob/holly-1.png",
+     "sha256": "d4ec8bcbdd5b8c3a20c9481925cfc61f76a23bae7ed758e81487623fa7523978",
+     "bytes": 46830
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "juneberry",
+   "name": "Juneberry",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/juneberry/",
+   "sqft": 2590,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/5/22/2026-05-22_07-57-09.png",
+     "file": "sources/plans/tob/juneberry-1.png",
+     "sha256": "fbb6a5584fba3ebf69cfbb4befef7e7ea8d3b7b3be8c715ccdb394cf349685c8",
+     "bytes": 28934
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2026/5/22/2026-05-22_07-57-23.png",
+     "file": "sources/plans/tob/juneberry-2.png",
+     "sha256": "79e14dc38b1fbba8415ea8a961921c45991e7e6d27ef3bfdf2d8f81012baa407",
+     "bytes": 35342
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "kendall",
+   "name": "Kendall",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/kendall/",
+   "sqft": 2232,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2025/11/25/2025-11-25_08-20-19.jpg",
+     "file": "sources/plans/tob/kendall-1.jpg",
+     "sha256": "df27c8c9716d4006628d55d07f4f911e157f2db963d7a06e547a0f2bf5507231",
+     "bytes": 31251
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "lavender",
+   "name": "Lavender",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/lavender/",
+   "sqft": 1734,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/4/13/lavender_2.png",
+     "file": "sources/plans/tob/lavender-1.png",
+     "sha256": "897ef5bc8232cc9cee4c453ca0ee66d22268e9fac9d32aec11502eda57fc1f72",
+     "bytes": 59149
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2026/4/13/lavender_basement.png",
+     "file": "sources/plans/tob/lavender-2.png",
+     "sha256": "fbcf271cc2b26812b13f6df299ce157b3d738089aa25de77b71085116f9f2c36",
+     "bytes": 18524
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "lily",
+   "name": "Lily",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/lily/",
+   "sqft": 2141,
+   "floors": [],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "maple",
+   "name": "Maple",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/maple/",
+   "sqft": 2696,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/1/12/2026-01-12_15-19-50.png",
+     "file": "sources/plans/tob/maple-1.png",
+     "sha256": "6deaeb801931eecab4030725f06e78635cb8953b6b5b7aff04dc20fe8766076d",
+     "bytes": 25150
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2026/1/12/2026-01-12_15-20-03.png",
+     "file": "sources/plans/tob/maple-2.png",
+     "sha256": "65827e3ee4c6e80b630a78dc8f88fe12459917a1070dc309a20f2bfad979b638",
+     "bytes": 23793
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "marigold",
+   "name": "Marigold",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/marigold/",
+   "sqft": 2060,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/2/2/2026-02-02_15-28-15.png",
+     "file": "sources/plans/tob/marigold-1.png",
+     "sha256": "f1a97aea9b68004a382d8616939420bbc5bee5fab9d96db208cdeb0b744c1aba",
+     "bytes": 59378
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "mulberry",
+   "name": "Mulberry",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/mulberry/",
+   "sqft": 2280,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/2/23/2026-02-23_15-10-57.png",
+     "file": "sources/plans/tob/mulberry-1.png",
+     "sha256": "cf31a2f6e1de893c9527e07b4e84bb1fdae10e65a9e006be84d43ec2029ea542",
+     "bytes": 31616
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2026/2/23/2026-02-23_15-11-09.png",
+     "file": "sources/plans/tob/mulberry-2.png",
+     "sha256": "c4014d17d81ad87f9721f4b2a2c3017db068ccbf37e16f10450569c511cde115",
+     "bytes": 36900
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "sycamore",
+   "name": "Sycamore",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/sycamore/",
+   "sqft": 3189,
+   "floors": [
+    {
+     "floor": 1,
+     "label": "First Floor",
+     "url": "https://media.homefiniti.com/366/2026/4/27/2026-04-27_10-28-33.png",
+     "file": "sources/plans/tob/sycamore-1.png",
+     "sha256": "dfc8ffcc5a5a14df920e320788814e645099e9aee42b9c9f8cef528a3cd64052",
+     "bytes": 27759
+    },
+    {
+     "floor": 2,
+     "label": "Second Floor",
+     "url": "https://media.homefiniti.com/366/2026/4/27/2026-04-27_10-28-48.png",
+     "file": "sources/plans/tob/sycamore-2.png",
+     "sha256": "ef8e6157982d9546aa32e400b38a9176803e800edb69d7d6bf9b1e3b33c405dd",
+     "bytes": 31837
+    }
+   ],
+   "role": "plan"
+  },
+  {
+   "builder": "tob",
+   "slug": "wicklow",
+   "name": "Wicklow",
+   "page": "https://www.timobrienhomes.com/new-homes/wi/milwaukee/oconomowoc/olde-highlander/wicklow/",
+   "sqft": 3173,
+   "floors": [],
+   "role": "plan"
+  }
+ ]
+}

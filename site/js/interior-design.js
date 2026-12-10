@@ -102,6 +102,10 @@ const InteriorDesign=(()=>{
     'Second primary bath':'North Pier vanity · Carrara Pisa quartz · tiled shower, bi-pass door · Bianco Marble LVT',
     'Hall bath':'Peacock double vanity · Frost White quartz · 5 ft Sterling tub/shower · Bianco Marble LVT',
     'Laundry ':'Stacked washer/dryer · Bianco Marble LVT',
+    'Bedroom 2':'Nursery (proposal) · crib, glider, changing dresser · Cameo carpet',
+    'Bedroom 3':'Child\'s room (proposal) · twin bed, desk, bookcase · Cameo carpet',
+    'Bedroom 4':'Home office (proposal) · desk under the window, bookcases, reading chair · Cameo carpet',
+    'W.I.C. - second primary':'Tailored Closet white laminate · double hang either side of the door, long hang opposite',
     'Loft':'Cameo carpet · 36" open rail, Cocoa cap, satin black balusters',
     'Basement (unfinished)':'9 ft poured walls · 2 egress windows · future bath rough-in'
   };
@@ -189,6 +193,22 @@ const InteriorDesign=(()=>{
   const mirror=(W,H,z=3.9,frame)=>({W,block:false,parts:[[0,0,z,W,.06,H,frame||'#cfd6d8'],[.05,.06,z+.05,W-.1,.01,H-.1,'#c3ced2']]});
   const bench=(W,seat=D_.oatmeal,legs=D_.walnut)=>({W,block:false,parts:[[0,0,1.25,W,1.4,.35,seat],[.1,.1,0,.15,.15,1.25,legs],[W-.25,.1,0,.15,.15,1.25,legs],[.1,1.15,0,.15,.15,1.25,legs],[W-.25,1.15,0,.15,.15,1.25,legs]]});
   const ottoman=(W,color)=>({W,block:false,parts:[[0,0,.25,W,W,1.2,color],[.1,.1,0,.12,.12,.25,D_.ebony]]});
+  // nursery and kids' pieces
+  function crib(color=D_.oak){
+    // standard crib, 52" x 28" mattress; long side across u (the back against the wall), slatted all round
+    const W=4.6,Dp=2.6,p=[];
+    for(const [u,v] of [[0,0],[W-.18,0],[0,Dp-.18],[W-.18,Dp-.18]])p.push([u,v,0,.18,.18,3.4,color]);
+    p.push([0,.18,.6,.1,Dp-.36,2.7,color],[W-.1,.18,.6,.1,Dp-.36,2.7,color]);                       // solid ends
+    for(const v of [.03,Dp-.11]){p.push([.18,v,3.05,W-.36,.08,.15,color],[.18,v,.75,W-.36,.08,.12,color]);
+      for(let u=.32;u<W-.3;u+=.21)p.push([u,v,.87,.06,.06,2.18,color]);}
+    p.push([.12,.12,.9,W-.24,Dp-.24,.42,D_.white],[.12,.12,1.32,W-.24,Dp-.24,.02,'#cfdccb'],[3.1,.5,1.34,.45,.35,.45,D_.mustard]);
+    return {W,parts:p,block:true};
+  }
+  const mobile=()=>({W:4.6,block:false,parts:[[2.28,1.28,5.3,.04,.04,2.7,'#d9d3c6'],[2.0,1.0,5.25,.6,.6,.05,D_.oak,'cyl'],
+    ...[[1.9,.95,D_.mustard],[2.55,.95,D_.sage],[1.9,1.6,D_.blush],[2.55,1.6,D_.cream]].flatMap(([u,v,c])=>[[u+.06,v+.06,4.85,.02,.02,.4,'#d9d3c6'],[u,v,4.55,.17,.17,.3,c,'cyl']])]});
+  const changingDresser=(W,color)=>({W,block:true,parts:[...dresser(W,color,3.0).parts,[.3,.15,3.0,2.0,1.3,.12,'#efe9dd'],[.3,.15,3.12,.12,1.3,.25,'#efe9dd'],[2.18,.15,3.12,.12,1.3,.25,'#efe9dd'],
+    [2.6,.25,3.0,1.1,.8,.45,'#c4ae8a'],[2.75,.35,3.45,.3,.3,.25,D_.white,'cyl'],[3.15,.35,3.45,.35,.25,.15,D_.sage]]});
+  const lowShelf=(W,color)=>({W,block:true,parts:[...bookcase(W,2.5,color).parts,[.15,.2,2.5,1.0,1.0,.7,'#c4ae8a'],[1.35,.2,2.5,1.0,1.0,.7,'#c4ae8a']]});
   const throwPillows=(W,colors)=>({W,block:false,parts:colors.map((c,i)=>[.7+i*(W-1.4)/Math.max(1,colors.length-1)-.5,.8,1.45,1,.35,1,c])});
 
   // ---------------------------------------------------------------- cabinetry kit (drawings)
@@ -573,7 +593,9 @@ const InteriorDesign=(()=>{
   put(U,'second primary bath','Linen shelves','drawing',30.4,21.4,'E',shelving(3.8,{H:7.5,Dp:1.8,n:6,seed:30}));
   put(U,'second primary bath','Bath rug','design',36.7,17.8,'S',rug(2.2,3.4,D_.white));
   // ---- Second primary walk-in closet
-  put(U,'second primary closet','Double hang','drawing',35.1,23.75,'S',closetRun(8.8,{seed:7}));
+  // The 24/68 door is on the north wall (x 33.875-36, hinged west, swinging in), so the double hang stops either side of it
+  put(U,'second primary closet','Double hang, west of the door','drawing',32.06,23.75,'S',closetRun(3.25,{seed:7}));
+  put(U,'second primary closet','Double hang, east of the door','drawing',37.9,23.75,'S',closetRun(3.6,{seed:9}));
   put(U,'second primary closet','Long hang','drawing',35.1,28.625,'N',closetRun(8.8,{double:false,seed:8}));
   // ---- Hall bath (Peacock double vanity, Frost White, 5 ft Sterling Medley tub/shower, curved rod)
   put(U,'hall bath','Double vanity VSB2731B x2, Peacock; Frost White quartz','drawing',29.875,22.875,'W',vanity(4.75,C.peacock,C.frost,{sinks:2,H:2.85,Dp:1.75}));
@@ -583,29 +605,45 @@ const InteriorDesign=(()=>{
     [0,2.75,6.6,4.95,.05,.05,C.nickel],[.15,2.6,2.4,1.5,.1,4.2,'#e8e0d0'],[3.2,.12,5.2,.35,.35,.05,C.nickel,'cyl']]});
   put(U,'hall bath','Toilet','selection',29.875,18.6,'W',toilet());
   put(U,'hall bath','Bath mat','design',27.3,17.3,'S',rug(2.8,1.9,'#b8cfd0'));
-  // ---- Bedroom 2 (nursery/guest)
-  put(U,'bedroom 2','Queen bed','design',24.0,20.3,'W',bed('queen',{frame:D_.white,head:D_.white,duvet:D_.cream,throwC:D_.mustard}));
-  put(U,'bedroom 2','Nightstand','design',24.0,16.65,'W',nightstand(D_.white));
-  put(U,'bedroom 2','Table lamp','design',23.75,16.4,'W',{W:1,parts:tableLamp('#f1ebdf',D_.brass)});
-  put(U,'bedroom 2','Desk under the window','design',12.5,20.2,'E',desk(4.4,D_.oak,D_.white,2.2));
-  put(U,'bedroom 2','Desk chair','design',15.2,20.2,'W',diningChair(D_.denim,D_.oak));
-  put(U,'bedroom 2','Rug','design',23.6,20.3,'W',rug(5,7.6,'#d6c6a8'));
-  put(U,'bedroom 2','Dresser','design',16.6,14.5,'S',dresser(4,D_.white,3.2));
-  // ---- Bedroom 3
-  put(U,'bedroom 3','Queen bed','design',23.5,32.8,'W',bed('queen',{frame:D_.walnut,head:D_.navy,throwC:D_.rust}));
-  put(U,'bedroom 3','Nightstand','design',23.5,29.15,'W',nightstand());
-  put(U,'bedroom 3','Table lamp','design',23.25,28.9,'W',{W:1,parts:tableLamp()});
-  put(U,'bedroom 3','Dresser','design',16.5,39.5,'N',dresser(5));
-  put(U,'bedroom 3','Reading chair','design',12.5,37.2,'E',armchair(D_.mustard,{W:2.4}));
-  put(U,'bedroom 3','Rug','design',23.1,32.8,'W',rug(5.2,7.8,D_.linen,D_.navy));
-  // ---- Bedroom 4 (guest / office)
-  put(U,'bedroom 4','Queen bed','design',32.5,42.9,'E',bed('queen',{frame:D_.greige,head:D_.sage,duvet:D_.white,throwC:D_.olive}));
-  put(U,'bedroom 4','Nightstand','design',32.5,39.3,'E',nightstand(D_.oak));
-  put(U,'bedroom 4','Nightstand','design',32.5,46.55,'E',nightstand(D_.oak));
-  put(U,'bedroom 4','Table lamp','design',32.75,39.05,'E',{W:1,parts:tableLamp()});
-  put(U,'bedroom 4','Dresser','design',43.5,42.5,'W',dresser(5,D_.oak));
-  put(U,'bedroom 4','Rug','design',35.0,42.6,'E',rug(5.6,8,'#cfc3ad',D_.sage));
-  put(U,'bedroom 4','Plant','design',41.6,47.4,'S',plant(.8,D_.white));
+  // ---- Bedroom 2: nursery (design proposal). Crib on the inside of the north wall, away from the window; the entry (from the hall, y 22.6-25.3) and the bypass closet doors stay clear.
+  put(U,'bedroom 2','Crib, white oak','design',18.6,14.5,'S',crib(D_.oak));
+  put(U,'bedroom 2','Mobile over the crib','design',18.6,14.5,'S',mobile());
+  put(U,'bedroom 2','Art over the crib, three prints','design',18.6,14.5,'S',{W:5.4,parts:[0,1,2].flatMap(i=>art(1.5,1.9,['#e3c9a8','#b9c6ae','#e8d9b0'][i],D_.oak,4.6).parts.map(q=>[q[0]+i*1.95,q[1],q[2],q[3],q[4],q[5],q[6],q[7]]))});
+  put(U,'bedroom 2','Changing dresser with pad','design',24.0,18.4,'W',changingDresser(4.4,D_.white));
+  put(U,'bedroom 2','Floating shelves with books','design',24.0,18.4,'W',{W:3.6,parts:[[0,0,4.9,3.6,.7,.08,D_.oak],[.2,.05,4.98,.5,.55,.7,D_.mustard],[.75,.05,4.98,.4,.55,.8,D_.sage],[1.2,.05,4.98,.45,.55,.65,D_.blush],[2.6,.1,4.98,.6,.5,.6,D_.cream,'cyl'],
+    [0,0,6.0,3.6,.7,.08,D_.oak],[.4,.1,6.08,.6,.5,.5,'#c4ae8a','cyl'],[1.6,.05,6.08,.45,.55,.75,D_.denim],[2.1,.05,6.08,.45,.55,.7,D_.cream]]});
+  put(U,'bedroom 2','Glider, cream boucle','design',12.5,15.9,'E',armchair(D_.cream,{W:2.6,legs:D_.oak}));
+  put(U,'bedroom 2','Floor lamp','design',13.0,18.2,'E',floorLamp('#efe6d2'));
+  put(U,'bedroom 2','Rug, sage','design',17.8,17.6,'S',rug(5.6,5,'#c9d2bd',D_.cream));
+  put(U,'bedroom 2','Low bookshelf and toy baskets','design',12.5,24.2,'E',lowShelf(2.6,D_.white));
+  put(U,'bedroom 2','Plush bear','design',21.6,22.0,'S',{W:1,parts:[[.2,.2,0,.6,.5,.55,'#b08a5e','cyl'],[.3,.3,.55,.4,.35,.35,'#b08a5e','cyl']]});
+  // ---- Bedroom 3: a child's room (design proposal). Twin bed headed on the east wall; the entry (y 27.5-28.6) and the closet door (east wall, y 36.1-38.25) stay clear.
+  put(U,'bedroom 3','Twin bed','design',23.5,31.6,'W',bed('twin',{frame:D_.white,head:D_.denim,duvet:'#8fb0cc',pillow:D_.cream,throwC:D_.mustard}));
+  put(U,'bedroom 3','Nightstand','design',23.5,34.4,'W',nightstand(D_.white));
+  put(U,'bedroom 3','Table lamp','design',23.25,34.15,'W',{W:1,parts:tableLamp('#f3dca0',D_.white)});
+  put(U,'bedroom 3','Art over the bed, rocket and stars','design',23.5,31.6,'W',{W:3.2,parts:[...art(3.2,2.2,D_.navy,D_.white,4.6).parts,[1.4,.12,5.0,.4,.02,1.2,D_.cream],[1.45,.13,5.05,.3,.02,.3,D_.rust],[.5,.12,6.2,.15,.02,.15,D_.mustard],[2.4,.12,5.6,.15,.02,.15,D_.mustard],[.8,.12,5.2,.12,.02,.12,D_.cream]]});
+  put(U,'bedroom 3','Desk','design',14.9,39.5,'N',desk(3.8,D_.white,D_.oak,2.2));
+  put(U,'bedroom 3','Desk chair','design',14.9,36.6,'S',diningChair(D_.mustard,D_.white));
+  put(U,'bedroom 3','Desk lamp','design',13.6,38.6,'S',{W:.6,parts:[[0,0,2.52,.5,.5,.08,D_.denim,'cyl'],[.2,.2,2.6,.08,.08,1.0,D_.denim],[0,0,3.4,.7,.55,.4,'#f3dca0','lamp']]});
+  put(U,'bedroom 3','Bookcase','design',12.5,35.9,'E',bookcase(2.6,4.4,D_.white));
+  put(U,'bedroom 3','Dresser','design',19.3,39.5,'N',dresser(3.5,D_.white,3.0));
+  put(U,'bedroom 3','Rug, navy and mustard','design',18.0,30.0,'S',rug(5.6,7.2,D_.denim,D_.mustard));
+  put(U,'bedroom 3','Bean bag','design',15.3,29.0,'S',{W:2.2,parts:[[0,0,0,2.2,2.2,1.1,D_.rust,'cyl'],[.2,.2,1.1,1.8,1.8,.3,D_.rust,'cyl']]});
+  put(U,'bedroom 3','Toy chest','design',12.5,32.9,'E',{W:2.6,block:true,parts:[[0,0,0,2.6,1.5,1.5,D_.sage],[-.03,-.03,1.5,2.66,1.56,.12,D_.white]]});
+  // ---- Bedroom 4: home office (design proposal). Desk under the south window, bookcases on the east wall; the door swing (y to 37.2) and the closet door (west wall, y 36.1-38.25) stay clear.
+  put(U,'bedroom 4','Desk under the window, walnut','design',38.0,48.5,'N',{...desk(4.8,D_.walnut,C.black,2.5),parts:[...desk(4.8,D_.walnut,C.black,2.5).parts,
+    [1.3,.35,2.52,.5,.4,.06,'#2b2b2d'],[1.5,.45,2.58,.1,.1,.6,'#2b2b2d'],[.8,.4,3.0,2.4,.12,1.3,'#141516'],[.88,.52,3.08,2.24,.01,1.14,'#26303a'],   // monitor
+    [1.3,1.35,2.52,1.6,.5,.04,'#2b2b2d'],[3.2,1.45,2.52,.3,.45,.04,'#2b2b2d'],                                                                   // keyboard, mouse
+    [3.9,.3,2.52,.5,.5,.08,C.black,'cyl'],[4.1,.5,2.6,.08,.08,1.2,C.black],[3.85,.3,3.6,.8,.6,.45,'#e9e0c8','lamp']]});                       // desk lamp
+  put(U,'bedroom 4','Desk chair','design',38.0,46.3,'N',officeChair(D_.charcoal));
+  put(U,'bedroom 4','Bookcase','design',43.5,40.0,'W',bookcase(3,7,D_.oak));
+  put(U,'bedroom 4','Bookcase','design',43.5,43.1,'W',bookcase(3,7,D_.oak));
+  put(U,'bedroom 4','File credenza with printer','design',32.5,41.8,'E',{W:5,block:true,parts:[...tvConsole(5,D_.walnut).parts,[.6,.25,1.95,1.5,1.1,.55,'#2b2b2d'],[3.2,.3,1.95,.9,.9,.12,D_.cream],[3.25,.35,2.07,.8,.8,.1,D_.linen]]});
+  put(U,'bedroom 4','Art over the credenza','design',32.5,41.8,'E',art(4,2.6,'#9fa88f',D_.ebony,4.4));
+  put(U,'bedroom 4','Reading chair','design',33.95,48.45,'N',armchair(D_.cognac,{W:2.6}));
+  put(U,'bedroom 4','Floor lamp','design',43.5,46.3,'W',floorLamp());
+  put(U,'bedroom 4','Rug 6x8','design',38.0,38.6,'S',rug(6,7.6,'#b9a690',D_.navy));
+  put(U,'bedroom 4','Plant','design',42.7,47.6,'S',plant(.8,D_.white));
   // ---- Loft (11'-6" x 5'-6" on A-102, open to the great room): a console nook that keeps the way to the bedrooms clear
   put(U,'loft','Console table, walnut','design',36.2,34.5,'N',{W:5.5,block:true,parts:[[0,0,2.5,5.5,1.25,.12,D_.walnut],[.1,.1,0,.15,.15,2.5,D_.walnut],[5.25,.1,0,.15,.15,2.5,D_.walnut],[.1,1.0,0,.15,.15,2.5,D_.walnut],[5.25,1.0,0,.15,.15,2.5,D_.walnut],[.15,.15,.5,5.2,1.0,.08,D_.walnut]]});
   put(U,'loft','Table lamps','design',34.2,34.4,'N',{W:1,parts:place(.5,0,'S',1,tableLamp('#e7dfcf')).map(p=>[p[0],p[1],p[2]+2.62,p[3],p[4],p[5],p[6],p[7]])});

@@ -141,7 +141,7 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   let shell=true;
   const emit=(points,color,material,parent)=>{
     const shape=face(points,color,parent?'detail':undefined);
-    shape.clubShell=shell;
+    if(shell==='court'||shell==='court2')shape.courtShell=shell==='court'?1:2;else shape.clubShell=shell;
     if(material)shape.material=material;
     if(parent)shape.depth=parent.depth-.003;
     return shape;
@@ -324,14 +324,20 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   for(const x of [-350,-344])fixtureBox(x,1012,.23,.23,0,4.52,tint);
   beam([-350,1012],[-350,1008.2],4.15,4.15,.075,tint);
   beam([-350,1012],[-350,1008.2],.45,.45,.075,tint);
+  // The court fence and the first court's net are flagged courtShell 1: the pickleball game's 3D scenery
+  // (pickleballScenery) hides them, since the game draws its own. The second court's net is 2, hidden from the
+  // sideline camera, which stands on that court.
+  shell='court';
   fence(model.courtFence,7,true);
   for(const court of model.courts){
+    shell=court===model.courts[0]?'court':'court2';
     const [a,b,c,d]=court,mid=(p,q)=>p.map((value,i)=>(value+q[i])/2);
     const p=mid(a,d),q=mid(b,c);
     emit([[...p,.25],[...q,.25],[...q,2.85],[...p,2.85]],'#566159');
     beam(p,q,2.88,2.88,.047,'#e9e8dd');
     for(const point of [p,q])beam(point,point,0,3,.085,tint);
   }
+  shell=false;
   if(detail)for(const [x,y,angle] of model.chairs)seat(x,y,angle,true);
   function table(x,y){
     fixtureBox(x,y,.28,.28,0,2.45,tint);
@@ -383,7 +389,8 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   const [wx,wy]=swing;
   for(const y of [wy-7,wy+.5,wy+7])fixtureBox(wx,y,.36,.36,0,7.3,orange);
   beam([wx,wy-7],[wx,wy+7],7.15,7.15,.12,'#d3ccab');
-  for(const [y,width,color] of [[wy-3.2,.7,'#434844'],[wy+3.9,1.75,green]]){
+  // The belt swing at wy-3.2 is drawn by PoolLife.playground (pool-life.js), so it can swing.
+  for(const [y,width,color] of [[wy+3.9,1.75,green]]){
     fixture(circle(wx,y,width,12),1.35,1.53,color);
     for(const dx of [-width*.7,width*.7])
       beam([wx+dx,y],[wx,y+dx],1.49,7.1,.035,'#726e60');
