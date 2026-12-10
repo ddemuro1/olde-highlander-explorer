@@ -30,8 +30,11 @@ const TracedInteriors=(()=>{
   const homesNow=()=>[...(typeof neighborHomes!=='undefined'?neighborHomes:[]).map(h=>[h.lot?.number,h]),
     ...(typeof neighborhoodCatalog!=='undefined'?neighborhoodCatalog.detached:[]).map(h=>[h.id,h])];
   function entryFor(lot,home){
-    const slug=data.lots[lot];
-    if(!slug||!home||String(home.name).toLowerCase()!==slug||!home.world||!home.profile)return null;
+    // a documented lot is walkable only while its home is that plan; every other detached home is walkable as the plan the catalog shows on it
+    // (a stand-in: the real model on those lots is unknown, so the badge says so). Lot 251 has its own package.
+    const nm=home?String(home.name).toLowerCase():'',documented=data.lots[lot];
+    const slug=documented||(+lot!==251&&data.plans[nm]?nm:null);
+    if(!slug||!home||nm!==slug||!home.world||!home.profile)return null;
     const cached=entries.get(lot);
     if(cached&&cached.home===home)return cached;
     const plan=data.plans[slug];
@@ -49,7 +52,7 @@ const TracedInteriors=(()=>{
       const X=(qx*ay[1]-qy*ay[0])/det,Y=(ax[0]*qy-ax[1]*qx)/det;
       const lx=X-dx;return [proper?W-lx:lx,H-Y];
     };
-    const e={lot,home,slug,plan,world,toPlan,ring:home.ring||home.outline,datum:null,solids:null,key:lot+':'+home.mirror};
+    const e={lot,home,slug,plan,guessed:!documented,world,toPlan,ring:home.ring||home.outline,datum:null,solids:null,key:lot+':'+home.mirror};
     entries.set(lot,e);return e;
   }
   function allEntries(){
@@ -429,8 +432,11 @@ const TracedInteriors=(()=>{
     state.badgeKey=key;
     el.querySelector('.ib-room').textContent=name||('Lot '+e.lot);
     el.querySelector('.ib-level').textContent='Lot '+e.lot+' · '+e.home.name+(zNow>5?' · upstairs':'');
-    el.querySelector('.ib-note').textContent='Walls traced from the builder’s published floor plan; doorways, stairs and finishes are approximate; furniture is mostly not modeled.';
-    el.querySelector('.ib-prov').innerHTML=typeof srcBadge==='function'?srcBadge('illus','Traced from the public '+(e.plan.builder==='harbor'?'Harbor Homes':'Tim O’Brien Homes')+' plan image, tier '+e.plan.tier):'';
+    const maker=e.plan.builder==='harbor'?'Harbor Homes':'Tim O’Brien Homes';
+    el.querySelector('.ib-note').textContent=e.guessed
+      ?'We don’t know which model is actually built on this lot. This is a stand-in: the '+e.home.name+' plan from '+maker+', which is the builder for this part of the neighborhood. Doorways, stairs and finishes are approximate; furniture is mostly not modeled.'
+      :'Walls traced from the builder’s published floor plan; doorways, stairs and finishes are approximate; furniture is mostly not modeled.';
+    el.querySelector('.ib-prov').innerHTML=typeof srcBadge==='function'?srcBadge('illus',(e.guessed?'Stand-in plan, lot’s real model unknown · ':'')+'Traced from the public '+maker+' plan image, tier '+e.plan.tier):'';
   }
 
   // ---------------------------------------------------------------- per-frame sync

@@ -203,6 +203,8 @@ def build_upper(b, s, r, side, k, bw, bh, W, H):
 def main():
     lots = json.load(open(os.path.join(ROOT, 'tools/lot-plans.json')))
     plans = sorted({(v['builder'], v['plan'].lower()) for v in lots.values() if v['plan'] != 'Birchwood'})   # Lot 251 keeps its own package
+    # plans the site's neighborhood catalog puts on lots whose real plan is not documented (stand-ins, labelled as such in the app)
+    plans = sorted(set(plans) | {('tob', 'maple'), ('tob', 'kendall'), ('tob', 'alpine'), ('harbor', 'caspian'), ('harbor', 'hudson')})
     out = {}
     for b, s in plans:
         path = os.path.join(ROOT, 'plans/traced/%s-%s-1.json' % (b, s))
@@ -242,7 +244,7 @@ def main():
             foy = [q['at'] for q in rooms if q['name'].lower() in ('foyer', 'lfoyer')]
             fx, fy = max(foy or fl, key=lambda p: p[1])          # the foyer nearest the front (a plan can have a rear foyer too)
             yy, c0, c1 = front_row(fx, 4)
-            if yy is not None and (yy + 1) * RES > H - 10:
+            if yy is not None and ((yy + 1) * RES > H - 10 or (yy + 1) * RES > fy + 3):     # a recessed porch puts the front wall well above the page edge
                 ybot = (yy + 1) * RES
                 door_box = [fx - 1.5, ybot - 0.75, fx + 1.5, ybot]
                 # open a straight way from the foyer to the front door: whatever wall or window the traced front happens to put there
