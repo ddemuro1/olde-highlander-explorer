@@ -140,6 +140,19 @@ const cpuDrive={label:'Drive',speed:37,depth:18,flight:.78,spin:.36},cpuDink={la
   check('Erne lands in the opponent court',r.land&&!r.net&&Math.abs(r.land.x)<=10.12&&r.land.y>0&&r.land.y<=22.12,
     r.land?`landed ${r.land.x.toFixed(1)},${r.land.y.toFixed(1)}`:'no landing');
 }
+// 6a. The adaptive opponent: it reads a habit, leans on it, and changes a losing game plan.
+{
+  const engine=engineAt(5),{state}=engine,sc=engine.scouting;
+  state.mode='match';state.level='pro';
+  for(let i=0;i<12;i++)sc.shot(6,i%3?'drive':'lob',false);
+  const h=sc.habits();
+  check('the opponent reads a habit after a few shots',h.known&&h.side>.8&&h.lob>.25,JSON.stringify(h));
+  check('it watches for the habitual lob',sc.playStyle(1).lobWatch>.3,sc.playStyle(1).lobWatch);
+  const before=state.aiPlan.id;
+  for(let i=0;i<8&&state.aiPlan.id===before;i++)sc.review(true);
+  check('a losing game plan is changed',state.aiPlan.id!==before&&state.aiNote&&/Opponent/.test(state.aiNote.text),state.aiPlan.id+' · '+state.aiNote?.text);
+  check('the plan shapes its play',JSON.stringify(sc.playStyle(1))!==JSON.stringify(sc.playStyle(0)),state.aiPlan.id);
+}
 // 6b. Gets: sprinting back on a lob over your head plays a flick or tweener facing the back fence; a short angle
 // a stride out of reach is lunged for; after the point the ball keeps bouncing; a ball into the net shakes it.
 {

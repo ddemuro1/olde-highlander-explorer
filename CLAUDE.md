@@ -89,6 +89,14 @@ estimated items in `site/js/sources.js` when it settles them.
   In doubles each team has a man and a woman (`p.figure` 'f' for players 2 and 3: visor, ponytail, skort, narrower shoulders; drawing only).
   `placePlayers()` re-plants the animation's feet under each player at every serve, and the pose never lets a foot sit further from the
   hip than the leg reaches, so legs never stretch.
+  Adaptive opponent: `scoutShot()` keeps decaying counts of the person's shots (side, kind, at the net; `state.scout`, about the last
+  dozen), and `habits()` reads them once six are seen (match mode only). A noticed habit makes a wrong anticipation guess lean the habitual
+  way, a lob habit keeps the net player deeper and quicker to turn, a dink habit gets attacked more, a drive habit gets soft resets, and a
+  net rusher gets lobbed. `gamePlans` (steady, pressure, soft, lobs, backhand, angles) multiply the style's weights; `playStyle(team)`
+  builds the opponents' effective style (the partner keeps its own). `reviewPlan()` after every point records points won per plan
+  (`state.aiPlan.record`) and changes a plan that lost 3 of its last 4 (or, restless, after 7) to the best-scoring other one, how readily
+  set by `adapt` per level; a change or a noticed habit shows as `state.aiNote` (drawn by `aiNote()` near the top). The sim prints the plan
+  record; tests reach it through `engine.scouting`. Scouting carries over between matches in one session.
   Opponent tuning lives in `levels` and `styles` at the top of the engine; a matching scripted player and level
   should win about half its points (see the balance numbers below).
   The Pace setting (`picklePaces`) only scales the renderer's clock, so the engine and these tools are unaffected.

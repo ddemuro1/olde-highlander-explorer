@@ -72,6 +72,19 @@ const Pickleball=(()=>{
     banger:{label:'Banger',dink:.55,drive:1.5,lob:.6,slice:.12,net:.3,speedup:.95},
     dinker:{label:'Dinker',dink:1.5,drive:.7,lob:1.25,slice:.3,net:.95,speedup:.3}
   };
+  // Game plans the opponent tries for itself, on top of its style: multipliers on the style's weights (dink, drive,
+  // lob, net, speedup), how often it picks on the backhand, and how often it plays sharp angles. It keeps a record
+  // of points won under each plan and changes plan when one is losing (sooner for better players, see adapt).
+  const gamePlans={
+    steady:{label:'Steady',note:'settling in, playing it steady'},
+    pressure:{label:'Pressure',note:'turning up the pace',drive:1.35,speedup:1.5,net:1.25,dink:.8},
+    soft:{label:'Soft game',note:'slowing it down with dinks',dink:1.5,drive:.75,speedup:.7,net:1.4},
+    lobs:{label:'Lobs',note:'trying lobs over you',lob:2.2},
+    backhand:{label:'Backhand',note:'picking on your backhand',backhand:.72},
+    angles:{label:'Angles',note:'pulling you wide with angles',angle:2.6}
+  };
+  // How readily each level adapts: reading the person's habits and changing a losing plan.
+  const adapt={rookie:.2,club:.5,pro:.75,elite:.92};
   function match(mode='match',random=Math.random,options={}){
     // Players by index: 0 is the person playing, 1 the opponent; in doubles 2 is the partner and 3 the second
     // opponent. team is index%2 (0 near, 1 far).
@@ -89,7 +102,11 @@ const Pickleball=(()=>{
       assist:assists[options.assist]!==undefined?options.assist:'full',serveMeter:null,serveGrade:'',lastFootwork:1,
       level:levels[options.level]?options.level:'club',style:styles[options.style]?options.style:'allcourt',
       scoring:scorings[options.scoring]?options.scoring:'sideout11',length:lengths[options.length]?options.length:'one',
-      games:[0,0],gameServer:0,momentum:0,zone:false,cpuRun:0};
+      games:[0,0],gameServer:0,momentum:0,zone:false,cpuRun:0,
+      // What the opponent has noticed about the person's shots (decaying counts) and the game plan it is on.
+      scout:{left:0,right:0,drive:0,dink:0,lob:0,slice:0,net:0,n:0},
+      aiPlan:{id:'steady',points:0,recent:[],switches:0,record:Object.fromEntries(Object.keys(gamePlans).map(k=>[k,{plays:0,won:0}]))},
+      aiNote:null,noted:{}};
     const mateOf=index=>state.players.find(o=>o.team===index%2&&o.index!==index)?.index??index;
     // Who on a team should take a ball arriving at x: each player covers their half; down the middle (within
     // about a foot of the gap between them) the player with the forehand there takes it.
@@ -202,6 +219,59 @@ const Pickleball=(()=>{
         state.rallyDive==='cpu'?'Opponent diving save':shots>=14?'Long rally':b.hitter===1&&b.special==='erne'?'Opponent Erne':'';
       return label?{label,shots}:null;
     }
+    // Scouting: each of the person's shots adds to decaying counts (about the last dozen shots count).
+    function scoutShot(x,kind,atNet){
+      const sc=state.scout;
+      for(const key in sc)if(key!=='n')sc[key]*=.92;
+      sc[x<0?'left':'right']++;sc[kind]=(sc[kind]??0)+1;if(atNet)sc.net++;sc.n=Math.min(40,sc.n+1);
+    }
+    // The person's habits as the opponent reads them; known once it has seen a few shots.
+    function habits(){
+      const sc=state.scout,sides=sc.left+sc.right||1,all=sc.drive+sc.dink+sc.lob+sc.slice||1;
+      return {known:sc.n>=6&&state.mode==='match',side:(sc.right-sc.left)/sides,lob:sc.lob/all,dink:sc.dink/all,drive:sc.drive/all,net:sc.net/sides};
+    }
+    // The opponents' style with the current plan and what they have read applied (the partner plays its style).
+    function playStyle(team){
+      const base=styles[state.style];
+      if(team!==1||state.mode!=='match')return base;
+      const plan=gamePlans[state.aiPlan.id],h=habits(),read=adapt[state.level]??.5;
+      const watch=(v,from,span)=>h.known?clamp((v-from)/span,0,1)*read:0;
+      const m=key=>plan[key]??1;
+      return {...base,dink:base.dink*m('dink')*(1+.4*watch(h.drive,.55,.3)),drive:base.drive*m('drive'),
+        lob:base.lob*m('lob')*(1+.8*watch(h.net,.45,.4)),slice:base.slice,net:Math.min(.98,base.net*m('net')),
+        speedup:base.speedup*m('speedup')*(1+.6*watch(h.dink,.35,.3)),backhand:plan.backhand??0,angle:plan.angle??1,
+        lobWatch:watch(h.lob,.14,.16)};
+    }
+    // After each point: score the plan, and change it when it is losing (or now and then to test another).
+    function reviewPlan(playerWon){
+      if(state.mode!=='match')return;
+      const ap=state.aiPlan,rate=adapt[state.level]??.5;
+      ap.record[ap.id].plays++;if(!playerWon)ap.record[ap.id].won++;
+      ap.points++;ap.recent.push(!playerWon);if(ap.recent.length>4)ap.recent.shift();
+      const lost=ap.recent.filter(w=>!w).length;
+      const losing=ap.points>=3&&lost>=3,restless=ap.points>=7&&random()<.25*rate;
+      if((losing&&random()<.25+.75*rate)||restless){
+        let next=ap.id,best=-Infinity;
+        for(const [id,r] of Object.entries(ap.record)){
+          if(id===ap.id)continue;
+          const score=(r.won+1)/(r.plays+2)+random()*(.45-.25*rate);
+          if(score>best){best=score;next=id;}
+        }
+        ap.id=next;ap.points=0;ap.recent=[];ap.switches++;
+        state.aiNote={text:(state.players.length>2?'Opponents':'Opponent')+': '+gamePlans[next].note,at:state.clock};
+        return;
+      }
+      // Otherwise, now and then, let the person know a habit has been noticed.
+      const h=habits();
+      if(!h.known||random()>rate)return;
+      const note=Math.abs(h.side)>.45?(h.side>0?'right':'left'):h.lob>.24?'lob':h.dink>.6?'dink':h.drive>.72?'drive':'';
+      if(note&&state.clock-(state.noted[note]??-99)>45){
+        state.noted[note]=state.clock;
+        const who=state.players.length>2?'Opponents are':'Opponent is';
+        state.aiNote={text:who+' '+({right:'reading your shots to the right',left:'reading your shots to the left',lob:'watching for your lob',
+          dink:'ready to attack your dinks',drive:'blocking back your drives'})[note],at:state.clock};
+      }
+    }
     function finish(winner,reason){
       if(state.phase!=='rally')return;
       state.highlight=highlightOf(winner===0);
@@ -217,6 +287,7 @@ const Pickleball=(()=>{
       if(state.ball?.battle)state.teamPlay[winner?'battlesLost':'battlesWon']++;
 
       const playerWon=winner===0,format=scorings[state.scoring];
+      reviewPlan(playerWon);
       // Momentum: winning rallies builds it, losing one costs a lot. The opponent's run counts rallies won.
       let enteredZone=false;
       if(playerWon){state.cpuRun=0;enteredZone=shiftMomentum(.08);}
@@ -713,6 +784,7 @@ const Pickleball=(()=>{
       }
       if(special==='drop'&&state.players.length>2&&b.stroke===1)state.teamPlay.drops++;
       const lunged=stance.lunge&&!special;
+      scoutShot(x,shot===shots.dink?'dink':shot===shots.lob||special==='tweener'||special==='flick'?'lob':shot===shots.slice?'slice':'drive',p.y>-10);
       launch(0,b,[x,y],special==='tweener'||special==='flick'?{...shots.lob,spin}:spin===shot.spin?shot:{...shot,spin},state.power,b.stroke+1,flight);
       if(special==='tweener'||special==='flick'){p.strokePose.kind=special;state.rallyTrick=special;p.chaseUntil=state.clock+swingTime+.15;
         state.trick={by:p.index??0,kind:special,at:state.clock,clean};signal('trick');}
@@ -1125,7 +1197,7 @@ const Pickleball=(()=>{
     // (+1 far, -1 near); depths are measured from the net on its own side. Returns true when it hit the ball.
     function aiTurn(pl,dt){
       const b=state.ball,team=pl.team,s=team?1:-1,plan=pl.plan;
-      const practice=state.mode==='practice',level=levels[state.level],style=styles[state.style];
+      const practice=state.mode==='practice',level=levels[state.level],style=playStyle(team);
       const receiving=b.hitter!==team;
       // A partner gives way when the player has a shot under way.
       const takes=receiving&&b.owner===pl.index&&!(team===0&&(intent||stance));
@@ -1141,17 +1213,19 @@ const Pickleball=(()=>{
       const sloppy=mate&&!practice?Math.max(level.error*(team&&state.level==='rookie'?rookieDoublesError:doublesError[team]),doublesErrorFloor[team])/level.error:1;
       // A lob over its head: turning to chase it takes a moment longer (in singles; in doubles the partner reads it too).
       const overHead=receiving&&b.over&&!b.bounces&&!practice;
-      const reacting=receiving&&(practice||shotClock>level.react*(mate&&b.kind==='lob'?.5:atNet?.6:1)+(overHead&&!mate?.18:0));
+      const reacting=receiving&&(practice||shotClock>level.react*(mate&&b.kind==='lob'?.5:atNet?.6:1)+(overHead&&!mate?.18*(1-.6*(style.lobWatch??0)):0));
       // Between shots it recovers to the baseline area, or to the kitchen line when its plan says so.
       // In doubles a player not heading to the net stays near the baseline rather than in mid-court.
-      const recoveryDepth=practice?14.5:plan.net?7.75:mate?clamp(s*pl.y,16,19.5):clamp(s*pl.y,11.5,17);
+      const recoveryDepth=practice?14.5:plan.net?7.75+1.5*(style.lobWatch??0):mate?clamp(s*pl.y,16,19.5):clamp(s*pl.y,11.5,17);
       const incomingDepth=reacting&&takes?clamp(s*b.land[1]+1.55,3.2,25):recoveryDepth;
       // Anticipation: as the player winds up, the opponent leans and steps toward the side it reads from the
       // aim. Better players read it right more often; a wrong guess leaves the other side open.
       if(!practice&&team===1&&b.hitter===1&&b.owner===0&&stance&&state.target&&stance.contactAt-state.clock<.42&&plan.guessFor!==b){
         plan.guessFor=b;
         const toward=Math.sign(state.target[0]-clamp(p.x*.23,-2.4,2.4))||1;
-        plan.guess=(random()<.35+level.read*.55?toward:-toward)*(.55+.75*level.read);
+        // A wrong read leans the wrong way, unless it has noticed a habit: then it leans the way the person usually goes.
+        const h=habits(),habit=h.known&&Math.abs(h.side)>.3&&random()<.3+.7*(adapt[state.level]??.5)?Math.sign(h.side):0;
+        plan.guess=(random()<.35+level.read*.55?toward:habit||-toward)*(.55+.75*level.read);
       }
       if(reacting)plan.guess=0;
       // In doubles each player covers its half (the side of its partner it stands on). The pair moves together,
@@ -1248,7 +1322,7 @@ const Pickleball=(()=>{
           !strong&&s*p.y<-14&&random()<.35*style.dink?shots.dink:random()<style.slice?shots.slice:shots.drive;
         const side=p.x>0?-1:1;
         // Reading the player: aim at the backhand rather than simply away.
-        const backhand=!practice&&random()<level.read*.4;
+        const backhand=!practice&&random()<Math.max(level.read*.4,(style.backhand??0)*(.5+.5*level.read));
         let aim=battleShot==='punch'?clamp(hitter.x+(random()-.5)*2,-8.5,8.5):battleShot==='counter'?clamp(p.x+.4*fore,-8,8):battleShot==='block'?clamp((random()-.5)*6,-6,6):speedup?clamp(p.x+.9*fore,-8,8):attack?side*(practice?6:Math.min(8.5,level.width+1))+(random()-.5)*.65:
           weak?clamp(p.x*.62+(random()-.5)*3,-5.8,5.8):
           strong?(practice?side*4.2:side*level.width)+(random()-.5)*1.6:
@@ -1264,7 +1338,7 @@ const Pickleball=(()=>{
         // A sharp angle: a short dink crosscourt to the sideline that carries on wide of the net post after the bounce,
         // pulling the player off the court (and opening an around-the-post shot for one who gets out there).
         if(!practice&&!battle&&!wall&&!attack&&!speedup&&!lob&&!weak&&!cpuHit.overhead&&spin===shots.dink&&short&&s*p.y<11&&
-          random()<.1+.16*level.read){
+          random()<(.1+.16*level.read)*(style.angle??1)){
           const wing=Math.abs(pl.x)>1.5?-Math.sign(pl.x):random()<.5?-1:1;
           aim=wing*9.4;depth=4.3+random()*1.2;tactic='angle';
           if(team===1)state.shotPlay.angles++;
@@ -1554,6 +1628,8 @@ const Pickleball=(()=>{
     newMatch:()=>{Object.assign(state,{score:[0,0],games:[0,0],server:0,gameServer:0,phase:'point',after:1,momentum:0,zone:false,cpuRun:0,
       serverPlayer:0,serverNumber:state.players.length>2?2:1,right:[0,1]});},
     // For tools/pickleball-shots.js: the flight model, so tests can launch balls and check the physics.
+    // For tools/pickleball-shots.js: the opponent's scouting and game plans.
+    scouting:{shot:scoutShot,habits,review:reviewPlan,playStyle},
     physics:{launch,advance,bounce,safeFlight,netHeight,gOf,radius},setStyle:name=>{if(styles[name])state.style=name;},
     release:()=>{down.clear();clearShot();pointer=null;diveUntil=0;state.serveMeter=null;
       stick.move[0]=stick.move[1]=stick.aim[0]=stick.aim[1]=0;stick.sprint=false;},shots};
@@ -2763,6 +2839,7 @@ function pickleballCourt(canvas,scenery){
       g.fillStyle='#172e2de6';g.beginPath();g.roundRect((W-width)/2,25,width,33,16);g.fill();
       g.fillStyle='#f6f3db';g.fillText(state.feedback,W/2,42);
     }
+    if(state.aiNote)aiNote(state);
     if(meter||serving)hud(state,meter,serving);
     if(view.paused)pausedBanner(view.paused);
   }
@@ -2840,6 +2917,20 @@ function pickleballCourt(canvas,scenery){
     const fill=g.createLinearGradient(0,-size/2,0,size/2);
     if(team===0){fill.addColorStop(0,'#fff6c4');fill.addColorStop(1,'#ffbe3c');}else{fill.addColorStop(0,'#ffe2d6');fill.addColorStop(1,'#ff8a64');}
     g.fillStyle=t.clean?fill:'#e8eee4';g.fillText(label.toUpperCase(),0,0);
+    g.restore();
+  }
+  // The opponent's thinking: a change of game plan, or a habit of yours it has noticed. Slides in under the top
+  // edge for a few seconds.
+  function aiNote(state){
+    const age=state.clock-state.aiNote.at;
+    if(age<0||age>4.2)return;
+    const slide=Math.min(1,age/.25,(4.2-age)/.35);
+    g.save();g.globalAlpha=clamp(slide,0,1);
+    g.font='700 14px system-ui';g.textAlign='left';g.textBaseline='middle';
+    const text=state.aiNote.text,w=g.measureText(text).width+46,x=(W-w)/2,y=70-12*(1-slide);
+    g.fillStyle='#3a1f1ae6';g.beginPath();g.roundRect(x,y,w,28,14);g.fill();
+    g.fillStyle='#ff9f7a';g.beginPath();g.arc(x+17,y+14,5,0,Math.PI*2);g.fill();
+    g.fillStyle='#ffe9de';g.fillText(text,x+30,y+15);
     g.restore();
   }
   // A doubles call over a player's head: "Mine!", "Yours!", "Switch!". Your partner's are brighter.
@@ -3208,6 +3299,7 @@ function startPickleball(mode='match'){
   const tricks=(dive,sprint,callKey)=>[
     'Pressure: a perfect shot forces a floating Sitter (gold trail) unless they match it, which sends back a Heavy ball that only a perfect reply turns around. Drive or smash a sitter for a Put-away.',
     'Shots: drive is topspin and dips, slice stays low, a dink from deep is a third-shot drop, a dink on a hard volley is a reset.',
+    'The opponent learns: keep hitting the same shot or side and it reads you, so mix it up. It also tries game plans of its own (pace, dinks, lobs, your backhand, angles) and drops the ones that lose.',
     'Specials: a sharp angle wide of the post takes you out for an around-the-post shot; a perfect lob gets over a player at the net; on a lob over you, run back (or sprint, '+sprint+') for a tweener or flick; '+dive+' on a wide volley at the kitchen line is an Erne.',
     ...(mode==='doubles'?['Doubles: the forehand takes the middle. '+callKey+' calls "Mine!" or "Yours!". Serving, earn the net with a good third-shot drop; at the net a hard ball starts a hands battle with shorter windows.']:[])
   ];
