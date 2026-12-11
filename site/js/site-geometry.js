@@ -381,6 +381,47 @@ const elevationModes=['Proposed where mapped','USGS bare-earth baseline'];
 let elevationMode=elevationModes[0];
 const gradeSources=['USGS bare earth','Transition between sources','Phase 4 proposed','Alasdair block proposed','The Social proposed'];
 
+
+// Each lot's plane is fitted once to the ground under it, with its slope capped at 3 percent (pavement drains but does not
+// look like a hillside); the grade blends back into the surrounding ground over 16 ft outside the curb line.
+const socialLotFit={busy:false,lots:null};
+function socialLotAt(x,y){
+  if(!socialLotFit.lots){
+    socialLotFit.busy=true;
+    socialLotFit.lots=parkingSurfaces.map(ring=>{
+      const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
+      const box=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
+      let n=0,sx=0,sy=0,sz=0;const pts=[];
+      for(let px=box[0];px<=box[2];px+=6)for(let py=box[1];py<=box[3];py+=6){
+        if(!inside([px,py],ring))continue;
+        const z=elevationAt(px,py);if(!Number.isFinite(z))continue;
+        pts.push([px,py,z]);n++;sx+=px;sy+=py;sz+=z;
+      }
+      if(n<8)return null;
+      const mx=sx/n,my=sy/n,mz=sz/n;
+      let a=0,b=0,c=0,d=0,e=0;
+      for(const [px,py,z] of pts){const dx=px-mx,dy=py-my,dz=z-mz;a+=dx*dx;b+=dx*dy;c+=dy*dy;d+=dx*dz;e+=dy*dz;}
+      const det=a*c-b*b||1;
+      let gx=(d*c-e*b)/det,gy=(e*a-d*b)/det;
+      const g=Math.hypot(gx,gy);if(g>.03){gx*=.03/g;gy*=.03/g;}
+      return {ring,box:[box[0]-16,box[1]-16,box[2]+16,box[3]+16],mx,my,mz,gx,gy};
+    }).filter(Boolean);
+    socialLotFit.busy=false;
+  }
+  for(const lot of socialLotFit.lots){
+    const [x0,y0,x1,y1]=lot.box;
+    if(x<x0||x>x1||y<y0||y>y1)continue;
+    let weight=1;
+    if(!inside([x,y],lot.ring)){
+      let best=Infinity;
+      for(const [a,b] of edges(lot.ring))best=Math.min(best,dist([x,y],projectSeg([x,y],a,b)));
+      const t=Math.max(0,1-best/16);weight=t*t*(3-2*t);
+    }
+    if(weight>0)return {weight,z:lot.mz+lot.gx*(x-lot.mx)+lot.gy*(y-lot.my)};
+  }
+  return null;
+}
+
 function elevationAt(x,y,result){
   const {origin,step,nx,ny,existing,delta,weight}=elevationGrid;
   const u=(x-origin[0])/step, v=(y-origin[1])/step;
@@ -407,6 +448,11 @@ function elevationAt(x,y,result){
     if(hill){
       grade=grade*(1-hill)+social.source.baseline*hill+socialHeight(x,y);
       source=hill>.975?4:1;
+    }
+    // The two lots are graded to a plane (C1.1/C2.2 show terraced pavement), not draped over the old slope.
+    if(!socialLotFit.busy){
+      const lot=socialLotAt(x,y);
+      if(lot&&lot.weight>0){grade=grade*(1-lot.weight)+lot.z*lot.weight;source=Math.max(source,lot.weight>.99?4:1);}
     }
   }
   if(result)result.source=gradeSources[source];
