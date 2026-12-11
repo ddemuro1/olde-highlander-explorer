@@ -124,6 +124,7 @@ function walkSpawn(place){
     }
   }
   walkView.yaw=Math.atan2(look[0]-point[0],look[1]-point[1]);
+  if(place==='home')walkView.yaw+=.3; // keep the streetlight off the crosshair; frame house, sidewalk and street
   walkView.pitch=walkView.mode==='bike'?bikeViewPitch():.035;
   walkView.stride=0;
   walkView.walkBlend=0;
