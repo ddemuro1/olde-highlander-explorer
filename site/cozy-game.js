@@ -327,6 +327,7 @@ function gameHud(){
   button.hidden=!action;
   if(action)gameText('gameInteractionText',action.label);
   $('gameBell').hidden=!bike;
+  $('gameCallBike').hidden=bike||!game.bike||Boolean(hillRide||game.seat);
   $('gameSpeed').hidden=!bike;
   const speed=$('bikeSpeed').textContent;
   gameText('gameSpeed',speed);
@@ -334,6 +335,37 @@ function gameHud(){
   gameText('gameHint',hillRide?'Blue slide ride':game.seat?'Look around and take a minute.':
     bike?'W pedal · Release to coast · S brake · Esc menu':'WASD move · Drag to look · Esc menu');
   if(game.feedback<performance.now())$('gameFeedback').hidden=true;
+}
+// Whistle for the parked bike: it rolls riderless straight to you and stops alongside.
+let bikeCall=null;
+function gameCallBike(){
+  if(!walkView.active||game.screen!=='explore'||walkView.mode==='bike')return;
+  if(!game.bike){gameToast('You don’t have a bike out.');return;}
+  if(bikeCall)return;
+  if(dist(walkView.point,game.bike.point)<6){gameToast('Your bike is right here.');return;}
+  explorerAudio.effect('bell');
+  gameToast('Whistling for your bike…');
+  bikeCall={last:0,speed:0};
+  const run=now=>{
+    const b=game.bike;
+    if(!bikeCall||!b||game.screen!=='explore'||!walkView.active||walkView.mode==='bike'){bikeCall=null;return;}
+    const dt=bikeCall.last?Math.min(.1,(now-bikeCall.last)/1000):0;bikeCall.last=now;
+    const p=walkView.point,d=dist(b.point,p),yaw=gameAngle(b.point,p);
+    const stopAt=3.2;
+    if(d<=stopAt+.4){
+      bikeCall=null;b.yaw=yaw+Math.PI/2;
+      explorerAudio.effect('bell');gameToast('Your bike is here.');gameHud();draw();return;
+    }
+    // Speeds up to a gallop, slows into the stop, and covers any distance in about eight seconds.
+    const top=Math.max(26,d/6);
+    bikeCall.speed=Math.min(top,bikeCall.speed+top*1.4*dt,Math.max(5,(d-stopAt)*2.2));
+    const step=Math.min(d-stopAt,bikeCall.speed*dt);
+    b.point=[b.point[0]+Math.sin(yaw)*step,b.point[1]+Math.cos(yaw)*step];
+    b.yaw=yaw;
+    draw();
+    requestAnimationFrame(run);
+  };
+  requestAnimationFrame(run);
 }
 function gameBell(){
   if(!walkView.active||walkView.mode!=='bike')return;
@@ -348,9 +380,9 @@ function gameKeys(event){
     if(!document.pointerLockElement)gameMenu();
     return true;
   }
-  if(key==='e'||key==='b'){
+  if(key==='e'||key==='b'||key==='v'){
     event.preventDefault();
-    if(!event.repeat)(key==='e'?gameInteract:gameBell)();
+    if(!event.repeat)(key==='e'?gameInteract:key==='b'?gameBell:gameCallBike)();
     return true;
   }
   if(game.seat&&['w','a','s','d',' ','arrowup','arrowdown'].includes(key)){
@@ -443,6 +475,7 @@ function startGame(){
   }
   $('gameInteract').onclick=gameInteract;
   $('gameBell').onclick=gameBell;
+  $('gameCallBike').onclick=()=>{gameCallBike();C.focus({preventScroll:true});};
   $('gameShowBike').onclick=gameFindBike;
   $('gamePreviewYard').onclick=()=>{
     if(view3D){toggle3D(false,false);fit();}
