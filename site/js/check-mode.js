@@ -13,6 +13,7 @@
                              kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
                              suite, suiteBath, hallBath, bedroom2, bedroom3, bedroom4, basement, mechanical, basementSouth, sump, bathRoughIn,
                              basementStair)
+                             or inside a neighborhood home: nb-<n>[-<room type>] (n counts from the home nearest Lot 251; great, kitchen, primary, bedroom, bath, garage, foyer ...)
                              or inside the clubhouse at one of ClubhouseInterior.spots (club-entry, club-lounge, club-arcade,
                              club-tables, club-kitchen, club-island, club-fire, club-pool, club-golf, club-hall, club-rest)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
@@ -98,7 +99,7 @@
       }
       if(kind==='inside'){
         gameView('explore');
-        const goInside=t=>HouseInterior.goTo(t)||(typeof ClubhouseInterior!=='undefined'&&ClubhouseInterior.goTo(t));
+        const goInside=t=>HouseInterior.goTo(t)||(typeof ClubhouseInterior!=='undefined'&&ClubhouseInterior.goTo(t))||NeighborInterior.goTo(t);
         if(!goInside(target||'foyer'))errors.push('check: no interior spot '+target);
         if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
         setupDone=true;draw();

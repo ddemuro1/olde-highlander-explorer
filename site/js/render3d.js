@@ -211,6 +211,7 @@ function graphicsFrame(terrain,quick,display,visible){
     SlideScene.sync(gpuCache,T,performance.now()/1000);
     HouseInterior.sync(gpuCache,T,terrain);
     ClubhouseInterior.sync(gpuCache,T,terrain);
+    NeighborInterior.sync(gpuCache,T,terrain);
     if(HouseInterior.needsFrame()||ClubhouseInterior.needsFrame())requestAnimationFrame(()=>draw());
     verge?.update(x,y,walkView.active||d<68);
     // The sharp ground patch sits a little ahead of the camera's target, where the eye is.
@@ -311,11 +312,11 @@ function graphicsFrame(terrain,quick,display,visible){
   function meshBatches(faces,treeList,maps,foliageClock,parent){
     const batches=new Map();
     const windows=[];
-    function polygon(points,color,name,leaf=false,uvs=null,detail=false,shell=false,win=null){
+    function polygon(points,color,name,leaf=false,uvs=null,detail=false,shell=false,win=null,home=null){
       if(points.length<3||!points.every(p=>p.every(Number.isFinite)))return;
       const [x,z,y]=points[0],key=[Math.floor(x/450),Math.floor(y/450),name,leaf,detail,shell].join('/');
-      if(!batches.has(key))batches.set(key,{pos:[],uv:[],rgb:[],win:[],name,leaf,detail,shell});
-      const b=batches.get(key),v=points.map(p=>new T.Vector3(...p)),normal=new T.Vector3();
+      if(!batches.has(key))batches.set(key,{pos:[],uv:[],rgb:[],win:[],name,leaf,detail,shell,homes:new Map()});
+      const b=batches.get(key),first=b.pos.length/3,v=points.map(p=>new T.Vector3(...p)),normal=new T.Vector3();
       v.forEach((a,i)=>normal.add(new T.Vector3().crossVectors(a,v[(i+1)%v.length])));
       const [nx,ny,nz]=normal.toArray().map(Math.abs),plane=points.map(([x,z,y])=>ny>=nx&&ny>=nz?[x,-y]:nx>nz?[y,z]:[x,z]);
       const tris=points.length===4?[[0,1,2],[0,2,3]]:T.ShapeUtils.triangulateShape(plane.map(p=>new T.Vector2(...p)),[]);
@@ -329,8 +330,11 @@ function graphicsFrame(terrain,quick,display,visible){
         b.pos.push(...points[i]);b.rgb.push(tint.r,tint.g,tint.b);
         b.uv.push(...(uvs?.[i]||[plane[i][0]/(s?.u||1),plane[i][1]/(s?.v||1)]));
       }
+      // vertex ranges of each neighbor home's faces, so neighbor-interior.js can hide one home's shell without rebuilding the scene
+      if(home){const last=b.pos.length/3,list=b.homes.get(home)||[];if(!b.homes.has(home))b.homes.set(home,list);
+        if(list.length&&list.at(-1)[1]===first)list.at(-1)[1]=last;else list.push([first,last]);}
     }
-    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',f.clubShell?'club':!!f.houseShell,f.material==='glass'?f.win:null);
+    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',f.clubShell?'club':!!f.houseShell,f.material==='glass'?f.win:null,f.homeKey||null);
     WorldEnv3D.registerWindows(parent,windows);
     WorldEnv3D.registerFixtures(parent,faces.filter(f=>f.points&&f.material==='lamp'&&f.fixture).map(f=>f.fixture));
     treeList.forEach(([x,y,w,h,style,depth=w],i)=>{
@@ -420,7 +424,7 @@ function graphicsFrame(terrain,quick,display,visible){
         };
         mat.customProgramCacheKey=()=>'lit-windows';
       }
-      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell===true)mesh.userData.houseShell=true;if(b.shell==='club')mesh.userData.clubShell=true;parent.add(mesh);
+      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell===true)mesh.userData.houseShell=true;if(b.shell==='club')mesh.userData.clubShell=true;if(b.homes?.size)mesh.userData.homeRanges=b.homes;parent.add(mesh);
     }
   }
   // Swap in a new yard layer and repaint only the ground tiles the old or new yard touches.

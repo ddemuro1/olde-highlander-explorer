@@ -155,7 +155,7 @@ function readAudioScene(){
   const wall=Math.max(0,1-nearestWallDistance(point)/70);
   const trees=woodland.length?Math.max(0,1-woodland[0].distance/185):0;
   const showTraffic=displayPrefs.activity&&!reducedMotion.matches;
-  return {sheltered:Math.max(typeof HouseInterior!=='undefined'?HouseInterior.sheltered():0,typeof ClubhouseInterior!=='undefined'?ClubhouseInterior.sheltered():0),ambience:WorldEnv.audio(),point,yaw:walkView.yaw+(walkView.mode==='bike'?walkView.viewYaw:0),venues:nearby,
+  return {sheltered:Math.max(typeof HouseInterior!=='undefined'?HouseInterior.sheltered():0,typeof ClubhouseInterior!=='undefined'?ClubhouseInterior.sheltered():0,typeof NeighborInterior!=='undefined'?NeighborInterior.sheltered():0),ambience:WorldEnv.audio(),point,yaw:walkView.yaw+(walkView.mode==='bike'?walkView.viewYaw:0),venues:nearby,
     space:Math.max(wall*.9,trees*.55),open:1-Math.max(wall,trees*.8),trees,
     movingCars:showTraffic?liveActivity(neighborhoodTime(),layers).filter(actor=>actor.kind==='car'&&!actor.bumpLift):null,
     traffic:!showTraffic&&layers.streets&&audioVolume.places>0?nearestAudioRoad(point):null};

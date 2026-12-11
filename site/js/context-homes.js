@@ -312,7 +312,7 @@ function drawAdjacentHome(profile,face,window){
 
 function drawNeighborHome(home,face,terrain){
   const {profile:{w,d,step,garage,garageDepth,eave,rise,finish,roof,reference},name,mirror,world}=home;
-  const z0=terrain(...world(w/2,d/2));
+  const z0=terrain(...world(w/2,d/2)),homeKey=NeighborInterior.keyOf(home);
   const vertex=(x,y,z)=>{
     const p=world(mirror?w-x:x,y);
     return [...p,z+z0-terrain(...p)];
@@ -320,6 +320,7 @@ function drawNeighborHome(home,face,terrain){
   const quad=(pts,color,parent,layer=1)=>{
     const surface=face(pts.map(p=>vertex(...p)),color,'detail');
     surface.paint=true;
+    surface.homeKey=homeKey;
     if(parent)surface.depth=parent.depth-layer*.002;
     return surface;
   };

@@ -47,7 +47,7 @@ let nearbyCurbs={point:[Infinity,Infinity],edges:[]};
 function walkFloor(point){
   const base=walkTerrain(point);
   const [x,y]=point;
-  const indoor=HouseInterior.floorAt(point)??ClubhouseInterior.floorAt(point);
+  const indoor=HouseInterior.floorAt(point)??ClubhouseInterior.floorAt(point)??NeighborInterior.floorAt(point);
   if(indoor!=null)return indoor;
   if(!routeLook.detail||!layers.streets||x< -530||x>240||y< -120||y>1220)return base;
   if(dist(point,nearbyCurbs.point)>6){
@@ -72,9 +72,10 @@ function walkSolids(){
     ...(layers.communityBuildings?contextBuildings.map(home=>home.outline):[]),
     ...(layers.neighborHomes?[...neighborhoodCatalog.detached,...neighborhoodCatalog.attached].map(home=>home.outline):[])
   ];
+  const homeRings=new Set([...(layers.neighborHomes?neighborHomes.map(home=>home.ring):[]),...(layers.neighborHomes?neighborhoodCatalog.detached.map(home=>home.outline):[]),...(layers.communityBuildings?contextBuildings.filter(b=>b.home).map(b=>b.home.outline):[])]);
   return [...rings.map(ring=>[ring,.85]),...pondOutlines.map(ring=>[ring,2.5])].map(([ring,clearance])=>{
     const xs=ring.map(p=>p[0]),ys=ring.map(p=>p[1]);
-    return {ring,clearance,house:ring===G.house||ring===G.garage||ring===amenityModel.clubhouse,walls:edges(ring),left:Math.min(...xs)-clearance,right:Math.max(...xs)+clearance,
+    return {ring,clearance,house:ring===G.house||ring===G.garage||ring===amenityModel.clubhouse||homeRings.has(ring),walls:edges(ring),left:Math.min(...xs)-clearance,right:Math.max(...xs)+clearance,
       top:Math.min(...ys)-clearance,bottom:Math.max(...ys)+clearance};
   });
 }
@@ -82,7 +83,7 @@ function canWalkTo(point){
   const [x,y]=point,[left,top,right,bottom]=community.extent;
   if(x<left||x>right||y<top||y>bottom)return false;
   // The traced interior (house-interior.js) owns the house and garage while the visitor is near them: its walls and doors replace the solid footprint.
-  const indoor=HouseInterior.canWalk(point)??ClubhouseInterior.canWalk(point);
+  const indoor=HouseInterior.canWalk(point)??ClubhouseInterior.canWalk(point)??NeighborInterior.canWalk(point);
   if(indoor===false)return false;
   return !walkView.solids.some(solid=>!(indoor&&solid.house)&&x>=solid.left&&x<=solid.right&&y>=solid.top&&y<=solid.bottom&&
     (inside(point,solid.ring)||solid.walls.some(([a,b])=>dist(point,projectSeg(point,a,b))<solid.clearance)));
