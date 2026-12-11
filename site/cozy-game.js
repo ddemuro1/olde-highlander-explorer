@@ -220,7 +220,7 @@ function gameMenuBack(back){
 function gameControlsHelp(back){
   const keys=[['On foot','WASD or arrow keys move · drag to look · Shift runs · Space jumps'],
     ['On the bike','W pedals · A/D steer · S or Space brakes · release W to coast · F looks around'],
-    ['Nearby','E uses the highlighted action · B rings the bell'],
+    ['Nearby','E uses the highlighted action (talk to neighbors, sit, play) · B rings the bell'],
     ['Anywhere','Esc opens this menu · H hides the screen controls (focus view)'],
     ['Touchscreens','Use the stick and the on-screen buttons; drag the view to look']];
   modal('<div class="game-modal"><h2>Controls</h2><dl class="menu-keys">'+keys.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl></div>');
@@ -283,6 +283,7 @@ function gameAction(){
   if(hillRide)return {type:'stop-ride',label:'Stop ride'};
   if(game.seat)return {type:'stand',label:'Stand up'};
   if(walkView.mode==='bike')return {type:'park',label:'Park bike'};
+  if(Neighbors.active)return {type:'bye',label:'Say goodbye'};
   const p=walkView.point;
   const close=nearbyActivities(p);
   if(game.bike)close.push({type:'mount',label:'Ride bike',distance:dist(p,game.bike.point),range:8});
@@ -294,14 +295,18 @@ function gameAction(){
     if(actor.kind!=='walk'&&actor.kind!=='bike')continue;
     const distance=dist(p,[actor.x,actor.y]),relative=gameAngle(p,[actor.x,actor.y])-walkView.yaw;
     if(distance<5||Math.cos(relative)>.17)
-      close.push({type:'wave',label:'Wave hello',distance,range:27,actor});
+      close.push(Neighbors.action(actor,distance)||{type:'wave',label:'Wave hello',distance,range:27,actor});
   }
-  return close.filter(action=>action.type==='activity'||action.distance<=action.range).sort((a,b)=>a.distance-b.distance)[0]||null;
+  // A neighbor you can talk to wins over waving at a stranger who happens to be a step closer.
+  const order=action=>action.distance-(action.type==='talk'?12:0);
+  return close.filter(action=>action.type==='activity'||action.distance<=action.range).sort((a,b)=>order(a)-order(b))[0]||null;
 }
 function gameInteract(){
   const action=gameAction();
   if(!action)return;
   if(action.type==='activity'){startActivity(action.kind);return;}
+  if(action.type==='bye'){Neighbors.bye();return;}
+  if(action.type==='talk'){if(document.pointerLockElement===C)document.exitPointerLock();Neighbors.open(action.actor);return;}
   if(action.type==='stop-ride'){finishHillRide();return;}
   if(action.type==='mount'||action.type==='park'){gameToggleBike();return;}
   if(action.type==='wave'){
@@ -376,6 +381,7 @@ function gameBell(){
 function gameKeys(event){
   if(game.screen!=='explore')return false;
   const key=event.key.toLowerCase();
+  if(key==='escape'&&Neighbors.active){if(!Neighbors.escape())event.preventDefault();return true;}
   if(key==='escape'){
     if(!document.pointerLockElement)gameMenu();
     return true;

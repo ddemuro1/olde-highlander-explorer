@@ -1,9 +1,12 @@
 /* Olde Highlander Explorer: house-interior.js. Loaded in order by index.html; classic script sharing global scope.
-   Walkable interior of the Lot 251 house (Birchwood), all three levels:
+   Walkable interior of a house, all three levels. The renderer is plan-agnostic: HouseInterior.create(model) builds one
+   interior from a model package (see js/interior-registry.js for its shape), and HouseInterior itself is the instance
+   for Lot 251 (InteriorRegistry.forLot(251), the Birchwood). For Birchwood the package is js/interior-model-birchwood.js:
      first floor   data/interior-birchwood.js (traced from A-101 by scripts/build_interior_data.py)
      second floor  data/interior-birchwood-levels.js .upper (traced from A-102 by tools/trace_plan.py + tools/build_levels.py)
      basement      data/interior-birchwood-levels.js .basement (A-100)
      finishes, cabinetry, closets, fixtures, lights and furnishings: js/interior-design.js
+     placement, corrections to the trace, sloped ceilings, named areas and check-mode spots: js/interior-model-birchwood.js
    Everything is drawn into the shared WebGL scene only when the visitor is near the house, and the exterior shell is
    swapped for a see-through one (real windows and doors) while inside.
 
@@ -19,9 +22,12 @@
    Check mode: HouseInterior.goTo(name) puts the visitor at one of HouseInterior.spots (see check-mode.js view=inside:). */
 'use strict';
 const HouseInterior=(()=>{
-  const data=typeof OH_INTERIORS!=='undefined'?OH_INTERIORS.Birchwood:null;
-  const levels=data&&typeof OH_INTERIOR_LEVELS!=='undefined'?OH_INTERIOR_LEVELS.Birchwood:null;
-  const design=typeof InteriorDesign!=='undefined'?InteriorDesign:null;
+  // create(model) holds the whole renderer; its body is not indented a level, to keep the history readable.
+  function create(model){
+  const data=model?.plan||null;
+  const levels=data&&model.levels||null;
+  const design=model?.design||null;
+  const site=model?.site,fix=model?.corrections||{};
   const UP=levels?levels.upper:null,BS=levels?levels.basement:null;
   const tau=Math.PI*2;
   const SECOND=data?.secondFloorZ??10.08,UP_CEIL=SECOND+(UP?.ceiling??8);
@@ -40,7 +46,7 @@ const HouseInterior=(()=>{
 
   // ------------------------------------------------------------------ registration with the app's geometry
   const outline=data?data.outline:[];
-  const originOf=()=>[G.house[16][0],G.house[0][1]];   // plan (0,0): north-west corner of the first-floor bounding box
+  const originOf=()=>site.origin();   // plan (0,0): see model.site.origin
   const planToWorld=(x,y)=>{const o=originOf();return [o[0]+x,o[1]+y];};
   const worldToPlan=p=>{const o=originOf();return [p[0]-o[0],p[1]-o[1]];};
   const enabled=()=>!!data&&typeof THREE!=='undefined'&&layers.house&&$('graphics').value!=='classic'&&!gpuFailed;
@@ -77,23 +83,22 @@ const HouseInterior=(()=>{
   const subtract=(rects,cuts)=>{let pieces=rects;for(const c of cuts)pieces=pieces.flatMap(p=>clip(p,c).out);return pieces;};
 
   // ------------------------------------------------------------------ corrected plan data
-  // Corrections from the builder set that the first-floor trace does not carry (see the levels data source note):
-  //  the island's 34 1/4" half wall, the flex room's cased opening (DWO on A-101), the study's single-lite glass double
-  //  doors, the basement door (now leads to the modeled basement stair) and no gate at the top of the stairs.
-  // Added to the traced walls: the wall between the primary water closet and the walk-in beyond it (A-101), and the
-  // pocket-door opening between the primary bedroom and bath widened to a 30" door (the trace left a 21" gap).
-  const walls1=data?[...data.walls.map(w=>same([37.875,14,38.75,20.625],w.slice(0,4))?[...w.slice(0,4),2.85]:
-    same([12.5,14,18.25,14.375],w.slice(0,4))?[12.5,14,18,14.375,w[4]]:
-    same([20,14,26.125,14.375],w.slice(0,4))?[20.5,14,26.125,14.375,w[4]]:w).filter(w=>!same([12.5,20.125,15.75,20.5],w.slice(0,4))&&!same([15.25,19.5,15.75,20.125],w.slice(0,4))),
-    [12.5,29.75,18.25,30.125,9]]:[];  // (the two dropped rects are the vanity's second sink outline, traced as a wall)
+  // The model's corrections to the traced walls and doors (model.corrections.walls / .doors; the reasons are written there).
+  const wallCorr=fix.walls||{},doorCorr=fix.doors||{};
+  const applies=item=>!item.when||(item.when==='levels'&&!!levels);
+  const correctWall=w=>{
+    const hit=(wallCorr.set||[]).find(e=>same(e.match,w.slice(0,4)));
+    return !hit?w:[...(hit.to||w.slice(0,4)),hit.h!==undefined?hit.h:w[4]];
+  };
+  const walls1=data?[...data.walls.map(correctWall).filter(w=>!(wallCorr.remove||[]).some(m=>same(m,w.slice(0,4)))),
+    ...(wallCorr.add||[])]:[];
+  const patchDoor=d=>{
+    const hit=(doorCorr.patch||[]).find(e=>e.id===d.id&&applies(e));
+    return hit?{...d,...hit.set}:d;
+  };
   const doors=data?[
-    ...data.doors.map(d=>d.id==='flex-french'?{...d,kind:'cased',label:'Cased opening (DWO), flex room'}:
-      d.id==='bath-pocket'?{...d,a:18,b:20.5,label:'30/68 pocket door to primary bath'}:
-      d.id==='wc-door'?{...d,label:'24/68 closet door, primary bath'}:
-      d.id==='flex-foyer'?{...d,kind:'cased',label:'Cased opening, flex room to rear foyer'}:
-      d.id==='basement'&&levels?{...d,locked:false,label:'28/68 door to the basement stair'}:d),
-    {id:'pantry',orient:'v',line:36.125,a:27.4,b:30.375,t:.375,kind:'door',hinge:'y0+',label:'Pantry door',prov:'traced',ext:false,locked:false,h:6.67},
-    ...(levels?[{id:'study',orient:'v',line:51.125,a:37.875,b:43,t:.5,kind:'double',glass:true,hinge:'',label:'Single-lite glass double doors, study',prov:'traced',ext:false,locked:false,h:6.67}]:[])
+    ...data.doors.map(patchDoor),
+    ...(doorCorr.add||[]).filter(applies).map(e=>e.door)
   ].map(d=>({...d,level:'main'})).concat(UP?UP.doors.map(d=>({...d,level:'upper',kind:d.kind==='bypass'?'slider':d.kind})):[]):[];
   const S=data?.stairs,BST=BS?.stair;
   // The basement stair runs under the main stair, so the first floor is open over it.
@@ -363,9 +368,9 @@ const HouseInterior=(()=>{
   let datumCache=null;
   function houseDatum(terrain=walkTerrain){
     if(!data)return null;
-    const key=G.house[0].join()+(layers.terrain?'t':'f')+(routeLook.detail?'d':'n');
+    const key=site.datumKey()+(layers.terrain?'t':'f')+(routeLook.detail?'d':'n');
     if(datumCache?.key===key)return datumCache.value;
-    const garage=G.garage,ring=[...G.house.slice(0,12),garage[1],G.house.at(-1),...garage];
+    const ring=site.datumRing();
     const value=Math.max(...ring.map(p=>terrain(p)))+.08;
     datumCache={key,value};return value;
   }
@@ -499,19 +504,20 @@ const HouseInterior=(()=>{
 
     // --- first floor: floors and ceilings per room (traced outlines; finishes from the selections)
     const ceilAt=(x,y)=>{for(const z of data.ceilZones)if(x>=z[0]&&x<=z[2]&&y>=z[1]&&y<=z[3])return z[4];return data.ceiling;};
-    const cath=data.cathedral.box,hall=[26.1,9.7,29.8,13.4];
-    const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/4;
-    // sloped ceilings (A-2.00, A-2.50, D-1.60; construction set 11/19/2026)
-    //  study: vaulted, 3:12 each side of a north-south ridgeline
-    //  great room: flat at the 18 ft ceiling (18'-2 3/4" on D-1.60) south of the sloped/flat line (y 20.9), then 4:12
-    //  down toward the north wall (about 13.9 ft there, just over the 13'-6 1/4" window headers)
-    const STUDY=[51.5,35,62,48.5],STUDY_RIDGE=(STUDY[0]+STUDY[2])/2;
-    const GR_LINE=20.9,GR=[data.ceilZones[0][0],data.ceilZones[0][1],data.ceilZones[0][2],GR_LINE],GR_FLAT=data.ceilZones[0][4];
-    const grZ=y=>GR_FLAT-Math.max(0,GR_LINE-y)/3;
-    const slopes=[
-      {box:GR,z:(x,y)=>grZ(y)},
-      {box:STUDY,z:(x,y)=>data.ceiling+Math.min(x-STUDY[0],STUDY[2]-x)/4,ridgeX:STUDY_RIDGE}
-    ];
+    const ceilFix=fix.ceilings||{};
+    const cath=data.cathedral.box,hall=ceilFix.cathedralExclude||[0,0,0,0];
+    const cathZ=y=>data.ceiling+Math.min(y-cath[1],cath[3]-y)/(ceilFix.cathedralRun||4);
+    // sloped ceilings: the model lists them (model.corrections.ceilings.slopes); each kind gives a height at (x,y)
+    const slopeKinds={
+      // flat at flatZ from lineY southward, falling 1 ft per `run` ft toward the north
+      rampY:c=>({box:c.box,z:(x,y)=>c.flatZ-Math.max(0,c.lineY-y)/c.run}),
+      // a gable over the box, ridge down its middle running north-south, rising from the walls at 1 ft per `run` ft
+      gableX:c=>({box:c.box,z:(x,y)=>data.ceiling+Math.min(x-c.box[0],c.box[2]-x)/c.run,ridgeX:(c.box[0]+c.box[2])/2})
+    };
+    const slopes=(ceilFix.slopes||[]).map(c=>{
+      if(!slopeKinds[c.kind])throw new Error('house-interior: unknown ceiling slope kind '+c.kind);
+      return slopeKinds[c.kind](c);
+    });
     const slopeAt=(x,y)=>{for(const S of slopes)if(rectHas(S.box,x,y))return S.z(x,y);return null;};
     const ceil1=(x,y)=>slopeAt(x,y)??(rectHas(cath,x,y)&&!rectHas(hall,x,y)?cathZ(y):ceilAt(x,y));
     function ceilingPiece(r,z){flat(solid,r[0],r[1],r[2],r[3],z,'ceiling',false);}
@@ -730,7 +736,7 @@ const HouseInterior=(()=>{
         const a=P(vb[0],y0,UP_CEIL),b=P(V.ridge,y0,vaultZ(V.ridge)+.1),c=P(vb[2],y0,UP_CEIL),a1=P(vb[0],y1,UP_CEIL),b1=P(V.ridge,y1,vaultZ(V.ridge)+.1),c1=P(vb[2],y1,UP_CEIL);
         solid.quad(a,b,c,a,col(outer));solid.quad(a1,c1,b1,a1,col(inner));
       };
-      gable(0,vb[1],'plaster','siding');gable(13.625,14.125,'plaster','plaster');
+      for(const g of fix.upper?.vaultGables||[])gable(g.y0,g.y1??vb[1],g.inner,g.outer);
       // diagonal walls arrive from the plan trace as chains of tiny stair-stepped boxes: draw each chain as one clean slab
       const tiny=w=>w[2]-w[0]<=.65&&w[3]-w[1]<=.65,chains=[];
       for(const w of UP.walls.filter(tiny)){
@@ -888,7 +894,7 @@ const HouseInterior=(()=>{
       const lower=HOLE?subtract(room,[HOLE]):room;
       for(const r of room)floorFinish(r,BASE_Z+.01,'concrete');
       // the slab also runs inside the stair enclosure (the foot of the stair), which the room list leaves out
-      for(const r of subtract([[50.25,26.54,61.336,34.53]],room))floorFinish(r,BASE_Z+.01,'concrete');
+      if(fix.basement?.stairEnclosure)for(const r of subtract([fix.basement.stairEnclosure],room))floorFinish(r,BASE_Z+.01,'concrete');
       // first-floor framing overhead: subfloor, 2x joists at 16" (bearing on the beams), rim on the foundation
       for(const r of lower){
         flat(solid,r[0],r[1],r[2],r[3],-.06,'subfloor',false);
@@ -1165,18 +1171,17 @@ const HouseInterior=(()=>{
   }
   const levelLabel={main:'First floor',upper:'Second floor',basement:'Basement'};
   // Parts of the first floor's open traced records, named as the plan names them.
-  const areas=[[32.5,37,43.6,48.6,'Flex room'],[28.2,27,43.8,36.7,'Rear foyer'],[30.25,0.5,44,14,'Dinette'],[30.25,14,44,26.8,'Kitchen'],
-    [44,8.4,62,26.6,'Great room'],[44,26.6,62,43.7,'Foyer and stair']];
+  const areas=model?.areas||[],openRecord=new RegExp(model?.openRecord||'^$');
   const areaName=(level,x,y,room)=>{
     if(level!=='main'||!room)return room?.names?.[0];
     const a=areas.find(r=>rectHas(r,x,y));
-    return a&&(room.names.length>1||/^Open living/.test(room.names[0]))?a[4]:room.names[0];
+    return a&&(room.names.length>1||openRecord.test(room.names[0]))?a[4]:room.names[0];
   };
   function updateBadge(room,show,level,area){
     const el=ensureBadge();
     el.hidden=!show;
     if(!show){state.badgeKey='';return;}
-    const name=area||room?.names?.[0]||'Lot 251 interior';
+    const name=area||room?.names?.[0]||site.name;
     const key=level+'|'+name;
     if(key===state.badgeKey)return;
     state.badgeKey=key;
@@ -1185,14 +1190,14 @@ const HouseInterior=(()=>{
     el.querySelector('.ib-level').textContent=levelLabel[level];
     const notes=design?.roomNotes||{},record=room?.names?.[0];
     el.querySelector('.ib-note').textContent=(level==='upper'?notes[name+' ']:null)||notes[name]||notes[record]||'';
-    const sheet={main:'A-101',upper:'A-102',basement:'A-050'}[level];
+    const sheet=(model.sheets||{})[level];
     el.querySelector('.ib-prov').innerHTML=srcBadge('traced','Walls: plan '+sheet)+' '+
       (design?srcBadge('traced','Finishes, cabinets: your selections')+' '+srcBadge('illus','Furniture: proposal'):srcBadge('illus','Furniture, finishes: illustrative'));
   }
   function sync(host,T,terrain){
     if(!data||!enabled()){if(state.built)deactivate();return;}
     const player=walkView.active?walkView.point:null;
-    const nearHouse=player&&near(player)&&dist(player,planToWorld(34,30))<95;
+    const nearHouse=player&&near(player)&&dist(player,planToWorld(...site.center))<95;
     if(!nearHouse){if(state.active)deactivate();return;}
     // build on first approach (within the padded bounds) and rebuild when the scene was replaced
     if(!state.built||state.built.host!==host||state.built.scene!==host.scene){
@@ -1213,7 +1218,7 @@ const HouseInterior=(()=>{
     b.group.visible=wantInterior;b.skinGroup.visible=wantInterior;
     state.level=wantInterior?level:'main';
     // at the basement door the stair drops below the lawn, so the ground would show through the stairwell: hold it back there too
-    const atBasementStair=wantInterior&&level==='main'&&x>48.3&&x<58&&y>29.5&&y<36.4;
+    const bz=model.basementStairZone,atBasementStair=wantInterior&&level==='main'&&!!bz&&x>bz[0]&&x<bz[2]&&y>bz[1]&&y<bz[3];
     setBelowGrade(host,b,wantInterior&&(level==='basement'||z<-.8||atBasementStair)); // also on the basement stair, where the eye is already below the lawn
     setShell(host,wantInterior);
     state.active=wantInterior;
@@ -1271,21 +1276,16 @@ const HouseInterior=(()=>{
   const needsFrame=()=>state.animating===true||state.fading===true||(typeof HouseInteractives!=='undefined'&&HouseInteractives.moving());
 
   // ------------------------------------------------------------------ named spots (check mode, tests): [x, y, z, look x, look y]
-  const spots={
-    foyer:[47.5,41.2,0,47.5,20],great:[46.5,24.5,0,61,16.5],greatStone:[50,24,0,61,17,-.5],greatSide:[46,23,0,62,13,-.25],fireSouth:[59.5,24.5,0,61,20,-.05],fireNorth:[58.6,11.6,0,61.3,15.5,-.05],greatWest:[60,22,0,44,12,-.25],greatNorth:[53,25,0,53,8.5,-.45],greatSouth:[52,10,0,52,26,-.45],kitchen:[41.8,23,0,30.5,17],fridge:[42.2,18.2,0,42.2,26.5],island:[34,24.5,0,40,15],dinette:[40.5,12.5,0,33,3],
-    primary:[28.5,9,0,13,7],primaryBath:[17,18.5,0,12.6,16.5],closet:[23,22,0,29,18],laundry:[24.5,33.5,0,22,28],rearFoyer:[33,30.5,0,30,28],
-    powder:[37.1,35.9,0,41,31.8],flex:[42.6,38.6,0,34,46],study:[53,40,0,62,45,-.3],stairs:[48,28.4,0,58,28.4],garage:[24,52,-.5,8,38],
-    loft:[41,33.6,SECOND,56,25],landing:[46,32.6,SECOND,56,18],suite:[39.5,12,SECOND,36,0.5],suiteBath:[31.4,22.6,SECOND,39.7,17],
-    hallBath:[25.3,24.6,SECOND,29.8,21.5],bedroom2:[22.5,25,SECOND,12,19],bedroom3:[15,29.5,SECOND,22,34],bedroom4:[38,39,SECOND,38,49],
-    upperLaundry:[28,33,SECOND,31,35.5],basement:[40,22,BASE_Z,56,22],mechanical:[34,27,BASE_Z,27,23],basementSouth:[37,45.5,BASE_Z,48,36.5],sump:[55,41.5,BASE_Z,61.2,46.8],bathRoughIn:[42,37.6,BASE_Z,35.5,44.5],basementStair:[47.5,28.6,BASE_Z,57,28.6]
-  };
+  // The model's spots name a level instead of a height; resolve to heights here.
+  const spotZ={main:()=>0,upper:()=>SECOND,basement:()=>BASE_Z,garage:()=>garageZ()};
+  const spots=model?.spots||{};
   function goTo(name){
     const s=spots[name];if(!s||typeof walkView==='undefined')return false;
-    const [x,y,z0,lx,ly]=s,z=name==='garage'?garageZ():z0;
+    const [x,y,level,lx,ly]=s,z=spotZ[level]();
     state.z=z;
     const point=planToWorld(x,y);
     walkView.point=point;walkView.air=null;
-    walkView.yaw=Math.atan2(lx-x,ly-y);walkView.pitch=s[5]??(name==='loft'||name==='landing'?.12:.04);
+    walkView.yaw=Math.atan2(lx-x,ly-y);walkView.pitch=s[5]??.04;
     walkView.ground=walkFloor(point);
     return true;
   }
@@ -1301,4 +1301,9 @@ const HouseInterior=(()=>{
     setLighting:v=>{state.lighting=v;},lighting,setZ:z=>{state.z=z;},
     doors:()=>state.built?state.built.doorRuntime:[],
     extDoorSpans:()=>extDoors.map(c=>({id:c.door.id,u0:c.u0,u1:c.u1,edge:c.frame.key}))};
+  }
+  // HouseInterior is the instance for Lot 251; create() makes another from any registered (or test) model package.
+  const instance=create(typeof InteriorRegistry!=='undefined'?InteriorRegistry.forLot(251):null);
+  instance.create=create;
+  return instance;
 })();

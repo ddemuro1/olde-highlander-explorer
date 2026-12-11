@@ -455,5 +455,15 @@ const SlideScene=(()=>{
       put([corner(s,-1.7),corner(s,1.7),corner(s+7.4,1.7),corner(s+7.4,-1.7)],'#414a4b');
     }
   }
-  return {world,pose,sync,classic,eyeHeight,mapLanes};
+  // For the kids shown on the hill (hill-folk.js): a point s feet down a lane (negative is the top platform) with the
+  // slide floor under it, and a point t (0 to 1) of the way up the magic carpet that returns riders to the top.
+  function laneAt(lane,s){
+    const w=world(),p=w.point(lane,s);
+    return {x:p.x,y:p.y,yaw:p.yaw,floor:w.base(lane,clamp(s,0,w.length))+floorHeight,length:w.length};
+  }
+  function liftAt(lane,t){
+    const w=world(),track=w.lifts[lane],p=track.sample(track.length*clamp(t,0,1));
+    return {x:p.x,y:p.y,yaw:p.yaw,floor:w.carpetHeight(p),total:track.length};
+  }
+  return {world,pose,sync,classic,eyeHeight,mapLanes,laneAt,liftAt};
 })();

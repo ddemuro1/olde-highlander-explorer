@@ -103,6 +103,9 @@ function drawFirstPersonBody(){
 
 // The plan remains authoritative. Cache world meshes independently of the camera.
 let gpuDevice, gpuCache, buildingGPU=false, gpuFailed=false;
+// Set by the pickleball game while it renders its scenery: Classic graphics then leaves out the court fence and net
+// (faces flagged courtShell up to this number; see drawAmenityStructures).
+let hideCourtShell=0;
 let routeDetailCache,socialFaceCache;
 function classicSocialFaces(terrain,base){
   const mode=elevationMode;
@@ -211,6 +214,7 @@ function graphicsFrame(terrain,quick,display,visible){
     SlideScene.sync(gpuCache,T,performance.now()/1000);
     HouseInterior.sync(gpuCache,T,terrain);
     ClubhouseInterior.sync(gpuCache,T,terrain);
+    TracedInteriors.sync(gpuCache,T,terrain);
     if(HouseInterior.needsFrame()||ClubhouseInterior.needsFrame())requestAnimationFrame(()=>draw());
     verge?.update(x,y,walkView.active||d<68);
     // The sharp ground patch sits a little ahead of the camera's target, where the eye is.
@@ -330,7 +334,7 @@ function graphicsFrame(terrain,quick,display,visible){
         b.uv.push(...(uvs?.[i]||[plane[i][0]/(s?.u||1),plane[i][1]/(s?.v||1)]));
       }
     }
-    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',f.clubShell?'club':!!f.houseShell,f.material==='glass'?f.win:null);
+    for(const f of faces)if(f.points)polygon(f.points.map(([x,y,z])=>[x,z+terrain(x,y),y]),f.color,f.material??(f.paint?'paint':undefined),false,null,f.border==='detail',f.clubShell?'club':f.courtShell?'court'+f.courtShell:f.homeShell?'home:'+f.homeShell:!!f.houseShell,f.material==='glass'?f.win:null);
     WorldEnv3D.registerWindows(parent,windows);
     WorldEnv3D.registerFixtures(parent,faces.filter(f=>f.points&&f.material==='lamp'&&f.fixture).map(f=>f.fixture));
     treeList.forEach(([x,y,w,h,style,depth=w],i)=>{
@@ -420,7 +424,7 @@ function graphicsFrame(terrain,quick,display,visible){
         };
         mat.customProgramCacheKey=()=>'lit-windows';
       }
-      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell===true)mesh.userData.houseShell=true;if(b.shell==='club')mesh.userData.clubShell=true;parent.add(mesh);
+      const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;mesh.receiveShadow=!b.leaf;mesh.renderOrder=b.detail?1:0;if(rideTube)mesh.name='ridetube';if(b.shell===true)mesh.userData.houseShell=true;if(b.shell==='club')mesh.userData.clubShell=true;if(b.shell==='court1'||b.shell==='court2')mesh.userData.courtShell=b.shell==='court1'?1:2;if(typeof b.shell==='string'&&b.shell.startsWith('home:'))mesh.userData.homeShell=+b.shell.slice(5);parent.add(mesh);
     }
   }
   // Swap in a new yard layer and repaint only the ground tiles the old or new yard touches.
@@ -751,6 +755,7 @@ function drawScene(preview=moving3D) {
     ground(frontageBed,'#73925a');
     for(const ring of socialParking.buffers)ground(ring,'#7e9c67');
     for(const ring of parkingSurfaces)ground(ring,parkingPaint,parkingEdge);
+    ground(socialBank,'#7e9c67');
     if(layers.streets)drawPavement(socialParkingTiles.entrances,parkingPaint);
     drawPavement(socialParkingTiles.service,parkingPaint);
     drawPavement(socialParkingTiles.dropoff,'#8f9390');
@@ -1002,7 +1007,9 @@ function drawScene(preview=moving3D) {
   function rect(x,y,w,h){return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]]}
   if(layers.amenities&&(capture||visibleSphere([...amenities.center,10],170))){
     const model=amenityModel;
+    const amenityStart=faces.length;
     drawAmenityStructures(model,face,terrain,capture||camera.distance<430,!capture&&camera.distance>650);
+    if(hideCourtShell&&!capture)for(let i=faces.length-1;i>=amenityStart;i--)if(faces[i].courtShell&&faces[i].courtShell<=hideCourtShell)faces.splice(i,1);
     for(const [i,[x,y]] of model.screening.entries())
       contextCrown(x,y,5+i%3,9+i%4,'deciduous');
     for(const [i,bed] of model.planting.entries()){

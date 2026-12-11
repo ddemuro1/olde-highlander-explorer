@@ -26,7 +26,7 @@ const ClubhouseInterior=(()=>{
   const RADIUS=.55;
 
   const C={
-    wall:'#d8d3c9',wallDim:'#cfcac0',ceil:'#e9edf0',trim:'#f4f2ed',sage:'#aab8a9',shiplap:'#b8c4b7',floor:'#b5a189',floor2:'#a99781',
+    wall:'#dcd0bd',wallDim:'#d0c5b3',ceil:'#e9edf0',trim:'#f4f2ed',sage:'#aab8a9',shiplap:'#b8c4b7',floor:'#b5a189',floor2:'#a99781',
     stone:'#aaa7a0',stone2:'#8e8c86',mantel:'#46464c',cab:'#5b504b',cab2:'#4f4540',quartz:'#f3f1ed',steel:'#b9bcbe',steelDark:'#7e8184',
     tile:'#bab3a7',tileFloor:'#cfcbc3',black:'#17181a',screen:'#0e0f12',glassFrame:'#4c4a46',doorWood:'#cabd9f',
     stoolSlat:'#c6b79f',stoolFrame:'#6b7b91',pubTop:'#e7e1d4',pubBase:'#cfc6b3',arm:'#d8d3c8',armDark:'#bdb7ab',sofa:'#e6e2d8',stripe:'#a3a29c',
@@ -93,12 +93,22 @@ const ClubhouseInterior=(()=>{
 
   // ------------------------------------------------------------------ geometry batches
   class Batch{
-    constructor(){this.pos=[];this.nor=[];this.col=[];}
+    constructor(datum=null){this.pos=[];this.nor=[];this.col=[];this.datum=datum;}
+    // color: one color, or four (one per corner, blended across the face). Upright faces darken toward the floor
+    // (a cheap stand-in for ambient occlusion where wall, furniture and floor meet) when the batch has a datum.
     quad(a,b,c,d,color){
       const u=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],v=[d[0]-b[0],d[1]-b[1],d[2]-b[2]];
       let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
       const l=Math.hypot(...n)||1;n=n.map(q=>q/l);
-      for(const p of [a,b,c,a,c,d]){this.pos.push(...p);this.nor.push(...n);this.col.push(color.r,color.g,color.b);}
+      const corners=[a,b,c,d],colors=Array.isArray(color)?color:[color,color,color,color];
+      const upright=this.datum!==null&&Math.abs(n[1])<.5;
+      const at=i=>{
+        const k=colors[i];
+        if(!upright)return k;
+        const h=Math.max(0,Math.min(1,(corners[i][1]-this.datum)/2.4)),f=.78+.22*Math.sqrt(h);
+        return {r:k.r*f,g:k.g*f,b:k.b*f};
+      };
+      for(const i of [0,1,2,0,2,3]){const p=corners[i],k=at(i);this.pos.push(...p);this.nor.push(...n);this.col.push(k.r,k.g,k.b);}
     }
     mesh(T,material){
       if(!this.pos.length)return null;
@@ -119,7 +129,7 @@ const ClubhouseInterior=(()=>{
   function layout(ctx){
     const collect=!built;
     if(collect)solids.length=0;
-    const T=ctx?ctx.T:null,datum=ctx?ctx.datum:0;
+    const T=ctx?ctx.T:null,datum=ctx?ctx.datum:0,draw0=!!ctx;
     const cache=new Map();
     const col=name=>{
       if(name&&name.isColor)return name;
@@ -128,9 +138,9 @@ const ClubhouseInterior=(()=>{
       return c;
     };
     const P=(u,v,z)=>{const w=toWorld(u,v);return [w[0],datum+z,w[1]];};
-    const B={solid:new Batch(),decor:new Batch(),lamp:new Batch(),glass:new Batch(),plan:new Batch()};
+    const B={solid:new Batch(draw0?datum:null),decor:new Batch(draw0?datum:null),lamp:new Batch(),glass:new Batch(),plan:new Batch()};
     const draw=!!ctx;
-    const qd=(b,a,b2,c,d,color)=>{if(draw)b.quad(P(...a),P(...b2),P(...c),P(...d),col(color));};
+    const qd=(b,a,b2,c,d,color)=>{if(draw)b.quad(P(...a),P(...b2),P(...c),P(...d),Array.isArray(color)?color.map(col):col(color));};
     // oriented box on the floor plan: centre, size, rotation about the vertical, z range, colour (or {t,s} top/sides)
     function rbox(b,cu,cv,w,d,z0,z1,rot,c,top=true){
       if(!draw)return;
@@ -305,10 +315,20 @@ const ClubhouseInterior=(()=>{
       const strips=[[NORTH,KN,FRONT,STEP],[KN,42.35,FRONT,REAR]];
       for(const [u0,u1,v0,v1] of strips){
         const w=.58;let k=0;
+        // each plank is cut along its length so the boards darken softly toward the walls
+        const cuts=[0,.5,1.3,3,v1-v0-3,v1-v0-1.3,v1-v0-.5,v1-v0].filter((q,i,all)=>q>=0&&q<=v1-v0&&(i===0||q>all[i-1]+.01));
+        const shade=(c,u,v)=>{
+          const dv=Math.min(v-v0,v1-v),du=u0===NORTH?u-NORTH:9;
+          const f=Math.max(.68,1-.24*Math.exp(-dv/1.2)-.24*Math.exp(-du/1.2));
+          return new T.Color(c.r*f,c.g*f,c.b*f);
+        };
         for(let u=u0;u<u1-.001;u+=w,k++){
           const e=Math.min(u+w,u1),hue=((k*7)%5)/5;
           const c=new T.Color(C.floor).lerp(new T.Color(C.floor2),hue*.55);
-          flat(B.solid,u,v0,e,v1,0,c);
+          for(let i=0;i<cuts.length-1;i++){
+            const va=v0+cuts[i],vb=v0+cuts[i+1];
+            qd(B.solid,[u,va,0],[e,va,0],[e,vb,0],[u,vb,0],[shade(c,u,va),shade(c,e,va),shade(c,e,vb),shade(c,u,vb)]);
+          }
         }
       }
       qd(B.solid,[42.35,FRONT,0],[Sw(FRONT),FRONT,0],[Sw(REAR),REAR,0],[42.35,REAR,0],'floor');
@@ -704,7 +724,7 @@ const ClubhouseInterior=(()=>{
     const l=HouseInterior.lighting();
     const lampLevel=.35+.65*l.lamps;
     b.lampMaterial.color.setScalar(lampLevel);
-    const warm=l.lamps,fill=.2*Math.min(1,l.daylight*1.5);
+    const warm=l.lamps,fill=.13*Math.min(1,l.daylight*1.5);
     b.solidMaterial.emissive.setRGB(fill+.42*warm,fill+.36*warm,fill+.27*warm);
     b.glassMaterial.opacity=.26+.2*(1-l.daylight);
     b.glassMaterial.color.set(l.daylight>.2?'#c5dde6':'#f5d9a8');
@@ -743,8 +763,14 @@ const ClubhouseInterior=(()=>{
     if(state.badge)return state.badge;
     const el=document.createElement('div');
     el.id='clubhouseBadge';el.className='interior-badge';el.hidden=true;el.setAttribute('role','status');
-    el.innerHTML='<strong class="ib-room"></strong><span class="ib-level"></span><span class="ib-note"></span><span class="ib-prov"></span>';
-    document.body.appendChild(el);state.badge=el;return el;
+    el.innerHTML='<button type="button" class="ib-head" aria-expanded="false" title="Show room details"><strong class="ib-room"></strong><span class="ib-level"></span><span class="ib-more" aria-hidden="true">i</span></button><div class="ib-detail"><span class="ib-note"></span><span class="ib-prov"></span></div>';
+    let open=false;try{open=localStorage.getItem('ohInteriorBadgeOpen')==='1';}catch(e){}
+    const head=el.querySelector('.ib-head');
+    const setOpen=v=>{open=v;el.classList.toggle('open',v);head.setAttribute('aria-expanded',String(v));head.title=v?'Hide room details':'Show room details';try{localStorage.setItem('ohInteriorBadgeOpen',v?'1':'0');}catch(e){}};
+    setOpen(open);
+    head.addEventListener('click',e=>{e.stopPropagation();setOpen(!open);});
+    for(const t of ['pointerdown','mousedown','touchstart'])el.addEventListener(t,e=>e.stopPropagation());
+    (document.getElementById('walkCrosshair')?.parentElement||document.body).appendChild(el);state.badge=el;return el;
   }
   function updateBadge(show,name){
     const el=ensureBadge();

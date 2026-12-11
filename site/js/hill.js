@@ -5,10 +5,43 @@
 const hillSite=social.activities;
 const hillColors={turf:'#8fb571',golf:'#89b073',gravel:'#c9c2ae',slideTurf:'#5e9c5a',deck:'#c4a674',
   wood:'#8a6a48',woodDark:'#5f4a35',rope:'#d8c7a0',steel:'#565f61',red:'#c8443c',blue:'#2f67b4'};
+// The "General Walking Corridor" routes on exhibit EHA1.1 (dashed bands on natural grass, not a paved surface):
+// down the east side of the aerial trek, along the lane between the bounce pillows and the games, and around the
+// toddler area. Centerlines traced by eye from the sheet and checked against it in the same registration as the
+// rest of the hill (within a few feet); the 14 ft width and the worn stone-dust finish are illustrative (the sheet shows natural grass; the tint only makes the routes readable).
+const hillCorridorWidth=14;
+const hillCorridors=[
+  [[863.8,1261.1],[871.6,1287.8],[880.3,1314.4],[888,1334.6],[893.8,1350.2]],
+  [[893.8,1350.2],[959.5,1357.9],[1023.2,1362.1],[1049.1,1365.4],[1089.8,1369.4]],
+  [[896.7,1359.9],[967,1365.2]],[[967,1365.2],[964.5,1411.9]],
+  [[904,1414.1],[964.6,1418.4]],[[896.7,1359.9],[904.4,1414.1]]
+];
+// A straight run as a rectangle, reaching half a width past each end so runs that meet at a corner overlap.
+function hillStrip([a,b],width){
+  const length=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/length,uy=(b[1]-a[1])/length,h=width/2;
+  const start=[a[0]-ux*h,a[1]-uy*h],end=[b[0]+ux*h,b[1]+uy*h];
+  return [[start[0]-uy*h,start[1]+ux*h],[end[0]-uy*h,end[1]+ux*h],[end[0]+uy*h,end[1]-ux*h],[start[0]+uy*h,start[1]-ux*h]];
+}
+const hillWalkStrips=hillCorridors.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],hillCorridorWidth)));
+// Getting up to the slides. EHA1.1 draws no steps or ramp (the start platforms sit at grade, about half a foot up), so this is an
+// inferred route: in from the west walking corridor at the park's west fence, up along the west edge of the lanes to the first
+// start platform, then on up the west side of the park to the second. Width and finish are illustrative.
+const hillSlideAccess=[
+  [[964.6,1418.4],[979,1422],[980,1450],[980.5,1480],[985,1490]],
+  [[985,1490],[999,1512],[1006,1540],[1008,1590],[1019,1607]]
+];
+const hillSlideStrips=hillSlideAccess.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],5.5)));
+const hillSlideEdges=hillSlideAccess.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],7.6)));
+hillColors.walkway='#dbd0ae';hillColors.walkwayEdge='#a59a78';
+const hillWalkEdges=hillCorridors.flatMap(path=>path.slice(1).map((p,i)=>hillStrip([path[i],p],hillCorridorWidth+2.4)));
 // Ground finishes, back to front. The 2D map and both 3D renderers share this list.
 const hillSurfaces=[
   [hillSite.fence,hillColors.turf],[hillSite.golfArea,hillColors.golf],
+  ...hillWalkEdges.map(strip=>[strip,hillColors.walkwayEdge]),
+  ...hillWalkStrips.map(strip=>[strip,hillColors.walkway]),
   [hillSite.slidePark,hillColors.slideTurf],[hillSite.checkIn.turf,hillColors.slideTurf],
+  ...hillSlideEdges.map(strip=>[strip,hillColors.walkwayEdge]),
+  ...hillSlideStrips.map(strip=>[strip,hillColors.walkway]),
   [hillSite.trek.pad,hillColors.gravel],[hillSite.climb.pad,hillColors.gravel],
   [hillSite.toddler,hillColors.gravel],[hillSite.bounce.gravel,hillColors.gravel]
 ];
@@ -90,7 +123,7 @@ function drawHillPlan(){
     }
   }
   for(const ring of [hillSite.roofWalk.lawn,...hillSite.roofWalk.walks])
-    poly(ring,ring===hillSite.roofWalk.lawn?hillColors.slideTurf:'#cfcbbf','#9d9c8e',.3);
+    poly(ring,ring===hillSite.roofWalk.lawn?hillColors.slideTurf:hillColors.gravel,'#9d9c8e',.3);
   for(const p of hillSite.poles.points)dot(p,1.6,'#343c3e');
 }
 function drawHillLabels(){
@@ -105,6 +138,7 @@ function drawHillLabels(){
   text('Playground',[868,1352]);
   text('Low ropes below',hillBayCentre(hillLowBays[0]||trek.bays[4]));
   text('Toddler area',centerOf(hillSite.toddler));
+  text('Walking corridor',hillLerp(hillCorridors[1][1],hillCorridors[1][2],.5),8);
   text('Hill climbing',[936,1486]);
   text('Games',centerOf(hillSite.games[3]));
   text('Tickets & ice cream',centerOf(checkIn.ticket));
@@ -409,7 +443,7 @@ function drawHillLights(kit){
 // The walk off the rooftop onto the hill, with its lawn strip.
 function drawHillRoofWalk(kit,roof){
   const {lawn,walks}=hillSite.roofWalk;
-  for(const [ring,color] of [[lawn,hillColors.slideTurf],...walks.map(walk=>[walk,'#cfcbbf'])]){
+  for(const [ring,color] of [[lawn,hillColors.slideTurf],...walks.map(walk=>[walk,hillColors.gravel])]){
     const [a,b,c,d]=ring;
     const high=[kit.level(a,roof),kit.level(b,roof)],low=[kit.over(c,.3),kit.over(d,.3)];
     kit.add([...high,...low],color);
