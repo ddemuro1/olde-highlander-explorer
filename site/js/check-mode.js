@@ -15,6 +15,7 @@
                              basementStair)
                              or inside the clubhouse at one of ClubhouseInterior.spots (club-entry, club-lounge, club-arcade,
                              club-tables, club-kitchen, club-island, club-fire, club-pool, club-golf, club-hall, club-rest)
+     &at=x,y                 on foot: stand at these plan feet instead of the start point (no collision check)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &pitch=-25              on foot: look down (+) or up (-), degrees
      &graphics=high          balanced | high | light | classic
@@ -27,6 +28,8 @@
      &from=38,21             with look=: stand at this plan position (feet) first
      &dist=6                 with look=: how many feet from the thing to stand (default 3.4)
      &use=lamp,fridge        inside: use things (comma list of id parts) after aiming, as a visitor pressing F would
+     &cam=x,y,dist,az,pitch  orbit views: put the camera at plan feet x,y, this many feet away, azimuth and pitch in degrees
+                             (az and pitch optional; the viewpoint button's own values otherwise)
      &badge=0                hide the badge (for clean screenshots)
    The time and weather are not saved, so the visitor's own Display settings are untouched.
    window.OHCheck: { ready, errors, stats() } for automated checks. */
@@ -136,12 +139,20 @@
         gameView('map');
         toggle3D(true);
         document.getElementById(target||'orbitNeighborhood')?.click();
+        const cam=(q.get('cam')||'').split(',').map(parseFloat);
+        if(cam.length>=3&&cam.slice(0,3).every(Number.isFinite)){
+          Object.assign(camera,{x:cam[0],y:cam[1],distance:cam[2]});
+          if(Number.isFinite(cam[3]))camera.azimuth=cam[3]*Math.PI/180;
+          if(Number.isFinite(cam[4]))camera.pitch=cam[4]*Math.PI/180;
+        }
       }else{
         gameView('explore');
         if(target&&target!=='home'){
           const start=document.getElementById('walkStart');
           start.value=target;walkSpawn(target);
         }
+        const stand=(q.get('at')||'').split(',').map(parseFloat);
+        if(stand.length===2&&stand.every(Number.isFinite)){walkView.point=stand;walkView.ground=walkFloor(stand)}
         if(Number.isFinite(yaw))walkView.yaw=yaw*Math.PI/180;if(Number.isFinite(pitch))walkView.pitch=pitch*Math.PI/180;
       }
     }catch(error){errors.push('check setup: '+String(error?.stack||error).slice(0,400))}

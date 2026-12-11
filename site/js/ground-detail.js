@@ -251,7 +251,7 @@ function streetFinish(){
   const gutters=communityTiles(community.roads.map(road=>({...road,width:road.width+2.8})));
   const seams=communityTiles(community.roads.map(road=>({...road,width:road.width+.5})));
   const lines=[];
-  const marked=['Pabst Road','Oconomowoc Parkway'];
+  const marked=['Pabst Road'];   // the Parkway is divided: parkway.js paints its own lines
   for(const road of community.roads.filter(r=>marked.includes(r.name))){
     const others=community.roads.filter(r=>r.name!==road.name);
     // Stop the paint short of every street that meets this one.
