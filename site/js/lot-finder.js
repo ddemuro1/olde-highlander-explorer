@@ -58,8 +58,7 @@ const lotFinder=(()=>{
       walkView.point=[...p];walkView.yaw=gameAngle(p,toward||point);walkView.pitch=0;walkView.ground=walkFloor(p);
       audioViewChanged();gameHud();draw();return;
     }
-    if(game.screen==='map'&&mode==='3d'&&!view3D){game.map3D=true;toggle3D(true,false);}
-    if(game.screen==='map'&&mode==='2d'&&view3D){game.map3D=false;toggle3D(false,false);}
+    if(game.screen==='map'&&!view3D)toggle3D(true,false);
     if(view3D){
       if(preset)preset3D(preset,true);
       else{
@@ -89,7 +88,7 @@ const lotFinder=(()=>{
     const rows=nearby(lot.point).map(r=>'<tr><th scope="row">'+esc2(r.name)+'</th><td>'+r.text+' <span class="lf-tag '+(r.traced?'traced':'est')+'">'+
       (r.traced?'traced':'estimated')+'</span></td></tr>').join('');
     return '<h3>Lot '+lot.id+'</h3><p class="note"><span class="lf-tag '+(lot.traced?'traced':'est')+'">'+(lot.traced?'traced':'estimated')+'</span> '+esc2(lot.basis)+'</p>'+
-      '<div class="row">'+btn('lfMap','Show on map')+btn('lf3D','Show in 3D')+btn('lfWalk','Walk there')+'</div>'+
+      '<div class="row">'+btn('lf3D','Show on map')+btn('lfWalk','Walk there')+'</div>'+
       '<table class="lf-near"><caption>Near this lot (straight-line estimates)</caption><tbody>'+rows+'</tbody></table>'+
       '<p class="note">Distances are straight-line estimates between map points, rounded to the nearest 25 to 50 ft. They are not walking routes.</p>';
   }
@@ -114,8 +113,8 @@ const lotFinder=(()=>{
       if(!lot){msg.textContent='Lot '+value+' is not on this map. Lots run from '+ids[0]+' to '+ids.at(-1)+'.';out.innerHTML='';marker=null;draw();return;}
       msg.textContent='';show(id);out.innerHTML=resultHtml(lot);
       const go=mode=>{$('dialog').close();
-        look(lot.point,{mode,look:lot.point,distance:mode==='2d'?150:220,pitch:.8});};
-      $('lfMap').onclick=()=>go('2d');$('lf3D').onclick=()=>go('3d');$('lfWalk').onclick=()=>go('walk');
+        look(lot.point,{mode,look:lot.point,distance:220,pitch:.8});};
+      $('lf3D').onclick=()=>go('3d');$('lfWalk').onclick=()=>go('walk');
       draw();
     };
     $('lfForm').onsubmit=e=>{e.preventDefault();run($('lfInput').value);};

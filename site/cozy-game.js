@@ -1,5 +1,5 @@
 /* Game controls use the Explorer's mapped geometry and its existing yard save. */
-const game={screen:'welcome',bike:null,seat:null,pose:null,feedback:0,greeting:null,map3D:false,mapFrame:null};
+const game={screen:'welcome',bike:null,seat:null,pose:null,feedback:0,greeting:null,map3D:true,mapFrame:null};
 const gameCatalog=['Patio','Dining table','Fire circle','Hot tub','Pergola','Playset','Playhouse','Trampoline',
   'Tree','Hedge','Raised bed','Fence','Lounge chair','Soccer goal','Pickleball court','Shed'];
 const gameSymbols={
@@ -105,9 +105,9 @@ function gameGoTo(place){
 function gameFindBike(){
   if(walkView.mode==='bike'&&walkView.active||!game.bike){gameToast('You’re riding your bike.');return;}
   gameView('map');
-  game.map3D=false;
-  if(view3D)toggle3D(false,false);
-  [cx,cy]=game.bike.point;s=Math.max(.4,Math.min(W,H)/270);fitMode=false;gameSetChrome();draw();
+  toggle3D(true,false);trailWalk3D=false;
+  Object.assign(camera,{x:game.bike.point[0],y:game.bike.point[1],z:0,distance:140,pitch:.9});
+  fitMode=false;gameSetChrome();draw();
 }
 let welcomeFrameSize='';
 // The intro scene circles slowly over the clubhouse, pond, hill and The Social.
@@ -162,8 +162,6 @@ function gameSetChrome(){
   $('welcomeViewCaption').hidden=game.screen!=='welcome';
   $('gameHud').hidden=game.screen!=='explore';
   $('gameMapTools').hidden=!['map','yard'].includes(game.screen);
-  $('gameMapToggle').hidden=game.screen!=='map';
-  $('gameMapToggle').textContent=game.map3D?'2D map':'3D view';
   $('gameShowBike').hidden=game.screen!=='map'||!game.bike;
   $('gamePreviewYard').hidden=game.screen!=='yard';
   $('gamePreviewYard').textContent=view3D?'Edit in 2D':'3D preview';
@@ -172,7 +170,7 @@ function gameSetChrome(){
 }
 function gameView(next){
   if(game.screen===next)return;
-  if(game.screen==='map')game.mapFrame=view3D?{camera:{...camera}}:{center:[cx,cy],scale:s};
+  if(game.screen==='map')if(view3D)game.mapFrame={camera:{...camera}};
   if(hillRide)finishHillRide();
   if(typeof golfRound!=='undefined'&&golfRound)golfEnd();
   if(walkView.active&&game.screen==='explore'){
@@ -192,15 +190,11 @@ function gameView(next){
     if(game.pose)gameSetTravel(game.pose.mode);
     enterWalk(game.pose);gameHud();
   }else if(next==='map'){
-    toggle3D(game.map3D,false);
-    if(!game.mapFrame)fitCommunity();
+    toggle3D(true,false);
+    if(!game.mapFrame?.camera)fitCommunity();
     else{
       fitMode=false;
-      if(game.map3D)Object.assign(camera,game.mapFrame.camera);
-      else{
-        [cx,cy]=game.mapFrame.center;
-        s=game.mapFrame.scale;
-      }
+      Object.assign(camera,game.mapFrame.camera);
     }
   }else if(next==='yard'){
     tab='Objects';studyTool='';changeMode('Move');toggle3D(false,false);fit();
@@ -450,20 +444,6 @@ function startGame(){
   $('gameInteract').onclick=gameInteract;
   $('gameBell').onclick=gameBell;
   $('gameShowBike').onclick=gameFindBike;
-  $('gameMapToggle').onclick=()=>{
-    if(view3D){
-      [cx,cy]=groundAnchor3D([W/2,H/2])||[camera.x,camera.y];
-      const depth=camera.distance+camera.z/Math.max(.20,Math.sin(camera.pitch));
-      s=Math.max(.03,Math.min(70,cameraFocal()/Math.max(2,depth)));
-    }else{
-      trailWalk3D=false;
-      Object.assign(camera,{x:cx,y:cy,z:0,azimuth:Math.PI,pitch:1.49,
-        distance:Math.max(28,Math.min(7200,cameraFocal()/s))});
-    }
-    fitMode=false;
-    game.map3D=!view3D;
-    toggle3D(game.map3D,false);gameSetChrome();draw();
-  };
   $('gamePreviewYard').onclick=()=>{
     if(view3D){toggle3D(false,false);fit();}
     else{changeMode('Move');toggle3D(true,false);preset3D('Backyard');}
