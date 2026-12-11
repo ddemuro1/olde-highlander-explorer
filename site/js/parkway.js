@@ -7,14 +7,32 @@
 // Snyder Way and the trees as ground marks (render3d.js) and tree entries (surroundings.js).
 // Illustrative: lane layout, corner radii, planting.
 
-const PARKWAY={width:64,medianHalf:5,laneHalf:5,
+// Widths follow the mapped road beyond the model: two 34-foot carriageways 43 feet apart.
+const PARKWAY={width:77,medianHalf:4.5,laneHalf:5,
   // Where the median opens: Snyder Way's connection, then the driveways the mapped road shows.
   openings:[1082,1538,1782,2042,2301,2422,2988,3149],openHalf:26};
+
+// The mapped carriageways (OpenStreetMap, registered to the model). The plan's centerline is a
+// straight line at y 3422; the real road drifts about 30 feet either way, so past the plan's
+// own detail the centerline follows the middle of these two.
+const PARKWAY_A=[[-1925,3384],[-1285,3397],[761,3427],[1358,3441],[3149,3470],[3342,3473]];
+const PARKWAY_B=[[-1925,3355],[-1286,3358],[34,3375],[3406,3433]];
+function parkwayMid(x){
+  const at=(line,x)=>{
+    let i=1;while(i<line.length-1&&x>line[i][0])i++;
+    const [a,b]=[line[i-1],line[i]];
+    return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+  };
+  return (at(PARKWAY_A,x)+at(PARKWAY_B,x))/2;
+}
 
 // Called once the plan is loaded, before anything measures the roads.
 function parkwayRefine(community){
   const road=community.roads.find(r=>r.name==='Oconomowoc Parkway');
-  if(road)road.width=PARKWAY.width;
+  if(!road)return;
+  road.width=PARKWAY.width;
+  const xs=[-2140,-2050,-1925,-1285,-600,34,761,1358,1538,2038,2577,3149,3199,3330];
+  road.path=xs.map(x=>[x,+parkwayMid(x).toFixed(1)]);
 }
 
 let parkwayCache=null;

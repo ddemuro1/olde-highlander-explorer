@@ -238,7 +238,7 @@ function paintSurroundings(g,region,ftPerPx,{mask=false,mottle=true}={}){
       if(trail)continue;
       g.strokeStyle=road.w>=50?'#b7b09d':'#a9a594';g.lineWidth=Math.max(road.w+8,minimum+2);g.stroke();
     }else{
-      g.strokeStyle=trail?'#cbbf9f':road.w>=50?'#6c6e6b':road.w>=34?'#747672':'#7d7f7a';
+      g.strokeStyle=trail?'#cbbf9f':road.w>=50?'#606260':road.w>=34?'#656764':'#6d6f6b';
       g.lineWidth=Math.max(road.w,trail?ftPerPx*.7:minimum);g.stroke();
     }
   }
