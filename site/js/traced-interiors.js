@@ -23,18 +23,54 @@ const TracedInteriors=(()=>{
   const data=typeof TracedPlans!=='undefined'?TracedPlans:null;
   const enabled=()=>!!data&&typeof THREE!=='undefined'&&typeof layers!=='undefined'&&layers.neighborHomes&&$('graphics').value!=='classic'&&!gpuFailed;
   let zNow=0;                              // the visitor's floor height above the ground floor (0, up the stair, FLOOR2)
-  const state={built:null,active:false,lot:null,shellHidden:false,shellScene:null,shells:[],shellFrame:0,badge:null,badgeKey:'',sheltered:0,lastLighting:null,area:null};
+  const state={built:null,active:false,lot:null,shellKey:null,shellHidden:false,shellScene:null,shells:[],shellFrame:0,badge:null,badgeKey:'',sheltered:0,lastLighting:null,area:null};
 
   // ---------------------------------------------------------------- which homes qualify, and where each plan sits
   const entries=new Map();                 // lot -> entry (rebuilt when the home object changes)
   const homesNow=()=>[...(typeof neighborHomes!=='undefined'?neighborHomes:[]).map(h=>[h.lot?.number,h]),
-    ...(typeof neighborhoodCatalog!=='undefined'?neighborhoodCatalog.detached:[]).map(h=>[h.id,h])];
+    ...(typeof neighborhoodCatalog!=='undefined'?neighborhoodCatalog.detached:[]).map(h=>[h.id,h]),
+    ...(typeof neighborhoodCatalog!=='undefined'?neighborhoodCatalog.attached:[]).flatMap(townUnits).map(u=>[u.id,u])];
+
+  // ---------------------------------------------------------------- townhomes
+  // A paired townhome building (neighborhoodCatalog.attached, kind townhome) holds two units side by side along its width, the garage end
+  // facing the street at frame y=depth (house-catalog.js drawAttachedCatalogHome). A building becomes walkable only when BOTH units have a
+  // traced plan that fits its half of the frame, because walk.js drops a walkable building's solid outline as a whole.
+  const unitCache=new WeakMap();
+  function townPlacement(plan,b,unit){
+    const side=plan.front==='left'||plan.front==='right',D=side?plan.w:plan.h,A=side?plan.h:plan.w,half=b.width/2;
+    if(D>b.depth+1.5||A>half+1.5||D<b.depth-16)return null;
+    const garage=plan.rooms.find(r=>/garage/i.test(r.name)),door=plan.doors[0];
+    if(!garage||!door)return null;
+    const gHigh=(side?garage.at[0]:garage.at[1])>D/2;                          // the garage end goes to the street side
+    const dc=side?(door[1]+door[3])/2:(door[0]+door[2])/2,dHigh=dc>A/2;        // the front door's side goes to the building's open end wall
+    const a0=unit*half,a1=a0+half;
+    return (px,py)=>{
+      const c=side?py:px,d=side?px:py;
+      const y=gHigh?b.depth-D+d:b.depth-d;
+      const x=unit===0?(dHigh?a0+A-c:a0+c):(dHigh?a1-A+c:a1-c);
+      return b.world(x,y);
+    };
+  }
+  function townUnits(b){
+    if(!data||b.kind!=='townhome')return [];
+    if(unitCache.has(b))return unitCache.get(b);
+    const units=b.ids.map((id,i)=>{
+      const name=String(b.plans[i]||''),slug=name.toLowerCase(),plan=data.plans[slug];
+      const place=plan&&townPlacement(plan,b,i);
+      return place&&{id,lot:{number:id},name,unit:i,building:b,attached:true,place,outline:b.outline,shell:b.ids[0],
+        center:place(plan.w/2,plan.h/2)};
+    });
+    const out=units.every(Boolean)?units:[];
+    unitCache.set(b,out);return out;
+  }
   function entryFor(lot,home){
     // a documented lot is walkable only while its home is that plan; every other detached home is walkable as the plan the catalog shows on it
     // (a stand-in: the real model on those lots is unknown, so the badge says so). Lot 251 has its own package.
     const nm=home?String(home.name).toLowerCase():'',documented=data.lots[lot];
     const slug=documented||(+lot!==251&&data.plans[nm]?nm:null);
-    if(!slug||!home||nm!==slug||!home.world||!home.profile)return null;
+    if(!slug||!home||nm!==slug)return null;
+    if(home.attached)return unitEntry(lot,home,slug,documented);
+    if(!home.world||!home.profile)return null;
     const cached=entries.get(lot);
     if(cached&&cached.home===home)return cached;
     const plan=data.plans[slug];
@@ -53,6 +89,16 @@ const TracedInteriors=(()=>{
       const lx=X-dx;return [proper?W-lx:lx,H-Y];
     };
     const e={lot,home,slug,plan,guessed:!documented,world,toPlan,ring:home.ring||home.outline,datum:null,solids:null,key:lot+':'+home.mirror};
+    entries.set(lot,e);return e;
+  }
+  function unitEntry(lot,home,slug,documented){
+    const cached=entries.get(lot);
+    if(cached&&cached.home===home)return cached;
+    const plan=data.plans[slug],world=home.place;
+    const o=world(0,0),ex=world(1,0),ey=world(0,1);
+    const ax=[ex[0]-o[0],ex[1]-o[1]],ay=[ey[0]-o[0],ey[1]-o[1]],det=ax[0]*ay[1]-ax[1]*ay[0];
+    const toPlan=p=>{const qx=p[0]-o[0],qy=p[1]-o[1];return [(qx*ay[1]-qy*ay[0])/det,(ax[0]*qy-ax[1]*qx)/det];};
+    const e={lot,home,slug,plan,guessed:!documented,world,toPlan,ring:home.outline,shell:home.shell,datum:null,solids:null,key:lot+':t'+home.unit};
     entries.set(lot,e);return e;
   }
   function allEntries(){
@@ -455,10 +501,10 @@ const TracedInteriors=(()=>{
     const e=player&&nearest(player,40);
     if(!e){if(state.active||state.built?.group.visible)deactivate();return;}
     if(state.built&&(state.built.lot!==e.lot||state.built.key!==e.key||state.built.host!==host||state.built.scene!==host.scene)){
-      if(state.lot!==null&&state.shellHidden)setShell(state.built.host,state.lot,false);
+      if(state.lot!==null&&state.shellHidden)setShell(state.built.host,state.shellKey,false);
       state.built.dispose();state.built=null;
     }
-    if(!state.built){state.built=build(host,T,e);state.lot=e.lot;state.shellScene=null;state.shells=[];}
+    if(!state.built){state.built=build(host,T,e);state.lot=e.lot;state.shellKey=e.shell??e.lot;state.shellScene=null;state.shells=[];}
     const datum=datumOf(e);
     if(Math.abs(state.built.datum-datum)>.001){state.built.dispose();state.built=build(host,T,e);}
     const b=state.built,[x,y]=e.toPlan(player);
@@ -466,7 +512,7 @@ const TracedInteriors=(()=>{
     b.group.visible=want;
     if(host.verge&&!host.verge.tracedWrapped){const update=host.verge.update;host.verge.update=(vx,vy,vis)=>update(vx,vy,vis&&!state.hideGrass);host.verge.tracedWrapped=true;}
     state.hideGrass=want;
-    setShell(host,e.lot,want);
+    setShell(host,e.shell??e.lot,want);
     state.active=want;
     state.sheltered=want?.85:0;
     applyLighting(b);
@@ -474,7 +520,7 @@ const TracedInteriors=(()=>{
     return want;
   }
   function deactivate(){
-    if(state.built){state.built.group.visible=false;if(state.lot!==null)setShell(state.built.host,state.lot,false);}
+    if(state.built){state.built.group.visible=false;if(state.lot!==null)setShell(state.built.host,state.shellKey,false);}
     state.active=false;state.sheltered=0;state.hideGrass=false;updateBadge(false);
   }
 
@@ -552,11 +598,12 @@ const TracedInteriors=(()=>{
     if(hasUpper(e)){const u=roomsOf(p.upper.rooms,FLOOR2);res.upper=share(2);if(detail)res.miss=res0.miss;res.upperRooms=u.length+'/'+p.upper.rooms.length;res.upperMissed=p.upper.rooms.filter(r=>!u.includes(r)).map(r=>r.name);}
     return res;
   }
+  const shellFor=b=>{const u=townUnits(b);return u.length?u[0].shell:0;};
   const lotFor=home=>{if(!data)return 0;const lot=home.lot?.number??home.id;return lot!=null&&entryFor(lot,home)?lot:0;};
   const layout=lot=>{const e=allEntries().find(q=>q.lot===lot);if(!e)return null;solidsOf(e,1);return {fixtures:fixturesOf(e,1).concat(hasUpper(e)?fixturesOf(e,2).map(f=>({...f,up:true})):[]),doorways:doorwaysOf(e,1),doorways2:hasUpper(e)?doorwaysOf(e,2):[]};};
   // world points 5 ft outside and 4 ft inside the front door, for tools/check-traced-enter.js
   const doorPoints=lot=>{const e=allEntries().find(q=>q.lot===+lot),d=e&&e.plan.doors[0];if(!d)return null;const cx=(d[0]+d[2])/2;return {out:e.world(cx,d[3]+5),inn:e.world(cx,d[1]-4)};};
-  return {enabled,lotFor,reach,layout,doorPoints,canWalk,floorAt,sync,goTo,ownsRing,needsFrame:()=>false,sheltered:()=>state.sheltered||0,
+  return {enabled,lotFor,shellFor,reach,layout,doorPoints,canWalk,floorAt,sync,goTo,ownsRing,needsFrame:()=>false,sheltered:()=>state.sheltered||0,
     lots:()=>allEntries().map(e=>e.lot),
     state:()=>({built:!!state.built,active:state.active,lot:state.lot,shellHidden:state.shellHidden,area:state.area,
       triangles:state.built?.triangles??0,shellMeshes:state.shells.length,homes:allEntries().length})};

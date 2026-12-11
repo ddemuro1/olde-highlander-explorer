@@ -40,6 +40,8 @@ else
   run inside-club-entry "hour=13&view=inside:club-entry&graphics=high&t=150"
   run inside-club-fire  "hour=20&view=inside:club-fire&graphics=high&t=150"
   run inside-traced     "hour=13&view=inside:lot-157@great&graphics=high&t=150"
+  run inside-town       "hour=13&view=inside:lot-201@great&graphics=high&t=150"
+  run inside-town-front "hour=13&view=inside:lot-103&graphics=high&t=150"
   # Things in the house you can use (house-fixtures.js): each scene stands near one, uses it and looks at it.
   run use-tv          "hour=20&view=inside:great&from=52,17.6&dist=9&use=great-room-tv&graphics=high&t=150"
   run use-bedroom-tv  "hour=21&view=inside:primary&from=20,7&dist=8&use=primary-bedroom-tv&graphics=high&t=150"
