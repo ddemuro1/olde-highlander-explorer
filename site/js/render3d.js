@@ -470,7 +470,8 @@ function graphicsFrame(terrain,quick,display,visible){
       const near=X>=-640&&X<=0&&Y>=-640&&Y<=0;
       const venue=[amenities.center,social.center,[1030,1091]].some(([x,y])=>x>=X-120&&x<=X+S+120&&y>=Y-130&&y<=Y+S+130);
       const routeTile=routeLook.detail&&X>=-640&&X<=0&&Y>=-640&&Y<=640;
-      const n=near||venue||routeTile?(high?2048:light?512:1024):active.length>12?(high?1024:light?256:512):light?64:128;
+      const strip=surroundingsReady()&&stripTouches(X,Y,S);
+      const n=near||venue||routeTile?(high?2048:light?512:1024):strip?(high?1536:light?384:1024):active.length>12?(high?1024:light?256:512):light?64:128;
       const canvas=document.createElement('canvas');canvas.width=canvas.height=n;
       const tile={X,Y,n,canvas,active,maskSize:routeTile?(high?1024:768):n>=512?512:0};
       paintTile(tile,yardMarks,water,vergeMasks);

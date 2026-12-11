@@ -14,15 +14,15 @@ const surroundingsArt={};
 const surroundingsPalette={
   base:'#a3ae8f',
   farm:['#b4a06c','#a48f5d','#8f9a5e','#c0ab78','#9b9563','#ad9465','#8c9259'],
-  meadow:'#a39a6a',wetland:'#7a7758',wood:'#4c6036',residential:'#8e9c69',commercial:'#a9a698',
+  meadow:'#a39a6a',wetland:'#7a7758',wood:'#4c6036',residential:'#8e9c69',commercial:'#a9a698',lawn:'#8da56a',
   construction:'#b49b74',park:'#8aa062',parking:'#8a8c87',golf:'#7d9d56',fairway:'#86ab5b',
   green:'#79ae57',bunker:'#dccfa3',water:'#3f6c79'
 };
-const surroundingsRoadWidth={motorway:76,trunk:62,primary:50,secondary:42,tertiary:34,
-  motorway_link:30,trunk_link:30,primary_link:28,secondary_link:26,tertiary_link:26,
+const surroundingsRoadWidth={motorway:76,trunk:38,primary:50,secondary:42,tertiary:34,
+  motorway_link:30,trunk_link:22,primary_link:28,secondary_link:26,tertiary_link:26,
   residential:28,unclassified:26,living_street:22,service:15,cycleway:9,path:6,footway:6};
 // Painted bottom to top.
-const surroundingsLayers=['farm','meadow','park','golf','residential','commercial','construction',
+const surroundingsLayers=['farm','meadow','park','golf','residential','commercial','lawn','construction',
   'wetland','wood','fairway','green','bunker','parking','water'];
 
 function surroundingsHash(a,b){
@@ -76,23 +76,30 @@ function surroundings(){
   const modeled=([x,y])=>x>west&&x<east&&y>north&&y<south;
 
   const areas=[];
-  for(const kind of surroundingsLayers)for(const rings of S.areas[kind]){
+  for(const kind of surroundingsLayers)for(const rings of S.areas[kind]||[]){
     const shapes=rings.map(surroundingsRing),box=surroundingsBox(shapes);
     // Today's earthworks and fields inside the model would contradict its planned neighborhood.
     if(['construction','farm'].includes(kind)&&box[0]<east&&box[2]>west&&box[1]<south&&box[3]>north)continue;
-    areas.push({kind,rings:shapes,box,
+    // The commercial strip north of the neighborhood is painted lawn here, under its own paving (summit-strip.js).
+    const lawn=kind==='commercial'&&stripContains([(box[0]+box[2])/2,(box[1]+box[3])/2]);
+    areas.push({kind:lawn?'lawn':kind,rings:shapes,box,
       tone:surroundingsHash(shapes[0][0][0],shapes[0][0][1])});
   }
   const roads=[];
   for(const [kind,...flat] of S.roads){
     const points=surroundingsRing(flat),w=surroundingsRoadWidth[kind]||12;
-    let run=[];
-    const finish=()=>{if(run.length>1)roads.push({kind,w,path:run,box:surroundingsBox([run])});run=[]};
+    let run=[],mine=false;
+    const finish=()=>{if(run.length>1)roads.push({kind,w,path:run,box:surroundingsBox([run]),strip:mine});run=[]};
     points.forEach((p,i)=>{
       const q=i?points[i-1]:p,n=i?Math.max(1,Math.ceil(dist(q,p)/30)):1;
       for(let k=i?1:0;k<=n;k++){
         const s=i?[q[0]+(p[0]-q[0])*k/n,q[1]+(p[1]-q[1])*k/n]:p;
-        if(modeled(s)&&(nearStreet(s[0],s[1],45)||inMask(s)))finish();else run.push(s);
+        if(modeled(s)&&(nearStreet(s[0],s[1],45)||inMask(s))){finish();continue}
+        // Runs stay wholly inside or outside the strip, which draws its own roads.
+        const here=stripContains(s);
+        if(run.length&&here!==mine){const last=run.at(-1);finish();run=[last]}
+        if(run.length<=1)mine=here;
+        run.push(s);
       }
     });
     finish();
@@ -109,6 +116,9 @@ function surroundings(){
     }
     buildings.push({ring,box,center,height,area:Math.abs(surroundingsArea(ring))});
   }
+  // Buildings of the commercial strip are drawn by summit-strip.js, from the same footprints.
+  const claimed=[...stripClaims(buildings)];
+  for(const [b] of claimed)buildings.splice(buildings.indexOf(b),1);
   // Ground heights in feet above sea level, sampled every `step` feet.
   const {origin,step,n,feet}=S.terrain;
   const sea=(x,y)=>{
@@ -133,7 +143,10 @@ function surroundings(){
     }
     return {name,point:best};
   });
-  surroundingsModel={...S,areas,roads,streams,rails,buildings,masks,lakes,labels,sea,inMask,nearStreet,modeled};
+  // True where the model itself has a street, building, yard or water: nothing of the surroundings goes there.
+  const homeBoxes=[...homes,...neighborhoodCatalog.detached.map(h=>surroundingsBox([h.outline])),...neighborhoodCatalog.attached.map(h=>surroundingsBox([h.outline]))];
+  const modelHas=(x,y,m)=>nearStreet(x,y,m)||inMask([x,y])||homeBoxes.some(h=>x>h[0]-m&&x<h[2]+m&&y>h[1]-m&&y<h[3]+m);
+  surroundingsModel={...S,areas,roads,streams,rails,buildings,claimed,masks,lakes,labels,sea,inMask,nearStreet,modeled,modelHas};
   return surroundingsModel;
 }
 
@@ -217,7 +230,7 @@ function paintSurroundings(g,region,ftPerPx,{mask=false,mottle=true}={}){
   // Minor roads first so highways draw over their ramps and crossings.
   const minimum=ftPerPx*1.15;
   for(const pass of [0,1])for(const road of D.roads){
-    if(!hit(road.box))continue;
+    if(!hit(road.box)||road.strip)continue;
     const trail=['cycleway','path','footway'].includes(road.kind);
     if(trail&&ftPerPx>8)continue;
     g.beginPath();tracePath(g,road.path);
@@ -229,6 +242,7 @@ function paintSurroundings(g,region,ftPerPx,{mask=false,mottle=true}={}){
       g.lineWidth=Math.max(road.w,trail?ftPerPx*.7:minimum);g.stroke();
     }
   }
+  paintStrip(g,region,ftPerPx,D);
   // Soft footprints under the buildings ground them at a distance.
   g.fillStyle='#4d524a';g.globalAlpha=.55;
   for(const {ring,box} of D.buildings){if(!hit(box))continue;g.beginPath();tracePath(g,ring.map(([x,y])=>[x+4,y+5]),true);g.fill()}
@@ -296,7 +310,7 @@ function surroundingsArtwork(high,inner,light=false){
   density.width=density.height=size;
   const g=density.getContext('2d',{willReadFrequently:true});
   g.fillStyle='#0c0c0c';g.fillRect(0,0,size,size);g.setTransform(size/(r-l),0,0,size/(b-t),-l*size/(r-l),-t*size/(b-t));
-  const weight={wood:255,wetland:40,residential:46,park:34,golf:26,meadow:16,farm:0,commercial:6,construction:0,parking:0,water:0,fairway:0,green:0,bunker:0};
+  const weight={wood:255,wetland:40,residential:46,park:34,golf:26,meadow:16,farm:0,commercial:6,lawn:0,construction:0,parking:0,water:0,fairway:0,green:0,bunker:0};
   for(const a of D.areas){
     const v=weight[a.kind];
     g.beginPath();for(const ring of a.rings)tracePath(g,ring,true);
@@ -336,10 +350,10 @@ function surroundingsArtwork(high,inner,light=false){
 // ([x, y, width, height, style]), since they are seen up close.
 function surroundingsCardTrees(high,inner,light=false){
   if(!surroundings())return [];
-  return surroundingsArtwork(high,inner,light).spots.filter(s=>s[4]===0).map(([x,y,,r])=>{
+  return [...surroundingsArtwork(high,inner,light).spots.filter(s=>s[4]===0).map(([x,y,,r])=>{
     const fir=r<.2,w=fir?16+r*40:22+r*20;
     return [x,y,w,w*(fir?1.6:1.15)+r*8,fir?'spruce':'deciduous'];
-  });
+  }),...stripTrees(high,light)];
 }
 
 // Ground, lakes, buildings and trees around the neighborhood, as one group. It depends
@@ -449,10 +463,16 @@ function surroundingsGroup(T,{terrain,high,light,inner,anisotropy}){
     const mesh=new T.Mesh(geo,water);mesh.name='surroundings-lakes';group.add(mesh);
   }
   group.add(...surroundingsBuildings(T,D,height,inner,high));
+  group.add(...stripMeshes(T,height,{high,light}));
   group.add(...surroundingsTrees(T,art.spots.filter(s=>s[4]>0),height,D.center,half));
   return surroundingsBuilt={key,group,textures};
 }
 
+// Apartment and townhome blocks: long and narrow, so a gable along the long side, not a flat slab.
+function lowRise(b){
+  const [l,t,r,bt]=b.box,w=Math.min(r-l,bt-t),len=Math.max(r-l,bt-t);
+  return w<=66&&len/w<5.5;
+}
 // Footprints are mapped; heights and roofs are illustrative. Small footprints get a
 // gabled roof along their long side, larger ones a flat roof.
 function surroundingsBuildings(T,D,height,inner,high){
@@ -469,7 +489,7 @@ function surroundingsBuildings(T,D,height,inner,high){
     const tri=(points,c)=>{for(const p of points){out.pos.push(...p);out.rgb.push(c.r,c.g,c.b)}};
     const base=Math.min(...b.ring.map(p=>height(...p)))-.6;
     const area=b.area;
-    if(area<4200&&b.ring.length<=8&&!b.height){
+    if(!b.height&&b.ring.length<=12&&(area<4200&&b.ring.length<=8||area>=4200&&area<9500&&lowRise(b))){
       // Oriented rectangle with a gable along the long side.
       let best=null;
       for(let i=0;i<b.ring.length;i++){
@@ -484,7 +504,7 @@ function surroundingsBuildings(T,D,height,inner,high){
       let {u,v,a,b:bb,c,d}=best;
       if(bb-a<d-c){[u,v]=[v,u];[a,bb,c,d]=[c,d,a,bb]}
       const at=(s,t,z)=>[u[0]*s+v[0]*t,base+z,u[1]*s+v[1]*t];
-      const eave=area>2300?14:10,ridge=eave+(d-c)*.36,mt=(c+d)/2;
+      const eave=area>4200?19:area>2300?14:10,ridge=eave+Math.min(d-c,60)*.36,mt=(c+d)/2;
       const wall=color(walls[Math.floor(tone*walls.length)]),roof=color(roofs[Math.floor(tone*7)%roofs.length]);
       quad([at(a,c,0),at(bb,c,0),at(bb,c,eave),at(a,c,eave)],wall);
       quad([at(bb,d,0),at(a,d,0),at(a,d,eave),at(bb,d,eave)],wall);
