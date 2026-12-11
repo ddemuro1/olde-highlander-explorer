@@ -185,6 +185,38 @@ const InteriorDesign=(()=>{
   }
   const tvConsole=(W,color=D_.walnut)=>({W,block:true,parts:[[0,0,.35,W,1.5,1.6,color],[.1,.1,0,.12,.12,.35,D_.ebony],[W-.22,.1,0,.12,.12,.35,D_.ebony],[.1,1.48,.5,W/2-.15,.03,1.3,'#7d5a40'],[W/2+.05,1.48,.5,W/2-.15,.03,1.3,'#7d5a40']]});
   const tv=(W,z=4.2)=>({W,block:false,parts:[[0,0,z,W,.12,W*.57,'#141516'],[.08,.12,z+.08,W-.16,.01,W*.57-.16,'#232a33']]});
+  // What a TV shows when it is turned on (glow parts just in front of the screen, local coordinates like tv()): 'game' is a
+  // generic football broadcast (no real teams), 'nature' a mountain-lake documentary. Off, the TV keeps its own art or dark glass.
+  function tvPicture(W,z,show,inset=.08){
+    const x0=inset,sw=W-2*inset,z0=z+inset,sh=W*.57-2*inset,v=.16,p=[];
+    const R=(u,zz,w,h,c,dv=0)=>p.push([x0+u*sw,v+dv,z0+zz*sh,w*sw,.006,h*sh,c,'lamp']);
+    if(show==='game'){
+      R(0,0,1,.78,'#3c8a37');
+      for(let i=0;i<8;i++)R(i/8,0,1/16,.78,'#47a042',.001);
+      R(0,.78,1,.22,'#2b3042',.001);
+      const fans=['#c9a227','#d9d4c6','#7f2f35','#3d5d8f'];
+      for(let r=0;r<3;r++)for(let i=0;i<30;i++)R(i/30+.005+(r%2)*.012,.81+r*.06,.014,.035,fans[(i*7+r*3)%4],.002);
+      for(let i=0;i<9;i++)R(.06+i*.11,.1,.004,.66,'#f1f1ea',.002);
+      R(.39,.1,.004,.66,'#f2d64b',.003);                                       // first-down line
+      const team=(u,zz,c,h)=>{R(u,zz,.014,.07,c,.004);R(u+.002,zz+.07,.01,.025,h,.004);};
+      [[.33,.40],[.34,.30],[.35,.50],[.36,.22],[.33,.58],[.30,.44],[.28,.33]].forEach(([u,zz])=>team(u,zz,'#1f3d7a','#d9dde3'));
+      [[.41,.41],[.42,.31],[.42,.52],[.43,.24],[.41,.60],[.46,.45],[.49,.36]].forEach(([u,zz])=>team(u,zz,'#f0ede4','#b3282d'));
+      R(.375,.45,.01,.012,'#7a4a24',.005);                                    // ball
+      R(.03,.025,.56,.075,'#15171d',.004);                                      // score bar
+      R(.04,.035,.09,.055,'#1f3d7a',.005);R(.14,.035,.05,.055,'#f4f4ee',.005);
+      R(.21,.035,.09,.055,'#b3282d',.005);R(.31,.035,.05,.055,'#f4f4ee',.005);
+      R(.39,.035,.08,.055,'#f2c14e',.005);R(.48,.035,.1,.055,'#9aa3ad',.005);
+    }else{
+      ['#9cc6e6','#a9cfe8','#bcd9ea','#d3e5ea'].forEach((c,i)=>R(0,.55+i*.1125,1,.1125+.002,c,.001*(4-i)));
+      R(0,.5,1,.1,'#d9e7e6',.001);
+      for(let i=0;i<10;i++){const h=.22+.18*Math.abs(Math.sin(i*1.7+.4));R(i/10,.3,.105,h,'#6f7f95',.002);if(h>.34)R(i/10+.03,.3+h-.05,.045,.05,'#f4f6f8',.003);}
+      for(let i=0;i<14;i++){const h=.1+.08*Math.abs(Math.sin(i*2.3));R(i/14,.3,.075,h,'#3f5f4c',.004);}
+      R(0,0,1,.3,'#4f7f99',.002);
+      for(let i=0;i<6;i++)R(.08+i*.15,.12+.06*(i%2),.08,.006,'#cfe4ef',.003);  // ripples
+      for(let i=0;i<5;i++){R(.6+i*.05,.3,.012,.12,'#2f4a3b',.005);R(.592+i*.05,.38,.028,.1,'#33553f',.005);}  // pines on the shore
+    }
+    return p;
+  }
   function plant(size=1,pot=D_.terracotta){
     const s=size;return {W:1.6*s,block:false,parts:[[.4*s,.4*s,0,.8*s,.8*s,1*s,pot,'cyl'],[.1*s,.1*s,1*s,1.4*s,1.4*s,1.8*s,D_.leaf,'cyl'],[.35*s,.35*s,2.6*s,.9*s,.9*s,1.3*s,D_.leaf2,'cyl']]};
   }
@@ -265,6 +297,25 @@ const InteriorDesign=(()=>{
   }
   const toilet=()=>({W:1.6,block:true,parts:[[.4,.05,0,.8,1.5,.9,C.porcelain],[.3,.55,.9,1.0,1.7,.5,C.porcelain],[.32,.6,1.4,.96,1.6,.07,'#ecebe6'],
     [.2,0,.9,1.2,.7,1.6,C.porcelain],[.17,0,2.5,1.26,.74,.07,C.porcelain],[.65,.3,2.57,.3,.12,.05,C.nickel]]});
+  // Running taps for a vanity placed with put(level, room, ..., bx, by, face, vanity(W, ...)): one 'water' mover per sink, the stream
+  // falling from the spout tip (v .6, at the spout bar's height) into the basin; same sink positions as vanity() draws.
+  function vanityTaps(level,id,noun,bx,by,face,W,{sinks=1,H=2.9}={}){
+    const sinkU=sinks===1?[W/2]:[W*.22,W*.78];
+    sinkU.forEach((u,i)=>{
+      const [x,y]=place(bx,by,face,W,[[u,.6,0,0,0,0]])[0];
+      const which=sinks===1?'':(i===0?' (left)':' (right)');
+      movers.push({id:sinks===1?id:id+'-'+(i+1),kind:'water',noun,level,spout:[x,y,H+.5],floor:H+.13,at:[x,y,H+.35],reach:5,cone:30,
+        on:'Turn on '+noun+which,off:'Turn off '+noun+which,parts:[],loop:{kind:'water',gain:.5}});
+    });
+  }
+  // Flush for a toilet placed with put(..., bx, by, face, toilet()): aim at the tank lid; a flush and a refill, nothing moves.
+  function toiletFlush(level,id,bx,by,face){
+    const [x,y]=place(bx,by,face,1.6,[[.8,.4,0,0,0,0]])[0];
+    movers.push({id,kind:'flush',noun:'toilet',level,at:[x,y,2.4],reach:4.5,cone:34,on:'Flush toilet',off:'Flushing...',parts:[],run:5,runLoop:'water',runGain:.3});
+  }
+  // A shower or tub spray: a cone of water from the head to the floor (or the tub's water line).
+  const showerSpray=(level,id,noun,x,y,z,floor,spray=.42)=>movers.push({id,kind:'water',spray,noun,level,spout:[x,y,z],floor,at:[x,y,Math.min(z,5.2)],reach:7,cone:30,
+    on:'Turn on '+noun,off:'Turn off '+noun,parts:[],loop:{kind:'shower',gain:.55}});
   const towelBar=(W,z=4)=>({W,block:false,parts:[[0,0,z,.08,.25,.08,C.nickel],[W-.08,0,z,.08,.25,.08,C.nickel],[0,.2,z,W,.06,.06,C.nickel],[.15,.22,z-1.5,W-.3,.12,1.5,D_.white]]});
   const washer=(stack=false,color='#eef0f0')=>({W:2.25,block:true,parts:[[0,0,0,2.25,2.4,3.1,color],[.45,2.4,.6,1.3,.03,1.3,'#5d666c','cyl'],[.1,2.38,2.65,2.05,.04,.35,'#cfd3d4'],
     ...(stack?[[0,0,3.15,2.25,2.4,3.0,color],[.45,2.4,3.75,1.3,.03,1.3,'#5d666c','cyl'],[.1,2.38,5.8,2.05,.04,.3,'#cfd3d4']]:[])]});
@@ -359,9 +410,7 @@ const InteriorDesign=(()=>{
     {
       const W=2.0,bev=[[0,.15,0,W,1.75,.35,C.black],[0,0,.35,.05,2.0,2.5,C.stainless],[W-.05,0,.35,.05,2.0,2.5,C.stainless],[0,0,2.8,W,2.0,.08,C.stainless],
         [.05,0,.35,W-.1,.05,2.5,'#1c2326'],[.05,0,.35,W-.1,2.0,.05,'#1c2326'],                                  // back and floor of the cabinet
-        [.07,2.0,.5,W-.14,.03,2.2,'#2b3d44','glass'],                                                          // glass door
-        [.03,2.0,.43,.07,.06,2.4,C.stainless],[W-.1,2.0,.43,.07,.06,2.4,C.stainless],[.03,2.0,.43,W-.06,.06,.08,C.stainless],[.03,2.0,2.75,W-.06,.06,.08,C.stainless],
-        [.14,2.07,.8,.05,.07,1.5,C.nickel],[.1,2.0,.37,W-.2,.04,.08,C.black],[.2,.12,2.74,W-.4,.05,.03,'#f7f1dc','lamp'],
+        [.1,2.0,.37,W-.2,.04,.08,C.black],[.2,.12,2.74,W-.4,.05,.03,'#f7f1dc','lamp'],
         [-.02,0,2.88,W+.04,2.08,.1,C.izaro]];
       const cans=['#b3292b','#c9ced0','#2e5f9e','#3d8a4f','#e0a82e','#25272a'];
       [.4,1.0,1.6,2.2].forEach((z,r)=>{
@@ -369,6 +418,12 @@ const InteriorDesign=(()=>{
         for(let j=0;j<2;j++)for(let i=0;i<7;i++)bev.push([.12+i*.25,.7+j*.5,z+.03,.21,.21,.4,cans[(i+j*2+r*3)%cans.length],'cyl']);
       });
       sp.push(...place(42.161,S,'N',W,bev));
+      // glass door with its stainless frame and handle (handle on the east, wall-end side), hinged on the west edge (mover)
+      movers.push({id:'beverage-fridge',kind:'swing',noun:'beverage fridge',level:M,hinge:[42.161-W/2,S-2.0,0],axis:'v',angle:1.6,at:[42.2,S-2.1,1.8],reach:5.5,cone:32,
+        on:'Open beverage fridge',off:'Close beverage fridge',sfxOn:'whoosh',sfxOff:'thunk',
+        parts:place(42.161,S,'N',W,[[.07,2.0,.5,W-.14,.03,2.2,'#2b3d44','glass'],
+          [.03,2.0,.43,.07,.06,2.4,C.stainless],[W-.1,2.0,.43,.07,.06,2.4,C.stainless],[.03,2.0,.43,W-.06,.06,.08,C.stainless],[.03,2.0,2.75,W-.06,.06,.08,C.stainless],
+          [.14,2.07,.8,.05,.07,1.5,C.nickel]])});
     }
     sp.push(...place(41.35,S,'N',4.25,upperRun(4.25,C.briar)));
     sp.push(...place(41.35,S,'N',4.25,[[0,0,3.0,4.25,.04,1.5,C.backsplash]]));
@@ -457,6 +512,9 @@ const InteriorDesign=(()=>{
       parts.push([x0+sw*.6,v+.022,z0+sh*.02,.3,.006,sh*.16,'#fff1d2','lamp']);             // sun glint
       return{W,block:false,parts};
     })());   // 75" 16:9, wall-mounted above the mantel
+    {const W=75*.8716/12,z=4.85,H=W*.57;
+     movers.push({id:'great-room-tv',kind:'toggle',noun:'TV',level:M,at:[F-.3,yc,z+H/2],reach:20,cone:12,on:'Turn on TV',off:'Turn off TV (back to art mode)',sfxOn:'click',sfxOff:'click',
+       parts:[],loop:{kind:'crowd',gain:.32},hideOff:true,glow:place(F,yc,'W',W,tvPicture(W,z,'game',.1))});}
   }
   put(M,'great room','Sofa, oatmeal performance linen','design',49.6,17.55,'E',sofa(8.2,D_.oatmeal));
   put(M,'great room','Throw pillows','design',49.6,17.55,'E',throwPillows(8.2,[D_.rust,D_.sage,D_.navy]));
@@ -480,6 +538,8 @@ const InteriorDesign=(()=>{
   put(M,'primary bedroom','Rug 9x12','design',14.5,7.25,'E',rug(9.5,11.8,D_.linen,'#c9bfae'));
   put(M,'primary bedroom','Dresser, walnut','design',29.95,4.4,'W',dresser(4));
   put(M,'primary bedroom','Television','design',29.95,4.4,'W',tv(4.0,4.3));
+  movers.push({id:'primary-bedroom-tv',kind:'toggle',noun:'TV',level:M,at:[29.7,4.4,5.45],reach:16,cone:12,on:'Turn on TV',off:'Turn off TV',sfxOn:'click',sfxOff:'click',
+    parts:[],loop:{kind:'show',gain:.22},hideOff:true,glow:place(29.95,4.4,'W',4.0,tvPicture(4.0,4.3,'nature'))});
   put(M,'primary bedroom','Floor lamp','design',29.2,.7,'S',floorLamp());
   put(M,'primary bedroom','Art over bed','design',12.5,7.25,'E',art(5,2.6,'#c7b8a0',D_.walnut,5.3));
   // ---- Primary bath: Pewter raised-height vanity (two VSB3334B, drawer stacks between), Carrara Pisa; tiled shower w/ bench
@@ -488,6 +548,7 @@ const InteriorDesign=(()=>{
   put(M,'primary bath','Double vanity, Pewter, Carrara Pisa quartz, Kohler Caxton sinks','drawing',12.5,18.6,'E',
     vanity(8.17,C.pewter,C.carrara,{sinks:2,H:3.0,Dp:1.85,mid:{u0:2.83,w:1.25,count:2}}));
   for(const y of [16.3,20.9])put(M,'primary bath','Frameless mirror','selection',12.5,y,'E',mirror(2.5,3.2,4.0));
+  vanityTaps(M,'primary-bath-sink','primary bath faucet',12.5,18.6,'E',8.17,{sinks:2,H:3.0});
   // Shower in plan coordinates (x 18.6-21.5, y 21-26.6): tile to the ceiling on the north, east and south walls, bench at the south end,
   // glass on the west side (fixed panel and door) where it opens to the bath
   add(M,'primary bath','Shower: Elect 12x24 white to ceiling, tiled bench, frameless glass door','selection',[
@@ -495,7 +556,9 @@ const InteriorDesign=(()=>{
     [19.8,24.9,0,1.65,1.67,1.5,C.showerTile],[19.8,24.9,1.5,1.65,1.67,.08,'#e4e2dc'],
     [18.45,21.75,0,.05,2.4,6.67,'#dfe8ea','glass'],[18.4,24.2,3.0,.1,.06,.5,C.nickel],[18.45,24.2,0,.05,2.3,.12,C.nickel],[18.45,24.2,6.55,.05,2.3,.12,C.nickel],
     [21.2,23.6,3.3,.25,.4,.6,C.nickel],[21.0,23.7,6.5,.45,.45,.05,C.nickel,'cyl']]);
+  showerSpray(M,'primary-shower','shower',20.95,23.92,6.45,0);
   put(M,'primary bath','Toilet, Wellworth comfort height (water closet, south of the bath)','selection',12.5,28.6,'E',toilet());
+  toiletFlush(M,'primary-toilet',12.5,28.6,'E');
   put(M,'primary bath','Linen closet shelves','drawing',12.5,24.8,'E',shelving(2.4,{H:7,Dp:1.0,n:6,seed:6}));
   put(M,'primary bath','Towel bar (Eva, brushed nickel)','selection',17.0,14.5,'S',towelBar(2.2,4.2));
   put(M,'primary bath','Bath rug','design',16.3,16.0,'S',rug(2.2,3.6,D_.linen));
@@ -514,6 +577,8 @@ const InteriorDesign=(()=>{
   put(M,'laundry','Laundry cabinets RSB30B + B18R, Briar; quartz top over the dryer','drawing',25.85,27.25,'S',{W:4,block:true,parts:[
     ...baseRun(4,C.briar,C.izaro,{Dp:2.1}),[-3.55,0,3.15,3.55,2.4,.1,C.izaro],[.3,.5,2.98,1.6,1.2,.04,'#c9ccca'],[.45,.62,3.02,1.3,.95,.015,'#8e9698'],[1.05,.15,3.07,.12,.35,.9,C.nickel,'cyl'],
     ...upperRun(4,C.briar,{Dp:1.05,z0:5.0,z1:7.5,crown:false}),[0,0,3.07,4,.04,1.9,C.backsplash]]});
+  {const [x,y]=place(25.85,27.25,'S',4,[[1.11,.42,0,0,0,0]])[0];
+   movers.push({id:'laundry-sink',kind:'water',noun:'laundry faucet',level:M,spout:[x,y,3.9],floor:3.02,at:[x,y,3.6],reach:5,cone:30,on:'Turn on laundry faucet',off:'Turn off laundry faucet',parts:[],loop:{kind:'water',gain:.5}});}
   put(M,'laundry','Hamper baskets','design',25.0,35.5,'N',{W:3,parts:[[0,0,0,1.3,1.2,1.6,'#c4ae8a'],[1.6,0,0,1.3,1.2,1.6,'#c4ae8a']]});
   // ---- Rear foyer drop zone (VB3034B + W3036B, Calacatta Izaro, 4" splash)
   put(M,'rear foyer','Drop zone: VB3034B base, W3036B upper, Briar; quartz with 4" splash','drawing',31.45,27.0,'S',{W:2.6,block:true,parts:[
@@ -529,6 +594,8 @@ const InteriorDesign=(()=>{
   put(M,'powder','Vanity VSB2731B, Nautical; Frost White quartz','drawing',41.125,32.9,'W',vanity(2.3,C.nautical,C.frost,{H:2.8,Dp:1.7}));
   put(M,'powder','Frameless mirror','selection',41.125,32.9,'W',mirror(2.1,2.8,3.9));
   put(M,'powder','Toilet, Wellworth elongated','selection',41.125,35.5,'W',toilet());
+  vanityTaps(M,'powder-sink','powder room faucet',41.125,32.9,'W',2.3,{H:2.8});
+  toiletFlush(M,'powder-toilet',41.125,35.5,'W');
   put(M,'powder','Art','design',38.8,36.7,'N',art(1.6,2.2,'#a6b59b',D_.brass,4.0));
   // ---- Flex room: kids' play room (design proposal). Keep the door from the rear foyer (x 33-35.6) and the cased opening east (y 38-43) clear.
   const kidTable=()=>({W:3.4,block:false,parts:[[0,0,1.6,3.4,2.4,.12,D_.oak],[.15,.15,0,.15,.15,1.6,D_.walnut],[3.1,.15,0,.15,.15,1.6,D_.walnut],[.15,2.1,0,.15,.15,1.6,D_.walnut],[3.1,2.1,0,.15,.15,1.6,D_.walnut]]});
@@ -590,6 +657,9 @@ const InteriorDesign=(()=>{
   put(U,'second primary bath','Shower: Elect 12x24 white, Ash grout; 72" bi-pass glass','selection',32.06,14.125,'S',{W:3.4,block:true,parts:[
     [0,0,0,3.4,.06,8,C.showerTile],[3.3,.06,0,.1,1.4,3.6,C.showerTile],[3.32,1.45,0,.05,3.3,6,'#dfe8ea','glass'],[.1,.06,5.6,.4,.4,.05,C.nickel,'cyl'],[0,4.8,0,3.4,.05,.25,C.porcelain]]});
   put(U,'second primary bath','Toilet','selection',39.75,21.75,'W',toilet());
+  vanityTaps(U,'second-bath-sink','bath faucet',39.75,17.6,'W',5.6,{sinks:2,H:3.0});
+  toiletFlush(U,'second-toilet',39.75,21.75,'W');
+  showerSpray(U,'second-shower','shower',30.66,14.6,5.55,0,.38);
   put(U,'second primary bath','Linen shelves','drawing',30.4,21.4,'E',shelving(3.8,{H:7.5,Dp:1.8,n:6,seed:30}));
   put(U,'second primary bath','Bath rug','design',36.7,17.8,'S',rug(2.2,3.4,D_.white));
   // ---- Second primary walk-in closet
@@ -604,6 +674,9 @@ const InteriorDesign=(()=>{
     [0,0,0,4.95,2.6,1.6,C.porcelain],[.2,.25,1.2,4.55,2.1,.42,'#e3e2dd'],[0,0,1.6,4.95,.08,5.4,C.porcelain],[0,0,1.6,.08,2.6,5.4,C.porcelain],[4.87,0,1.6,.08,2.6,5.4,C.porcelain],
     [0,2.75,6.6,4.95,.05,.05,C.nickel],[.15,2.6,2.4,1.5,.1,4.2,'#e8e0d0'],[3.2,.12,5.2,.35,.35,.05,C.nickel,'cyl']]});
   put(U,'hall bath','Toilet','selection',29.875,18.6,'W',toilet());
+  vanityTaps(U,'hall-bath-sink','hall bath faucet',29.875,22.875,'W',4.75,{sinks:2,H:2.85});
+  toiletFlush(U,'hall-toilet',29.875,18.6,'W');
+  showerSpray(U,'hall-shower','tub shower',28.26,14.95,5.15,1.62,.36);
   put(U,'hall bath','Bath mat','design',27.3,17.3,'S',rug(2.8,1.9,'#b8cfd0'));
   // ---- Bedroom 2: nursery (design proposal). Crib on the inside of the north wall, away from the window; the entry (from the hall, y 22.6-25.3) and the bypass closet doors stay clear.
   put(U,'bedroom 2','Crib, white oak','design',18.6,14.5,'S',crib(D_.oak));

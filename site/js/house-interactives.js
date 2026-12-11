@@ -1,5 +1,5 @@
 /* Olde Highlander Explorer: house-interactives.js. Loaded before house-interior.js; classic script sharing global scope.
-   Things in the Lot 251 house the visitor can use: lamps, ceiling lights, and (later) taps, the fridge, cabinets and more.
+   Things in the Lot 251 house the visitor can use: lamps, ceiling lights, taps, showers, toilets, TVs, the fridges and more.
 
    HouseInterior registers one definition per thing when it builds the rooms, and calls update() once per frame:
      HouseInteractives.register({id, label, x, y, z, reach, cone, text(), use(), tick(dt)})
@@ -57,11 +57,13 @@ const HouseInteractives=(()=>{
     click:()=>{tone(1900,.03,{type:'square',gain:.05});tone(1200,.05,{type:'square',gain:.04,delay:.025});},
     thunk:()=>{tone(130,.14,{type:'sine',gain:.2,slide:-60});noise(.06,{gain:.05,freq:500});},
     chime:()=>{tone(784,.9,{gain:.1});tone(659,1.1,{gain:.1,delay:.35});},
-    whoosh:()=>noise(.5,{gain:.05,freq:900,q:.5})
+    whoosh:()=>noise(.5,{gain:.05,freq:900,q:.5}),
+    flush:()=>{noise(1.3,{gain:.16,freq:520,q:.5});noise(1.8,{gain:.08,freq:1400,q:.7,delay:.35});tone(70,.5,{gain:.12,slide:-25,delay:.1});}
   };
 
   // ---- steady sounds (running water, fan, simmer, dishwasher): looped noise through a filter, volume set from outside
-  const LOOPS={water:['bandpass',2600,.35],fan:['lowpass',650,.7],sizzle:['highpass',5200,.5],wash:['bandpass',850,.5]};
+  const LOOPS={water:['bandpass',2600,.35],fan:['lowpass',650,.7],sizzle:['highpass',5200,.5],wash:['bandpass',850,.5],
+    shower:['bandpass',4200,.3],crowd:['bandpass',1100,.45],show:['bandpass',700,.5]};
   const loops=new Map();
   function loopSet(kind,gain){
     const a=ctx();if(!a||!LOOPS[kind])return;
