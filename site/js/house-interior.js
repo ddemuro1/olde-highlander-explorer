@@ -232,7 +232,8 @@ const HouseInterior=(()=>{
     const out=[];
     const A=S.flightA,B=S.flightB,L=S.landing;
     if(rectHas(R(A),x,y))out.push(flightZ.A(x));
-    if(rectHas(R(L),x,y))out.push(L.z);
+    if(rectHas(R(L),x,y)&&!(S.landing2&&rectHas(R(S.landing2),x,y)))out.push(L.z);
+    if(S.landing2&&rectHas(R(S.landing2),x,y))out.push(S.landing2.z);
     if(rectHas(R(B),x,y))out.push(flightZ.B(x));
     if(UP){
       if(rectHas(R(S.topLanding),x,y))out.push(S.topLanding.z);
@@ -869,13 +870,15 @@ const HouseInterior=(()=>{
       // sloped soffit under the first flight (open to the basement stair below)
       solid.quad(P(A.x0+ta,A.y0,0),P(A.x1,A.y0,A.z1-r-.35),P(A.x1,A.y1,A.z1-r-.35),P(A.x0+ta,A.y1,0),col('plaster'));
       const L=S.landing;box(solid,L.x0,L.y0,L.z-.6,L.x1,L.y1,L.z,{all:'stairsSide',t:'stairs',b:'ceiling'});
+      // split landing (A-2.50): the half under the second run is one riser up
+      const L2=S.landing2;if(L2)box(solid,L2.x0,L2.y0,L2.z-.6,L2.x1,L2.y1,L2.z,{all:'stairsSide',t:'stairs',b:'ceiling'});
       const B=S.flightB,tB=(B.x1-B.x0)/B.risers;
       for(let k=1;k<=B.risers;k++){
-        const x0=B.x1-k*tB,x1=B.x1-(k-1)*tB,zt=L.z+k*r;
+        const x0=B.x1-k*tB,x1=B.x1-(k-1)*tB,zt=B.z1+k*r;
         box(solid,x0,B.y0,zt-r-.35,x1,B.y1,zt,tread);
         box(decor,x0-.04,B.y0,zt-.05,x0+.08,B.y1,zt+.02,'rail');
       }
-      solid.quad(P(B.x1,B.y0,L.z-.35),P(B.x0,B.y0,B.z0-r-.35),P(B.x0,B.y1,B.z0-r-.35),P(B.x1,B.y1,L.z-.35),col('plaster'));
+      solid.quad(P(B.x1,B.y0,B.z1-.35),P(B.x0,B.y0,B.z0-r-.35),P(B.x0,B.y1,B.z0-r-.35),P(B.x1,B.y1,B.z1-.35),col('plaster'));
       const TL=S.topLanding;
       box(solid,TL.x0,TL.y0,UP?9.0:TL.z-.4,TL.x1,TL.y1,TL.z,{all:'stairsSide',t:'stairs',b:'ceiling'});
       if(UP)floorFinish(R(TL),TL.z+.01,'carpet');

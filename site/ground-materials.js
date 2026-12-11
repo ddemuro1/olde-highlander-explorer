@@ -150,6 +150,17 @@ function createGrassVerge(T,vergeMasks,terrain,high){
     const n=Math.sin(x*127.1+y*311.7+offset*17.13)*43758.5453;
     return n-Math.floor(n);
   };
+  let houseBox=null;
+  function underHouse(a,b){
+    if(typeof G==='undefined'||!G.house||typeof layers==='undefined'||!layers.house)return false;
+    if(!houseBox||houseBox.ring!==G.house){
+      const pts=[...G.house,...G.garage],xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+      houseBox={ring:G.house,box:[Math.min(...xs)-.3,Math.min(...ys)-.3,Math.max(...xs)+.3,Math.max(...ys)+.3]};
+    }
+    const [x0,y0,x1,y1]=houseBox.box;
+    if(a<x0||a>x1||b<y0||b>y1)return false;
+    return inside([a,b],G.house)||inside([a,b],G.garage);
+  }
   function update(x,y,visible){
     mesh.visible=visible&&x>-620&&x<605&&y>-290&&y<1280;
     if(!mesh.visible)return;
@@ -164,6 +175,8 @@ function createGrassVerge(T,vergeMasks,terrain,high){
         if(Math.hypot(a-cx,b-cy)>radius)continue;
         const mask=vergeMasks.get([Math.floor(a/640)*640,Math.floor(b/640)*640].join('/'));
         if(!mask||!mask.isGrass(a,b))continue;
+        // None under Lot 251's house: its walkable interior floor sits just above the ground.
+        if(underHouse(a,b))continue;
         const wild=b<0||a<-75;
         if(random(i,j,3)>(wild?.38:.25))continue;
         const scale=(.34+random(i,j,4)*.81)*(wild?1:.58);
