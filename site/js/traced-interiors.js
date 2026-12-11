@@ -21,6 +21,10 @@ const TracedInteriors=(()=>{
     return /garage/.test(n)?'concrete':/bath|pwd|powder|laundry|rear|mud|lkl/.test(n)?'tile':/bed|primary|suite|wic|loft|flex|study|den|office|linen|closet|hall$/.test(n)?'carpet':'wood';};
   const C={wall:'#ece8de',wallTop:'#d9d4c7',floor:'#b8a58a',garage:'#a9a8a2',ceil:'#f4f2ec',lintel:'#e3dfd3',gdoor:'#d8d5cb',frame:'#cfc9ba'};
   const data=typeof TracedPlans!=='undefined'?TracedPlans:null;
+  // Some traces (the Quentin, Wesley and Spencer townhomes) keep a thin sliver of outer wall across the front door's opening, which shuts
+  // the door for walking and drawing. Drop a sliver under 0.3 ft thick that spans more than a foot of a door and sits on its outer edge.
+  if(data)for(const p of Object.values(data.plans))for(const d of p.doors||[])
+    p.walls=p.walls.filter(r=>!(r[3]-r[1]<.3&&Math.min(r[2],d[2])-Math.max(r[0],d[0])>1&&r[1]>=d[1]-.05&&r[1]<=d[3]+.3));
   const enabled=()=>!!data&&typeof THREE!=='undefined'&&typeof layers!=='undefined'&&layers.neighborHomes&&$('graphics').value!=='classic'&&!gpuFailed;
   let zNow=0;                              // the visitor's floor height above the ground floor (0, up the stair, FLOOR2)
   const state={built:null,active:false,lot:null,shellKey:null,shellHidden:false,shellScene:null,shells:[],shellFrame:0,badge:null,badgeKey:'',sheltered:0,lastLighting:null,area:null};
