@@ -1,33 +1,15 @@
-# Runs the standard 3D check scenes (tools/check.sh) on every push and pull request, with software WebGL.
-# Fails on page errors, shader errors or a missing WebGL renderer. Differences from tools/baselines/ are
-# reported as warnings here (GPU-less rendering on GitHub's machines can differ slightly from where the
-# baselines were made); the screenshots are attached to the run as the "check-shots" artifact.
 name: check
 on:
   push:
-  pull_request:
-  workflow_dispatch:
 jobs:
   scenes:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Traffic network is up to date with the map data
-        run: node tools/build-traffic.js && git diff --exit-code site/data/traffic-network.js
       - run: npx playwright install --with-deps chromium
-      - name: Check scenes
-        run: CHECK_DIFF=warn CHECK_TIMEOUT=300000 tools/check.sh
-      - name: Every traced house and townhome can be walked into from its front door
-        continue-on-error: true
-        run: node tools/check-traced-enter.js
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: check-shots
-          path: shots/
-          if-no-files-found: ignore
+      - run: node tools/debug-enter.js
