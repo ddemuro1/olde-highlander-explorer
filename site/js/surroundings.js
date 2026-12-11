@@ -353,7 +353,7 @@ function surroundingsCardTrees(high,inner,light=false){
   return [...surroundingsArtwork(high,inner,light).spots.filter(s=>s[4]===0).map(([x,y,,r])=>{
     const fir=r<.2,w=fir?16+r*40:22+r*20;
     return [x,y,w,w*(fir?1.6:1.15)+r*8,fir?'spruce':'deciduous'];
-  }),...stripTrees(high,light)];
+  }),...stripTrees(high,light),...parkwayTrees()];
 }
 
 // Ground, lakes, buildings and trees around the neighborhood, as one group. It depends

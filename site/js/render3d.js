@@ -739,6 +739,7 @@ function drawScene(preview=moving3D) {
     drawPavement(neighborhoodTiles.streets,streetColor);
   }
   if(capture&&layers.streets)for(const ring of streetFinish().lines)capture.add([ring],'#d5ae3c',undefined,false,'paint');
+  if(capture&&layers.streets)for(const [rings,fill,material] of parkwayMarks())for(const ring of rings)capture.add([ring],fill,undefined,false,material);
   if(layers.walk)drawPavement(neighborhoodTiles.walk,walkColor);
   if(capture&&layers.walk){
     const {joints,borders}=sidewalkFinish();
