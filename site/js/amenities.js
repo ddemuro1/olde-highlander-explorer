@@ -156,17 +156,28 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
     ring.forEach((a,i)=>plane(a,ring[(i+1)%ring.length],bottom,top,color,material));
     fixed(ring.map(p=>[...p,top]),color,material);
   }
-  function gable(left,right,front,back,eave,peak,cross=false){
+  // A gable roof. oh pushes the eaves out past the given edges along the roof's own slope, rk pushes the rakes out past the
+  // ends; both get a flat soffit and a fascia board, so the roof reads as thin boards over the walls rather than a box lid.
+  // Close up, the gable ends carry board-and-batten.
+  const trimWhite='#e3dfd4',soffit='#d4d0c5',batten='#575950';
+  function gable(left,right,front,back,eave,peak,cross=false,oh=0,rk=0){
     const convert=(u,v,z)=>cross?[v,u,z]:[u,v,z];
     const draw=(pts,color,material)=>fixed(pts.map(p=>convert(...p)),color,material);
-    const mid=(left+right)/2;
+    const mid=(left+right)/2,slope=(peak-eave)/(mid-left),f=front-rk,b=back+rk;
     for(const end of [front,back])
       draw([[left,end,eave],[right,end,eave],[mid,end,peak]],dark,'siding');
-    for(const [edge,tint] of [[left,roof],[right,'#766f65']]){
-      draw([[edge,front,eave],[mid,front,peak],[mid,back,peak],[edge,back,eave]],tint,'roof');
-      draw([[edge,front,eave-.32],[edge,back,eave-.32],[edge,back,eave],[edge,front,eave]],dark);
-      for(const end of [front,back])
-        draw([[edge,end,eave],[mid,end,peak],[mid,end,peak-.34],[edge,end,eave-.34]],dark);
+    if(detail&&!distant)for(const [end,out] of [[front,-.05],[back,.05]])
+      for(let x=left+.9;x<right-.5;x+=1.35){
+        const top=peak-slope*Math.abs(x-mid)-.2;
+        if(top>eave+.3)draw([[x-.07,end+out,eave+.05],[x+.07,end+out,eave+.05],[x+.07,end+out,top],[x-.07,end+out,top]],batten);
+      }
+    for(const [edge,tint,dir] of [[left,roof,-1],[right,'#766f65',1]]){
+      const e=edge+dir*oh,ze=eave-slope*oh;
+      draw([[e,f,ze],[mid,f,peak],[mid,b,peak],[e,b,ze]],tint,'roof');
+      draw([[e,f,ze-.4],[e,b,ze-.4],[e,b,ze],[e,f,ze]],trimWhite);
+      if(oh>0)draw([[e,f,ze-.4],[edge,f,ze-.4],[edge,b,ze-.4],[e,b,ze-.4]],soffit);
+      for(const end of [f,b])
+        draw([[e,end,ze],[mid,end,peak],[mid,end,peak-.4],[e,end,ze-.4]],trimWhite);
     }
   }
   // Two connected wings, a nested pair of street-facing gables, and a rear
@@ -177,12 +188,24 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   const rear=plane([16.4,46.5],[43,46.5],-.55,10.8,dark,'siding');
   plane([16.4,28.8],[16.4,46.5],-.55,10.8,siding,'siding');
   const right=plane([44.4,0],[43,46.5],-.55,10.8,siding,'siding');
-  gable(-.85,30,-.8,45,10.8,22,true);
-  gable(28,47.4,15.8,43.7,10.8,17.6,true);
-  gable(1,24,-1.6,12.5,13.2,24);
+  gable(-.85,30,-.8,45,10.8,22,true,.7,.5);
+  gable(28,47.4,15.8,43.7,10.8,17.6,true,.6,.4);
+  gable(1,24,-1.6,12.5,13.2,24,false,.5,.6);
   plane([1,-1.5],[24,-1.5],10.2,13.2,dark,'siding');
+  // stone wainscot below the windows on the street and side walls, white corner boards and a frieze under the eaves
+  const wainscot=(a,b,t0,t1,top,n)=>{const at=t=>a.map((p,i)=>p+(b[i]-p)*t+n[i]);
+    fixed([[...at(t0),-.55],[...at(t1),-.55],[...at(t1),top],[...at(t0),top]],stone,'stone');
+    fixed([[...at(t0),top],[...at(t1),top],[...at(t1),top+.22],[...at(t0),top+.22]],'#c9c4b6');};
+  for(const [t0,t1] of [[0,.1486],[.448,1]])wainscot([0,0],[44.4,0],t0,t1,2.15,[0,-.12]);
+  wainscot([0,0],[0,28.8],0,1,2.15,[-.12,0]);
+  wainscot([44.4,0],[43,46.5],0,1,2.15,[.12,0]);
+  wainscot([0,28.8],[16.4,28.8],0,1,2.15,[0,.12]);
+  for(const [u,v] of [[0,0],[44.4,0],[0,28.8],[16.4,28.8],[43,46.5],[16.4,46.5]])
+    block(box(u-.28,v-.28,.56,.56),2.37,10.5,trimWhite);
+  for(const [a,b,n] of [[[0,0],[44.4,0],[0,-.08]],[[0,0],[0,28.8],[-.08,0]],[[44.4,0],[43,46.5],[.08,0]]])
+    fixed([[a[0]+n[0],a[1]+n[1],9.95],[b[0]+n[0],b[1]+n[1],9.95],[b[0]+n[0],b[1]+n[1],10.8],[a[0]+n[0],a[1]+n[1],10.8]],trimWhite);
   shell=false;
-  gable(2,21,-11,.3,9.1,17);
+  gable(2,21,-11,.3,9.1,17,false,.35,.3);
   plane([2,-10.95],[21,-10.95],8.95,9.55,dark);
   for(const u of [3,18.9])block(box(u,-10.6,2.15,2.2),-.65,9.15,stone,'stone');
 
@@ -197,7 +220,7 @@ function drawAmenityStructures(model,face,terrain,detail=true,distant=false){
   block(box(fireplace[0]-2.6,fireplace[1]-.25,5.2,1.25),-.35,7.1,stone,'stone');
   plane([25.2,48.02],[28.8,48.02],.75,3.6,'#242a29');
   shell=true;
-  gable(16,39,38,47.8,14.9,23.5);
+  gable(16,39,38,47.8,14.9,23.5,false,.4,.3);
   plane([16,47.72],[39,47.72],10.6,14.95,dark,'siding');
 
   function panels(a,b,offset,ranges,parent){
