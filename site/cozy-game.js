@@ -341,8 +341,71 @@ function gameHud(){
     bike?'W pedal · Release to coast · S brake · Esc menu':'WASD move · Drag to look · Esc menu');
   if(game.feedback<performance.now())$('gameFeedback').hidden=true;
 }
-// Whistle for the parked bike: it rolls riderless straight to you and stops alongside.
-let bikeCall=null;
+// Whistle for the parked bike: it rolls riderless along the streets to you and stops alongside.
+// The street graph is the road centerlines (community roads, and the neighborhood's own streets from their two curb sides),
+// cut into ~10 ft pieces and joined where two roads meet. A dead end is also joined to another road when the straight gap
+// between them is paved (the plan draws some short stretches only as pavement). When either end is far from a street, or the
+// street route would be a long detour, the bike just rolls straight, as it always did.
+let bikeCall=null,bikeStreets=null;
+function bikeStreetGraph(){
+  if(bikeStreets)return bikeStreets;
+  const nodes=[],adj=[],road=[];
+  const add=(p,r)=>{nodes.push(p);adj.push([]);road.push(r);return nodes.length-1;};
+  const link=(i,j)=>{const w=dist(nodes[i],nodes[j]);adj[i].push([j,w]);adj[j].push([i,w]);};
+  const resample=(path,n)=>{
+    const st=[0];for(let i=1;i<path.length;i++)st.push(st[i-1]+dist(path[i-1],path[i]));
+    const L=st.at(-1)||1;let k=1;
+    return Array.from({length:n+1},(_,i)=>{const t=L*i/n;while(k<path.length-1&&st[k]<t)k++;
+      const a=path[k-1],b=path[k],f=(t-st[k-1])/((st[k]-st[k-1])||1);return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];});
+  };
+  const centerlines=[...(typeof community!=='undefined'?community.roads:[]).map(r=>r.path),
+    ...(typeof neighborhood!=='undefined'?neighborhood.roads:[]).map(({sides:[l,r]})=>{
+      const len=p=>p.reduce((s,q,i)=>i?s+dist(p[i-1],q):0,0),n=Math.max(2,Math.ceil(Math.max(len(l),len(r))/10));
+      const a=resample(l,n),b=resample(r,n);return a.map((p,i)=>[(p[0]+b[i][0])/2,(p[1]+b[i][1])/2]);
+    })];
+  const ends=[];
+  centerlines.forEach((path,r)=>{
+    if(!path||path.length<2)return;
+    const len=path.reduce((s,q,i)=>i?s+dist(path[i-1],q):0,0),pts=resample(path,Math.max(1,Math.ceil(len/10)));
+    let prev=null;for(const p of pts){const i=add(p,r);if(prev!==null)link(prev,i);prev=i;}
+    ends.push(nodes.length-pts.length,nodes.length-1);
+  });
+  const cell=12,grid=new Map(),cellOf=p=>Math.floor(p[0]/cell)+','+Math.floor(p[1]/cell);
+  nodes.forEach((p,i)=>{const k=cellOf(p);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(i);});
+  const near=(p,reach)=>{const out=[],cx=Math.floor(p[0]/cell),cy=Math.floor(p[1]/cell),c=Math.ceil(reach/cell);
+    for(let x=cx-c;x<=cx+c;x++)for(let y=cy-c;y<=cy+c;y++)for(const j of grid.get(x+','+y)||[])if(dist(nodes[j],p)<=reach)out.push(j);return out;};
+  nodes.forEach((p,i)=>{for(const j of near(p,9))if(j>i&&road[j]!==road[i])link(i,j);});
+  const paved=(a,b)=>{const n=Math.ceil(dist(a,b)/6);for(let k=1;k<n;k++){const q=[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n];
+    if(!streetSurfaces.some(([ring],m)=>{const bx=streetBoxes[m];return q[0]>=bx.minX&&q[0]<=bx.maxX&&q[1]>=bx.minY&&q[1]<=bx.maxY&&inside(q,ring);}))return false;}return true;};
+  for(const i of ends){
+    if(adj[i].length>1)continue;
+    const options=near(nodes[i],400).filter(j=>road[j]!==road[i]).sort((a,b)=>dist(nodes[a],nodes[i])-dist(nodes[b],nodes[i]));
+    const j=options.find(j=>dist(nodes[i],nodes[j])<25||typeof streetSurfaces!=='undefined'&&paved(nodes[i],nodes[j]));
+    if(j!==undefined)link(i,j);
+  }
+  return bikeStreets={nodes,adj,near};
+}
+function bikeStreetRoute(from,to){
+  const straight=dist(from,to);
+  if(straight<70)return null;
+  const g=bikeStreetGraph();
+  const closest=p=>{let best=null,bd=Infinity;for(const j of g.near(p,120)){const d=dist(g.nodes[j],p);if(d<bd){bd=d;best=j;}}return best;};
+  const s=closest(from),t=closest(to);
+  if(s===null||t===null||s===t)return null;
+  // A* over the street pieces
+  const n=g.nodes.length,cost=new Float64Array(n).fill(Infinity),back=new Int32Array(n).fill(-1),open=[[dist(g.nodes[s],g.nodes[t]),s]];
+  cost[s]=0;
+  while(open.length){
+    let m=0;for(let k=1;k<open.length;k++)if(open[k][0]<open[m][0])m=k;
+    const [,i]=open[m];open[m]=open[open.length-1];open.pop();
+    if(i===t)break;
+    for(const [j,w] of g.adj[i]){const c=cost[i]+w;if(c<cost[j]){cost[j]=c;back[j]=i;open.push([c+dist(g.nodes[j],g.nodes[t]),j]);}}
+  }
+  if(!Number.isFinite(cost[t]))return null;
+  const path=[];for(let i=t;i!==-1;i=back[i])path.push(g.nodes[i]);path.reverse();
+  const total=dist(from,path[0])+cost[t]+dist(path.at(-1),to);
+  return total>straight*2.6+150?null:[from,...path];
+}
 function gameCallBike(){
   if(!walkView.active||game.screen!=='explore'||walkView.mode==='bike')return;
   if(!game.bike){gameToast('You don’t have a bike out.');return;}
@@ -350,22 +413,36 @@ function gameCallBike(){
   if(dist(walkView.point,game.bike.point)<6){gameToast('Your bike is right here.');return;}
   explorerAudio.effect('bell');
   gameToast('Whistling for your bike…');
-  bikeCall={last:0,speed:0};
+  let route=null;
+  try{route=bikeStreetRoute(game.bike.point,walkView.point);}catch(err){route=null;}
+  bikeCall={last:0,speed:0,route,leg:1,aim:walkView.point.slice()};
   const run=now=>{
     const b=game.bike;
     if(!bikeCall||!b||game.screen!=='explore'||!walkView.active||walkView.mode==='bike'){bikeCall=null;return;}
     const dt=bikeCall.last?Math.min(.1,(now-bikeCall.last)/1000):0;bikeCall.last=now;
-    const p=walkView.point,d=dist(b.point,p),yaw=gameAngle(b.point,p);
+    const p=walkView.point,d=dist(b.point,p);
     const stopAt=3.2;
     if(d<=stopAt+.4){
-      bikeCall=null;b.yaw=yaw+Math.PI/2;
+      bikeCall=null;b.yaw=gameAngle(b.point,p)+Math.PI/2;
       explorerAudio.effect('bell');gameToast('Your bike is here.');gameHud();draw();return;
     }
-    // Speeds up to a gallop, slows into the stop, and covers any distance in about eight seconds.
-    const top=Math.max(26,d/6);
-    bikeCall.speed=Math.min(top,bikeCall.speed+top*1.4*dt,Math.max(5,(d-stopAt)*2.2));
-    const step=Math.min(d-stopAt,bikeCall.speed*dt);
-    b.point=[b.point[0]+Math.sin(yaw)*step,b.point[1]+Math.cos(yaw)*step];
+    // you walked off a long way from where the bike was headed: drop the street route and come straight
+    if(bikeCall.route&&dist(p,bikeCall.aim)>60)bikeCall.route=null;
+    const r=bikeCall.route;
+    while(r&&bikeCall.leg<r.length&&dist(b.point,r[bikeCall.leg])<2)bikeCall.leg++;
+    if(r&&bikeCall.leg>=r.length)bikeCall.route=null;
+    const target=bikeCall.route?r[bikeCall.leg]:p;
+    let left=dist(b.point,target)+(bikeCall.route?r.slice(bikeCall.leg).reduce((s,q,i,a)=>i?s+dist(a[i-1],q):s,0)+dist(r.at(-1),p):0);
+    // Speeds up to a gallop, slows into the stop, and covers any distance in about eight seconds (a little longer by street).
+    const top=Math.max(26,left/7);
+    bikeCall.speed=Math.min(top,bikeCall.speed+top*1.4*dt,Math.max(5,(left-stopAt)*2.2));
+    let step=Math.min(left-stopAt,bikeCall.speed*dt),yaw=gameAngle(b.point,target);
+    while(step>0){
+      const tgt=bikeCall.route?bikeCall.route[bikeCall.leg]:p,dd=dist(b.point,tgt);yaw=gameAngle(b.point,tgt);
+      if(bikeCall.route&&dd<=step){b.point=tgt.slice();step-=dd;bikeCall.leg++;if(bikeCall.leg>=bikeCall.route.length)bikeCall.route=null;continue;}
+      const go=Math.min(step,bikeCall.route?dd:Math.max(0,dd-stopAt));
+      b.point=[b.point[0]+Math.sin(yaw)*go,b.point[1]+Math.cos(yaw)*go];step=0;
+    }
     b.yaw=yaw;
     draw();
     requestAnimationFrame(run);
