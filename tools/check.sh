@@ -45,7 +45,7 @@ else
   run use-bedroom-tv  "hour=21&view=inside:primary&from=20,7&dist=8&use=primary-bedroom-tv&graphics=high&t=150"
   run use-shower      "hour=13&view=inside:primaryBath&from=16.5,23.6&dist=4.2&use=primary-shower&graphics=high&t=150"
   run use-tap         "hour=13&view=inside:primaryBath&from=16,20.9&dist=2.8&use=primary-bath-sink-1&graphics=high&t=150"
-  run use-beverage    "hour=13&view=inside:kitchen&from=42,21&dist=3.4&use=beverage-fridge&graphics=high&t=150"
+  run use-beverage    "hour=13&view=inside:kitchen&from=42.1,21&dist=3.4&use=beverage-fridge&graphics=high&t=150"
   run use-tub         "hour=13&view=inside:hallBath&from=27.3,18.4&dist=3.4&use=hall-shower&graphics=high&t=150"
 fi
 exit $status

@@ -376,10 +376,10 @@ const InteriorDesign=(()=>{
     add(M,'kitchen','LED under-cabinet lighting','selection',[[W0+.9,Y0+.3,4.45,.12,at(57.5)-Y0-.4,.03,C.lampGlow,'lamp'],[W0+.9,at(87.5)+.1,4.45,.12,at(123.5)-at(87.5)-.2,.03,C.lampGlow,'lamp']]);
     // south run: corner, 51" cased opening to the rear foyer, refrigerator with panels, bases to the pantry wall
     const S=26.5,sp=[];
-    sp.push(...place(36.0+.06,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                       // REP24 end panel
+    sp.push(...place(36.392+.06,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                     // REP24 end panel
     // refrigerator: a hollow cabinet (shelves, crispers, food) with two French doors and a bottom freezer drawer that open (movers)
     {
-      const WH='#eef1f1',GL='#cfe3e6',dark=C.stainlessDark,fb=37.6,FW=3.0,H=2.35;
+      const WH='#eef1f1',GL='#cfe3e6',dark=C.stainlessDark,fb=37.992,FW=3.0,H=2.35;
       const food=[[.3,.6,3.45,.4,.4,.75,'#f4f4f0'],[.36,.66,4.2,.28,.28,.08,'#3a6ea5'],[.85,.6,3.45,.35,.35,.7,'#f0a830'],[1.35,.7,3.45,.3,.3,.45,'#b5472f','cyl'],[1.75,.7,3.45,.3,.3,.45,'#6e8f3f','cyl'],
         [2.15,.5,3.45,.6,.9,.35,'#d9e2e8'],[.4,.5,4.3,.9,.5,.3,'#e8dcc0'],[1.5,.8,4.3,.4,.25,.2,'#f1e08a'],[2.0,.5,4.3,.7,.7,.5,'#c8452b'],
         [.5,.6,5.1,.8,.7,.5,'#6aa84f'],[1.6,.8,5.1,.3,.3,.8,'#2d5a3a','cyl'],[2.1,.6,5.1,.5,.5,.3,'#8a2b5c']];
@@ -394,19 +394,19 @@ const InteriorDesign=(()=>{
             [u0+.06,H-.25,3.3,w-.12,.25,.08,'#d4e6e0'],[u0+.06,H-.25,4.2,w-.12,.25,.08,'#d4e6e0'],[u0+.06,H-.25,5.0,w-.12,.25,.08,'#d4e6e0'],
             [u0+.2,H-.2,3.38,.3,.2,.7,'#e2b64c','cyl'],[u0+.7,H-.2,3.38,.28,.2,.55,'#a8412c','cyl'],[u0+.3,H-.2,4.28,.35,.2,.5,'#e8e2cf','cyl']])};
       };
-      movers.push(door('fridge-door-e',.04,39.06,-1.75,38.4),door('fridge-door-w',1.5,36.14,1.75,36.8));
-      movers.push({id:'freezer',kind:'slide',noun:'freezer drawer',level:M,delta:[0,-1.7,0],at:[37.6,S-2.4,1.4],reach:5.5,cone:32,on:'Open freezer drawer',off:'Close freezer drawer',sfxOn:'whoosh',sfxOff:'thunk',
+      movers.push(door('fridge-door-e',.04,39.452,-1.75,38.792),door('fridge-door-w',1.5,36.532,1.75,37.192));
+      movers.push({id:'freezer',kind:'slide',noun:'freezer drawer',level:M,delta:[0,-1.7,0],at:[37.992,S-2.4,1.4],reach:5.5,cone:32,on:'Open freezer drawer',off:'Close freezer drawer',sfxOn:'whoosh',sfxOff:'thunk',
         parts:place(fb,S,'N',FW,[[.04,H,.3,2.92,.03,2.2,C.stainless],[.6,H+.03,2.25,1.8,.08,.06,dark],[.12,.2,.45,2.76,2.1,.06,WH],[.12,.2,.5,.06,2.1,.9,WH],[2.82,.2,.5,.06,2.1,.9,WH],[.12,.2,.5,2.76,.06,.9,WH],[.12,2.25,.5,2.76,.1,.9,WH],
           [.3,.6,.55,.7,.5,.2,'#4f9a4c'],[1.2,.6,.55,.5,.5,.45,'#f1d7e0'],[1.9,.5,.55,.8,.9,.1,'#d9a44a'],[.4,1.3,.55,.6,.7,.3,'#e8c15a'],[1.3,1.4,.55,.9,.5,.25,'#9bbfe0']])});
       movers.push({id:'fridge-light',kind:'toggle',noUse:true,level:M,hideOff:true,follow:{ids:['fridge-door-e','fridge-door-w'],from:.05},parts:[],glow:lightParts});
     }
-    sp.push(...place(36.0+1.62,S,'N',3.24,upperRun(3.24,C.briar,{Dp:2.0,z0:6.3})));            // RW3733B over the refrigerator
-    // base run east of the refrigerator (cabinet set RL 12/7, redline: the 3-drawer at the wall end becomes a 24 in beverage fridge)
-    // A-101 / cabinet set RL: 37 in refrigerator opening, 1.5 in panel, then 46 in to the wall = 22 in door/drawer cabinet + 24 in beverage fridge.
-    // The traced wall leaves 3.8 in over; it goes in as a scribe filler at the wall end.
-    sp.push(...place(39.268,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                           // panel between the refrigerator and the cabinet
-    sp.push(...place(40.245,S,'N',1.833,baseRun(1.833,C.briar,C.izaro)));                         // one door and drawer cabinet, 39.33-41.16
-    sp.push(...place(43.318,S,'N',.314,baseRun(.314,C.briar,C.izaro,{doors:false})));             // scribe filler against the wall
+    sp.push(...place(36.392+1.62,S,'N',3.24,upperRun(3.24,C.briar,{Dp:2.0,z0:6.3})));            // RW3733B over the refrigerator
+    // base run east of the refrigerator, from the signed cabinet drawings (OH251 CABINET DRAWINGS, printed 12/8/26, signed 12/9):
+    // 1.5 in REP24 panel, B18R door and drawer cabinet, 24 in BAR.WINE beverage fridge, then a 3 in filler at the wall with a 1 in extended stile.
+    // The run is laid out from the east wall, so the refrigerator sits 37 in + panels west of it (36.39-39.72).
+    sp.push(...place(39.66,S,'N',.12,[[0,0,0,.12,2.1,8.75,C.briar]]));                            // REP24 panel between the refrigerator and the cabinet
+    sp.push(...place(40.47,S,'N',1.5,baseRun(1.5,C.briar,C.izaro)));                               // B18R, one door and drawer, 39.72-41.22
+    sp.push(...place(43.3475,S,'N',.255,baseRun(.255,C.briar,C.izaro,{doors:false})));            // 3 in filler against the wall
     {
       const W=2.0,bev=[[0,.15,0,W,1.75,.35,C.black],[0,0,.35,.05,2.0,2.5,C.stainless],[W-.05,0,.35,.05,2.0,2.5,C.stainless],[0,0,2.8,W,2.0,.08,C.stainless],
         [.05,0,.35,W-.1,.05,2.5,'#1c2326'],[.05,0,.35,W-.1,2.0,.05,'#1c2326'],                                  // back and floor of the cabinet
@@ -417,17 +417,17 @@ const InteriorDesign=(()=>{
         bev.push([.05,.1,z,W-.1,1.85,.03,'#aeb6b8']);                                                        // wire shelf
         for(let j=0;j<2;j++)for(let i=0;i<7;i++)bev.push([.12+i*.25,.7+j*.5,z+.03,.21,.21,.4,cans[(i+j*2+r*3)%cans.length],'cyl']);
       });
-      sp.push(...place(42.161,S,'N',W,bev));
+      sp.push(...place(42.22,S,'N',W,bev));
       // glass door with its stainless frame and handle (handle on the east, wall-end side), hinged on the west edge (mover)
-      movers.push({id:'beverage-fridge',kind:'swing',noun:'beverage fridge',level:M,hinge:[42.161-W/2,S-2.0,0],axis:'v',angle:1.6,at:[42.2,S-2.1,1.8],reach:5.5,cone:32,
+      movers.push({id:'beverage-fridge',kind:'swing',noun:'beverage fridge',level:M,hinge:[42.22-W/2,S-2.0,0],axis:'v',angle:1.6,at:[42.26,S-2.1,1.8],reach:5.5,cone:32,
         on:'Open beverage fridge',off:'Close beverage fridge',sfxOn:'whoosh',sfxOff:'thunk',
-        parts:place(42.161,S,'N',W,[[.07,2.0,.5,W-.14,.03,2.2,'#2b3d44','glass'],
+        parts:place(42.22,S,'N',W,[[.07,2.0,.5,W-.14,.03,2.2,'#2b3d44','glass'],
           [.03,2.0,.43,.07,.06,2.4,C.stainless],[W-.1,2.0,.43,.07,.06,2.4,C.stainless],[.03,2.0,.43,W-.06,.06,.08,C.stainless],[.03,2.0,2.75,W-.06,.06,.08,C.stainless],
           [.14,2.07,.8,.05,.07,1.5,C.nickel]])});
     }
-    sp.push(...place(41.35,S,'N',4.25,upperRun(4.25,C.briar)));
-    sp.push(...place(41.35,S,'N',4.25,[[0,0,3.0,4.25,.04,1.5,C.backsplash]]));
-    add(M,'kitchen','South wall: 36" French-door refrigerator with Briar panels and RW3733B, 24" glass-door beverage fridge with cans, base and uppers','drawing',sp,{block:true});
+    sp.push(...place(41.598,S,'N',3.755,upperRun(3.755,C.briar)));                               // W4436 plus its 1 in extended stile, 39.72 to the wall
+    sp.push(...place(41.598,S,'N',3.755,[[0,0,3.0,3.755,.04,1.5,C.backsplash]]));
+    add(M,'kitchen','South wall: 36" French-door refrigerator with Briar panels and RW3733B, B18R, 24" glass-door beverage fridge with cans, 3" filler, W4436','drawing',sp,{block:true});
     // island: DWEP3DISH, RSB36B (Neoroc 60/40, Kohler Bellera faucet), B18TB double trash; 34.25" half wall; 2 ft seating overhang
     const isl=[];
     isl.push(...place(37.875,17.31,'W',6.62,[[0,0,0,6.62,2,.35,C.black],[0,0,.35,2.0,2,2.53,C.briar],[2.0,0,.35,2.9,2,1.5,C.briar],[4.9,0,.35,1.72,2,2.53,C.briar],   // base cabinet, open under the bowls
