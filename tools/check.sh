@@ -32,6 +32,8 @@ else
   # the longest queue at a traffic signal in the morning rush.
   run region-night   "hour=20.5&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
   run region-day     "hour=13&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
+  run club-outside   "hour=15&view=orbit:orbitNeighborhood&cam=-350,975,170,-150,24&graphics=high&t=150"
+  run parkway-west   "hour=13&view=orbit:orbitNeighborhood&cam=-1900,3350,460,-160,38&graphics=high&t=150"
   run region-car     "hour=12&view=region:3&graphics=high&t=150"
   run region-signal  "hour=8&view=region:signal:queue&graphics=high&t=150"
   run inside-great    "hour=13&view=inside:great&graphics=high&t=150"

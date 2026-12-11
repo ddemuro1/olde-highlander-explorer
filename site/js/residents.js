@@ -54,7 +54,7 @@ const cyclistLooks=[{color:'#b9573f',pants:'#2f3a44'},{color:'#d0a43c',pants:'#3
    still building out; not traffic counts. `profile` names the daily curve in activityProfile(). */
 const streetRoutes=[
   {id:'parkway',flow:160,lane:11,profile:'arterial',parts:[leg(parkway,51)]},
-  {id:'snyder',flow:44,profile:'collector',parts:[leg(snyder[0],40),leg(snyder[1],40),leg(parkway,48,[1533,3425],[-2051,3356])]},
+  {id:'snyder',flow:44,profile:'collector',parts:[leg(snyder[0],40),leg(snyder[1],40),leg(parkway,48,[1533,3425],null)]},
   {id:'highlander',flow:40,profile:'collector',parts:[...highlanderRun,...southExit]},
   {id:'pabst',flow:30,profile:'collector',parts:[leg(snyder[0],40),leg(pabst,44)]},
   {id:'commerce',flow:15,profile:'collector',parts:[leg(commerce,34,[2999,2561],[2377,1667]),leg(pabst,40,[2377,1667],[1577,1728]),
