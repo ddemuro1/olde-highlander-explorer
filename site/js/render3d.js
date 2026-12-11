@@ -209,6 +209,11 @@ function graphicsFrame(terrain,quick,display,visible){
     const time=neighborhoodTime();
     foliageClock.value=time;
     activity.update(put=>drawNeighborhoodActivity(time,[x,y],terrain,put,visible));
+    if(!gpuCache.region&&gpuCache.surroundings&&RegionTraffic.ready()){
+      gpuCache.region=RegionTraffic.build(T,{height:gpuCache.regionHeight,budget:gpuCache.regionBudget,key:gpuCache.regionKey})||false;
+      if(gpuCache.region)scene.add(gpuCache.region.group);
+    }
+    if(gpuCache.region)gpuCache.region.update(time,regionLevels(),WorldEnv.get().headlights,displayPrefs.activity);
     WorldEnv3D.sync(gpuCache,r,cam,terrain,[x,y],walkView.active,performance.now()/1000,d);
     ride?.update(walkView);
     SlideScene.sync(gpuCache,T,performance.now()/1000);
@@ -498,6 +503,9 @@ function graphicsFrame(terrain,quick,display,visible){
     const inner=[X1,Y1];while(X1<east+450)X1+=S;while(Y1<south+450)Y1+=S;inner.push(X1,Y1);
     const around=surroundingsGroup(T,{terrain,high,light,inner,anisotropy});
     if(around)scene.add(around.group);
+    // Regional traffic sits on the backdrop as drawn; built on the first frame its data is ready (show()).
+    const regionHeight=(x,y)=>(surroundingsBuilt?.surface||terrain)(x,y)+.15;
+    const regionKey=[high,light,OHDevice.profile.phone,elevationMode,inner.join()].join('/');
     const margin=surroundingsCardTrees(high,inner,light);
     trees.splice(split.trees,0,...margin);split.trees+=margin.length;
     meshBatches(faces.slice(0,split.faces),trees.slice(0,split.trees),maps,foliageClock,scene);
@@ -505,7 +513,8 @@ function graphicsFrame(terrain,quick,display,visible){
     meshBatches(faces.slice(split.faces),trees.slice(split.trees),maps,foliageClock,yard);
     const verge=routeLook.detail?createGrassVerge(T,vergeMasks,terrain,high):null;
     if(verge)scene.add(verge.mesh);
-    gpuCache={key,yardKey,finish,worldMarks,scene,cam,sun,hemisphere,ride,verge,activity,foliageClock,groundTextures,maps,tiles,yard,yardMarks,water,vergeMasks,surroundings:!!around};
+    gpuCache={key,yardKey,finish,worldMarks,scene,cam,sun,hemisphere,ride,verge,activity,foliageClock,groundTextures,maps,tiles,yard,yardMarks,water,vergeMasks,surroundings:!!around,
+      region:null,regionHeight,regionKey,regionBudget:RegionTraffic.budgetFor(high?'high':light?'light':'balanced',OHDevice.profile.phone)};
   }
   return {add,image,trees,water,build,markYard,yardOnly};
 }

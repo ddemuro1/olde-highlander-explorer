@@ -465,7 +465,20 @@ function surroundingsGroup(T,{terrain,high,light,inner,anisotropy}){
   group.add(...surroundingsBuildings(T,D,height,inner,high));
   group.add(...stripMeshes(T,height,{high,light}));
   group.add(...surroundingsTrees(T,art.spots.filter(s=>s[4]>0),height,D.center,half));
-  return surroundingsBuilt={key,group,textures};
+  // The ground exactly as this mesh draws it (its two triangles per cell), so things placed on the backdrop,
+  // like the regional traffic, neither float above nor sink into a coarse cell.
+  const cellOf=(axis,v)=>{let lo=0,hi=axis.length-1;if(v<=axis[0])return 0;if(v>=axis[hi])return hi-1;
+    while(hi-lo>1){const m=(lo+hi)>>1;if(axis[m]<=v)lo=m;else hi=m;}return lo;};
+  const surface=(x,y)=>{
+    if(x>X0&&x<X1&&y>Y0&&y<Y1)return terrain(x,y);
+    const i=cellOf(xs,x),j=cellOf(ys,y),x0=xs[i],x1=xs[i+1],y0=ys[j],y1=ys[j+1];
+    const u=Math.min(1,Math.max(0,(x-x0)/(x1-x0))),v=Math.min(1,Math.max(0,(y-y0)/(y1-y0)));
+    const corner=(a,b)=>{const px=a?x1:x0,py=b?y1:y0;return px>X0&&px<X1&&py>Y0&&py<Y1?terrain(px,py)-4:height(px,py);};
+    const za=corner(0,0),zc=corner(1,1);
+    if(v>u){const zd=corner(0,1);return za+(zc-zd)*u+(zd-za)*v;}
+    const zb=corner(1,0);return za+(zb-za)*u+(zc-zb)*v;
+  };
+  return surroundingsBuilt={key,group,textures,surface};
 }
 
 // Apartment and townhome blocks: long and narrow, so a gable along the long side, not a flat slab.

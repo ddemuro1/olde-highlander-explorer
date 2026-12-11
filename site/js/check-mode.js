@@ -9,6 +9,13 @@
                              orbit:<button id> uses a 3D viewpoint button (orbitNeighborhood, orbitOverview,
                              orbitCommunity, orbitAmenities, orbitSocial, orbitBackyard, orbitTrail, ...);
                              car: on foot at the roadside, facing a car that is driving toward you
+                             region:<n> overview camera close beside a highway vehicle of the regional traffic
+                             (region-traffic.js), the n-th nearest; region:truck:<n> a truck, region:walker:<n> a person,
+                             region:signal:<n> behind the stop line of the n-th nearest traffic signal approach (signal:queue the
+                             approach with the longest queue)
+     &cam=x,y,d,az,pitch     orbit: then place the camera freely (target x,y in plan feet, distance, azimuth and
+                             pitch in degrees), e.g. cam=2600,-400,2400,140,22 looks over Highway 16
+                             inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great,
                              talk:<persona> stands in front of a neighbor from data/neighbors.js (any one if no
                              persona is named) and opens the conversation, with the written lines (never Claude)
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great, greatStone, greatSide, greatWest, greatNorth, greatSouth,
@@ -76,8 +83,9 @@
   }
   function stats(){
     const env=typeof WorldEnv3D!=='undefined'&&WorldEnv3D.stats?WorldEnv3D.stats():{};
+    const region=typeof gpuCache!=='undefined'&&gpuCache?.region?gpuCache.region.stats():{};
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
-      screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,
+      screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,...region,
       interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
       fov:typeof W==='number'&&typeof cameraFocal==='function'?{h:Math.round(360/Math.PI*Math.atan(W/(2*cameraFocal()))),v:Math.round(360/Math.PI*Math.atan(H/(2*cameraFocal()))),pref:interiorFovPref()}:null,
       usable:typeof HouseInteractives!=='undefined'?HouseInteractives.list().length:0,aimedAt:typeof HouseInteractives!=='undefined'?HouseInteractives.target():null,
@@ -106,6 +114,13 @@
         gameView('explore');
         meetNeighbor(target,Date.now());
         setupDone=true;draw();
+        return;
+      }
+      if(kind==='region'){
+        gameView('map');toggle3D(true);
+        document.getElementById('orbitNeighborhood')?.click();
+        setupDone=true;draw();
+        meetRegion(Date.now(),view.split(':').slice(1));
         return;
       }
       if(kind==='inside'){
@@ -181,6 +196,45 @@
     const still=()=>at;still.frozen=true;
     neighborhoodTime=still;
   }
+  // Hover beside a highway vehicle of the regional traffic, with the clock held so it stays in frame.
+  function meetRegion(started,args){
+    const region=typeof gpuCache!=='undefined'&&gpuCache?.region;
+    if(!region){
+      if(Date.now()-started<60000)setTimeout(()=>meetRegion(started,args),500);
+      else{errors.push('check: regional traffic never built');ready=true}
+      return;
+    }
+    freeze();
+    if(args[0]==='signal'){
+      const [w,n,e,s]=community.extent,list=region.signals().map(h=>({...h,d:Math.hypot(h.x-(w+e)/2,h.y-(n+s)/2)}))
+        .sort((a,b)=>a.d-b.d);
+      // region:signal:queue picks the approach with the longest queue.
+      const at=args[1]==='queue'?list.reduce((a,b)=>b.queue>a.queue?b:a,list[0]):list[parseInt(args[1])||0];
+      if(!at){errors.push('check: no traffic signal found');ready=true;return}
+      // Looking along the approach at the light, from over the queue.
+      Object.assign(camera,{x:at.x-Math.sin(at.yaw)*55,y:at.y-Math.cos(at.yaw)*55,distance:170,azimuth:at.yaw,pitch:.36});
+      const d=camera.distance*Math.cos(camera.pitch),ground=layers.terrain?(routeLook.detail?routeElevation:neighborhoodTerrain):flatTerrain;
+      camera.z=(surroundingsBuilt?.surface||ground)(camera.x,camera.y)-ground(camera.x-d*Math.sin(camera.azimuth),camera.y-d*Math.cos(camera.azimuth));
+      draw();setTimeout(()=>{ready=true;draw()},4000);
+      return;
+    }
+    const truck=args[0]==='truck',walker=args[0]==='walker',want=parseInt(args.at(-1))||0,time=neighborhoodTime();
+    // The n-th nearest to the neighborhood, so the scene is the same each run and close to home.
+    const [w,n,e,s]=community.extent,list=[];
+    for(let i=0;i<(walker?region.walkers:region.size);i++){
+      const at=region.locate(i,time,walker);
+      if((walker||at.group===0&&at.truck===truck)&&at.shown)list.push({...at,d:Math.hypot(at.x-(w+e)/2,at.y-(n+s)/2)});
+    }
+    const found=list.sort((a,b)=>a.d-b.d)[want];
+    if(!found){errors.push('check: no regional vehicle found');ready=true;return}
+    Object.assign(camera,{x:found.x,y:found.y,distance:walker?24:62,azimuth:found.yaw+2.3,pitch:walker?.2:.32});
+    // The camera's height is taken from the neighborhood terrain under it; out here the ground is the backdrop's.
+    const d=camera.distance*Math.cos(camera.pitch);
+    const ground=layers.terrain?(routeLook.detail?routeElevation:neighborhoodTerrain):flatTerrain;
+    camera.z=found.z-ground(found.x-d*Math.sin(camera.azimuth),found.y-d*Math.cos(camera.azimuth));
+    draw();
+    setTimeout(()=>{ready=true;draw()},4000);
+  }
   // Stand beside the road some way ahead of a moving car, looking back at it.
   function meetCar(started){
     const list=typeof neighborhoodWorld!=='undefined'&&neighborhoodWorld?.cars||[];
@@ -238,6 +292,8 @@
       row('Beams · haze · spills',[s.beams,s.haze,s.spills].map(v=>v??'–').join(' · '))+
       row('Streetlamps lit',s.streetlamps??'–')+
       row('Porch / garage lights',s.fixturesLit??'–')+
+      row('Regional traffic',s.regionBuilt!==undefined?s.regionVehicles+' vehicles · '+s.regionWalkers+' people':'–')+
+      row('Signals · simulated · waiting',s.regionSignals!==undefined?s.regionSignals+' · '+s.regionSimulated+' · '+s.regionQueued:'–')+
       (s.interior?.active?row('Interior',s.interior.level+' · '+(s.interior.room||'–')+' · '+Math.round(s.interior.triangles/1000)+'k tris'):'')+
       (s.clubhouse?.active?row('Clubhouse',(s.clubhouse.area||'–')+' · '+Math.round(s.clubhouse.triangles/1000)+'k tris'):'')+
       row('Errors',s.errors+' page · '+s.shaderErrors+' shader')+

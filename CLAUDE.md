@@ -47,6 +47,16 @@ estimated items in `site/js/sources.js` when it settles them.
 - People and cars are one unlit mesh (`webGL()` in `site/js/neighborhood-motion.js`), dimmed at night by
   `envB`, which is converted to linear light in `world-env3d.js` `sync()`.
 - `site/js/debug.js` (`?debug=1`) exposes `OHDebug` for console tests.
+- Regional traffic beyond the neighborhood: `site/js/region-traffic.js` draws instanced vehicles and people
+  whose positions the vertex shader reads from a route texture (no per-frame CPU work). Routes come from
+  `site/data/traffic-network.js`, generated from the OpenStreetMap roads by `node tools/build-traffic.js`
+  (rerun it whenever `surroundings.js` changes; `--svg file.svg` draws the routes for checking). Directions,
+  lanes, speeds and volumes are estimates by road class. Check views: `view=region:<n>` (a highway car),
+  `region:truck:<n>`, `region:walker:<n>`, or any orbit view with `cam=x,y,distance,azimuth,pitch`.
+- Traffic signals are inferred by the build tool (major roads crossing, at least one secondary or bigger;
+  timings estimated). Routes through a signal are simulated on the CPU instead (`simStep` in
+  `region-traffic.js`: car-following per lane, stopping at red and yellow), so queues form; about 0.4 ms a frame.
+  `view=region:signal:<n>` looks along the n-th nearest approach, `region:signal:queue` the longest queue.
 - The Lot 251 Birchwood interior (all three floors) is `site/js/house-interior.js`. First-floor walls are in
   `site/data/interior-birchwood.js`; the second floor and basement are in `site/data/interior-birchwood-levels.js`,
   which `tools/build_levels.py` generates from the plan PDF (`tools/trace_plan.py` traces and grids its sheets).
