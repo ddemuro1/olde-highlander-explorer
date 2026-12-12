@@ -105,7 +105,7 @@ InteriorRegistry.register({
     hallBath:[25.3,24.6,'upper',29.8,21.5],
     bedroom2:[22.5,25,'upper',12,19],
     bedroom3:[15,29.5,'upper',22,34],
-    bedroom4:[38,39,'upper',38,49],
+    bedroom4:[38,39,'upper',38,49],office:[40.6,40.0,'upper',37.6,47.4,.22],
     upperLaundry:[28,33,'upper',31,35.5],
     basement:[40,22,'basement',56,22],
     mechanical:[34,27,'basement',27,23],
