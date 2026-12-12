@@ -1000,6 +1000,13 @@ const HouseInterior=(()=>{
           else if(s==='flat')flat(decor,x,y,x+w,y+d,lz+z+h,c);
           else box(decor,x,y,lz+z,x+w,y+d,lz+z+h,c);
         }
+        // someone in the house the visitor can talk to (InteriorDesign item.talk: name, line, at [x,y,z] from their level floor)
+        if(HI&&item.talk){
+          const t=item.talk,[tx,ty,tz]=t.at;
+          HI.register({id:'talk:'+t.name,label:t.name,x:tx,y:ty,z:lz+tz,reach:8,cone:34,
+            text:()=>'Talk to '+t.name,
+            use(){HI.say(t.name,t.line);}});
+        }
         if(own){
           const id='lamp:'+item.level+':'+at[0].toFixed(1)+','+at[1].toFixed(1),sw={id,batch:own,material:newLampMaterial(),level:null};
           switches.push(sw);

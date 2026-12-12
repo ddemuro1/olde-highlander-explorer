@@ -104,7 +104,7 @@ const InteriorDesign=(()=>{
     'Laundry ':'Stacked washer/dryer · Bianco Marble LVT',
     'Bedroom 2':'Nursery (proposal) · crib, glider, changing dresser · Cameo carpet',
     'Bedroom 3':'Child\'s room (proposal) · twin bed, desk, bookcase · Cameo carpet',
-    'Bedroom 4':'Home office (proposal) · desk under the window, bookcases, reading chair · Cameo carpet',
+    'Bedroom 4':'Home office at the top of the stairs: Allie at the desk under the window · bookcases, reading chair · Cameo carpet',
     'W.I.C. - second primary':'Tailored Closet white laminate · double hang either side of the door, long hang opposite',
     'Loft':'Cameo carpet · 36" open rail, Cocoa cap, satin black balusters',
     'Basement (unfinished)':'9 ft poured walls · 2 egress windows · future bath rough-in'
@@ -635,7 +635,58 @@ const InteriorDesign=(()=>{
     [1.3,.35,2.52,.5,.4,.06,'#2b2b2d'],[1.5,.45,2.58,.1,.1,.6,'#2b2b2d'],[.8,.4,3.0,2.4,.12,1.3,'#141516'],[.88,.52,3.08,2.24,.01,1.14,'#26303a'],   // monitor
     [1.3,1.35,2.52,1.6,.5,.04,'#2b2b2d'],[3.2,1.45,2.52,.3,.45,.04,'#2b2b2d'],                                                                   // keyboard, mouse
     [3.9,.3,2.52,.5,.5,.08,C.black,'cyl'],[4.1,.5,2.6,.08,.08,1.2,C.black],[3.85,.3,3.6,.8,.6,.45,'#e9e0c8','lamp']]});                       // desk lamp
-  put(U,'bedroom 4','Desk chair','design',38.0,46.3,'N',officeChair(D_.charcoal));
+  // Allie at the desk, working: a seated figure with a blonde ponytail, glasses and a cardigan; a cat photo on the monitor.
+  // Same local frame as the desk above (W 4.8, placed at 38.0,48.5 facing N): u across, v from the window wall, z up.
+  // She faces the window, so from the door you see her back, the ponytail and the screen.
+  function allieAtDesk(){
+    const W=4.8,p=[],c=u=>2.45+u;              // c(): her centre line, a little west of the screen's so it shows past her
+    const skin='#efc9ad',hair='#e6c77a',hairDark='#cfa95c',cardigan='#7d8f7a',blouse='#f4efe4',slacks='#2f3a4f',shoe='#3a2a22';
+    // the screen: an orange tabby, drawn in pixels that glow like the TV in the great room (screen u .88-3.12, z 3.08-4.22)
+    // left half of each row, mirrored: the cat's face and chest on a sky-blue wall, a cushion below
+    const art=['.............','........o....','........oo...','........opo..','........ooodd','.......oooooo','.......ookkoo',
+      '.......owkooo','.......ooooop','......kowwwwk','........wwwww','.......oowwww','......ooowwww','......oooowww'].map(h=>h+[...h].reverse().join(''));
+    const pal={o:'#e08a3c',d:'#a85a22',w:'#fbf4e6',k:'#222020',p:'#f2a1a8'};
+    const sx=.88,sw=2.24,sz=3.08,sh=1.14,px=sw/26,pz=sh/(art.length+.5),vs=.535;
+    p.push([sx,vs,sz,sw,.004,sh,'#a9cbe0','lamp'],[sx,vs+.001,sz,sw,.004,sh*.28,'#e9dcc6','lamp'],[sx,vs+.002,sz,sw,.004,pz*.45,'#3b3f46','lamp']);
+    art.forEach((row,r)=>{
+      for(let i=0;i<row.length;){
+        const ch=row[i];let j=i;while(j<row.length&&row[j]===ch)j++;
+        if(pal[ch])p.push([sx+i*px,vs+.003,sz+sh-(r+1)*pz,(j-i)*px,.004,pz,pal[ch],'lamp']);
+        i=j;
+      }
+    });
+    // a teacher's desk: papers to grade with a red pen, an apple, a mug
+    p.push([.08,.95,2.52,.66,1.0,.16,'#fbfaf5'],[.15,1.2,2.68,.5,.04,.03,'#c0392b'],
+      [3.95,1.2,2.52,.38,.38,.36,'#b8262b','cyl'],[4.12,1.36,2.88,.04,.04,.12,'#5a3a22'],[3.4,.4,2.52,.32,.32,.42,'#f1ece1','cyl']);
+    // task chair, back toward the room
+    p.push([c(-.85),2.75,1.45,1.7,1.6,.22,'#2b2b2d'],[c(-.85),4.3,1.8,1.7,.18,1.7,'#2b2b2d'],[c(-.1),3.45,.2,.2,.2,1.25,C.black,'cyl'],[c(-.85),2.75,0,1.7,1.6,.15,C.black,'cyl']);
+    // shoes and shins under the desk (clear of its drawer), thighs on the seat
+    for(const s of [-1,1]){
+      const u=c(s*.3-.24);
+      p.push([u,1.95,0,.48,.75,.2,shoe],[u+.02,2.35,.2,.44,.42,1.45,slacks],[u,2.32,1.65,.48,1.45,.28,slacks]);
+    }
+    // torso: blouse under an open cardigan
+    p.push([c(-.66),3.3,1.95,1.32,.85,1.85,cardigan],[c(-.3),3.26,2.4,.6,.06,1.35,blouse],[c(-.8),3.35,3.45,1.6,.75,.35,cardigan]);
+    // upper arms at her sides, forearms out to the keyboard, hands on the keys
+    for(const s of [-1,1]){
+      const u=s<0?c(-.98):c(.7);
+      p.push([u,3.4,2.75,.28,.5,.95,cardigan],[u+(s<0?.08:-.08),2.0,2.6,.28,1.85,.25,cardigan],[u+(s<0?.12:-.12),1.55,2.56,.26,.48,.14,skin]);
+    }
+    // neck and head, facing the screen (toward v=0)
+    p.push([c(-.14),3.55,3.78,.28,.3,.25,skin],[c(-.36),3.25,3.98,.72,.82,.9,skin,'cyl']);
+    // eyes, lips and glasses (tortoise frames, arms back to the ears)
+    p.push([c(-.24),3.24,4.48,.12,.04,.07,'#3a4b5c'],[c(.12),3.24,4.48,.12,.04,.07,'#3a4b5c'],[c(-.08),3.2,4.08,.16,.04,.05,'#c46d6d'],
+      [c(-.31),3.2,4.44,.27,.04,.16,'#5b3a24'],[c(.04),3.2,4.44,.27,.04,.16,'#5b3a24'],[c(-.04),3.2,4.52,.08,.04,.04,'#5b3a24'],
+      [c(-.38),3.22,4.55,.03,.5,.04,'#5b3a24'],[c(.35),3.22,4.55,.03,.5,.04,'#5b3a24']);
+    // blonde hair pulled back over the crown, sides and back into a high ponytail
+    p.push([c(-.39),3.32,4.72,.78,.82,.24,hair],[c(-.4),3.45,4.2,.06,.66,.58,hair],[c(.34),3.45,4.2,.06,.66,.58,hair],
+      [c(-.38),3.85,4.05,.76,.27,.85,hair],[c(-.36),3.28,4.82,.72,.5,.1,hairDark],
+      [c(-.08),4.1,4.5,.16,.1,.14,'#c46a86'],                                                    // scrunchie
+      [c(-.12),4.18,3.9,.24,.24,.62,hair,'cyl'],[c(-.08),4.22,3.62,.16,.18,.3,hairDark,'cyl']);  // ponytail
+    return {W,block:false,parts:p};
+  }
+  put(U,'bedroom 4','Allie, working at the desk (cat photo on the monitor)','design',38.0,48.5,'N',allieAtDesk(),
+    {keep:true,talk:{name:'Allie',line:"I'm busy, please return later.",at:place(38.0,48.5,'N',4.8,[[2.45,3.66,4.4,0,0,0]])[0]}});
   put(U,'bedroom 4','Bookcase','design',43.5,40.0,'W',bookcase(3,7,D_.oak));
   put(U,'bedroom 4','Bookcase','design',43.5,43.1,'W',bookcase(3,7,D_.oak));
   put(U,'bedroom 4','File credenza with printer','design',32.5,41.8,'E',{W:5,block:true,parts:[...tvConsole(5,D_.walnut).parts,[.6,.25,1.95,1.5,1.1,.55,'#2b2b2d'],[3.2,.3,1.95,.9,.9,.12,D_.cream],[3.25,.35,2.07,.8,.8,.1,D_.linen]]});

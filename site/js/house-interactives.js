@@ -7,6 +7,7 @@
        reach      how far away (feet) the visitor can use it; cone is the aim tolerance in degrees (default 24)
        text()     the prompt verb, e.g. "Turn on lamp"; return '' to hide the prompt
        use()      the action; tick(dt) animates and returns true while something is still moving
+   say(name, line) shows a speech bubble (people in the house use it when the visitor talks to them).
    The visitor aims the view at a thing and presses F (or clicks while the pointer is locked, or taps the prompt).
    State (lamps on or off, doors open) is kept in localStorage so the house stays as it was left; "Tidy house" clears it. */
 'use strict';
@@ -123,6 +124,27 @@ const HouseInteractives=(()=>{
     el.hidden=false;
   }
 
+  // ---- a speech bubble above the prompt: say(name, line) shows "name: line" for a few seconds
+  let bubble=null,bubbleTimer=0;
+  function say(name,line){
+    if(!bubble){
+      const style=document.createElement('style');
+      style.textContent='.say-bubble{position:fixed;left:50%;bottom:calc(172px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:13;max-width:min(80vw,420px);'+
+        'padding:10px 16px;border-radius:16px;background:#fffdf7;color:#1d2a26;font:500 15px/1.35 system-ui,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.3);text-align:center;pointer-events:none}'+
+        '.say-bubble::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:#fffdf7}'+
+        '.say-bubble b{color:#183b31}.say-bubble[hidden]{display:none}';
+      document.head.appendChild(style);
+      bubble=document.createElement('div');bubble.className='say-bubble';bubble.id='sayBubble';bubble.setAttribute('role','status');bubble.hidden=true;
+      document.body.appendChild(bubble);
+    }
+    bubble.innerHTML='';
+    const b=document.createElement('b');b.textContent=name+': ';
+    bubble.append(b,document.createTextNode(line));bubble.hidden=false;
+    tone(520,.12,{type:'triangle',gain:.06});tone(440,.16,{type:'triangle',gain:.05,delay:.11});   // a short "mm-hm"
+    clearTimeout(bubbleTimer);bubbleTimer=setTimeout(()=>{bubble.hidden=true;},4000);
+  }
+  const hush=()=>{if(bubble)bubble.hidden=true;clearTimeout(bubbleTimer);};
+
   // ---- aiming: the thing closest to the line of sight, within reach and the aim cone
   // v: {active, x, y, z (eye height, plan feet), yaw, pitch, level z}. pitch is positive when looking down.
   function aim(v){
@@ -152,7 +174,7 @@ const HouseInteractives=(()=>{
     const had=state.view;state.view=v&&v.active?v:null;
     if(!v||!v.active){
       state.target=null;hidePrompt();
-      if(had){silence();for(const d of defs.values())d.leave?.();}   // left the house: taps and burners switch off
+      if(had){silence();hush();for(const d of defs.values())d.leave?.();}   // left the house: taps and burners switch off
       return moving;
     }
     const t=aim(v);
@@ -170,7 +192,7 @@ const HouseInteractives=(()=>{
     return true;
   }
 
-  return {register,clear,update,use,get,set,reset,approach,smooth,sfx,tone,noise,loopSet,proximity,ambient,
+  return {register,clear,update,use,say,get,set,reset,approach,smooth,sfx,tone,noise,loopSet,proximity,ambient,
     target:()=>state.target?state.target.id:null,
     moving:()=>state.moving,
     list:()=>[...defs.values()].map(d=>({id:d.id,label:d.label||d.id,x:d.x,y:d.y,z:d.z,text:d.text?.()||''})),
