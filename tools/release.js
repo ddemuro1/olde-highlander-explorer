@@ -1,25 +1,43 @@
 // Prepares a publish of site/ to the artifact, and records one afterwards.
 //
 //   node tools/release.js          stamp versions, then list the files that differ from what is live
-//   node tools/release.js --mark   after publishing: move the `live` branch to HEAD and push it (commit first)
+//   node tools/release.js --mark   after publishing: push HEAD to `live` and `main` (commit first)
 //
 // Stamping: every script and stylesheet that site/index.html loads gets ?v=<first 8 hex of its content
 // hash>, so a changed file always gets a new URL (browsers fetch it fresh) and an unchanged one keeps its
 // URL (browsers keep their cached copy). Nothing to remember by hand.
 //
-// What is live: the `live` branch (also on GitHub, so every clone knows it) marks the commit that was last
-// published; a newer origin/live wins over a stale local one. Files under site/ that changed since then (committed or not, plus new ones) are listed with the JSON `files` argument for publish_files
+// What is live: origin's `live` branch marks the commit that was last published, and `main` follows it.
+// Both steps refuse to run unless HEAD contains origin/live and origin/main, so a checkout that is behind
+// cannot publish over newer work; nothing is ever force-pushed. Files under site/ that differ from
+// origin/live (committed or not, plus new ones) are listed with the JSON `files` argument for publish_files
 // in patch mode. Deleted files are listed separately, for its `remove` argument.
 const fs=require('fs'),path=require('path'),crypto=require('crypto'),{execFileSync}=require('child_process');
 const root=path.join(__dirname,'..'),site=path.join(root,'site'),index=path.join(site,'index.html');
 const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 
+const fail=msg=>{console.error(msg);process.exit(1)};
+
+// The guard for both steps: read what origin has now and require HEAD to contain it.
+try{git('fetch','-q','origin','+refs/heads/live:refs/remotes/origin/live','+refs/heads/main:refs/remotes/origin/main')}
+catch{fail('Could not fetch `live` and `main` from origin, so it is unknown what is published. Nothing done.')}
+const missing=['live','main'].filter(b=>{
+  try{git('merge-base','--is-ancestor','origin/'+b,'HEAD');return false}catch{return true}
+});
+if(missing.length){
+  const shallow=git('rev-parse','--is-shallow-repository')==='true';
+  fail('Refusing: this checkout lacks commits that are on '+missing.map(b=>'origin/'+b).join(' and ')+'.\n'+
+    (shallow?'This clone is shallow; run `git fetch --unshallow origin` first. Then ':'Run ')+
+    missing.map(b=>'`git merge origin/'+b+'`').join(' and ')+', check the result, and start again at step 1.');
+}
+
 if(process.argv.includes('--mark')){
-  if(git('status','--porcelain','--','site'))
-    {console.error('site/ has uncommitted changes: commit what was published, then mark.');process.exit(1)}
-  git('branch','-f','live','HEAD');
-  try{git('push','-f','origin','live');console.log('live -> '+git('rev-parse','--short','HEAD')+', pushed to GitHub.')}
-  catch(e){console.error('live -> HEAD locally; pushing it failed, retry: git push -f origin live');process.exit(1)}
+  if(git('status','--porcelain','--','site'))fail('site/ has uncommitted changes: commit what was published, then mark.');
+  // No force: if someone else marked a publish since the guard ran, both branches are left as they are.
+  try{git('push','--atomic','origin','HEAD:refs/heads/live','HEAD:refs/heads/main')}
+  catch{fail('Push rejected; `live` and `main` are unchanged. If someone else published meanwhile, merge '+
+    'origin/live, then publish again from step 1 so the artifact has both changes.')}
+  console.log('live and main -> '+git('rev-parse','--short','HEAD')+', pushed to GitHub.');
   process.exit(0);
 }
 
@@ -35,12 +53,7 @@ html=html.replace(/(<(?:script|link)\b[^>]*?\b(?:src|href)=")([^"?#:]+\.(?:js|cs
 if(stamped.length){fs.writeFileSync(index,html);console.log('Stamped new versions: '+stamped.join(', '))}
 
 // 2. Files that differ from the live commit.
-try{git('fetch','-q','origin','live')}catch{}
-let base;
-for(const ref of ['refs/heads/live','refs/remotes/origin/live'])if(!base)try{base=git('rev-parse','--verify','-q',ref)}catch{}
-if(base)try{const remote=git('rev-parse','--verify','-q','refs/remotes/origin/live');
-  if(remote!==base&&git('merge-base','--is-ancestor',base,remote)===''){base=remote}}catch{}
-if(!base){console.error('No `live` branch: point it at the commit that is published now (git branch live <commit>).');process.exit(1)}
+const base=git('rev-parse','--verify','origin/live');
 const lines=s=>s?s.split('\n'):[];
 const changed=new Set([...lines(git('diff','--name-only',base,'--','site')),
   ...lines(git('ls-files','--others','--exclude-standard','--','site'))]);

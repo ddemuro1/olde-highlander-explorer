@@ -6,13 +6,17 @@
 
 ## Publishing
 
+0. Note the artifact's version (`get_artifact`): it is the `base_version` for step 2, so a publish made by
+   someone else in the meantime is rejected instead of overwritten.
 1. `node tools/release.js`: stamps every script and stylesheet in `site/index.html` with `?v=<content hash>`
    (never edit those by hand) and prints the files that differ from the `live` branch, as a `files=[...]`
    list ready for `publish_files`.
 2. Commit, then `publish_files` in patch mode with that list (`as` = path under `site/`).
-3. `git push`, then `node tools/release.js --mark`: moves the `live` branch to HEAD and pushes it.
+3. `git push`, then `node tools/release.js --mark`: pushes HEAD to both `live` and `main`.
 
-The `live` branch always marks the commit that is on the artifact, so GitHub and the artifact stay in step.
+The `live` branch always marks the commit that is on the artifact, and `main` follows it, so GitHub and the
+artifact stay in step. Start new work from `main`. `release.js` refuses to run on a checkout that lacks commits
+from either branch: merge them first. Never force-push `live` or `main`.
 
 ## Checking changes
 
