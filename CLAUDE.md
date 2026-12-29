@@ -27,12 +27,17 @@ status badge with renderer, errors, shader errors, lit windows, cars with lights
 One scene: `tools/check.sh night-car "hour=20&view=car&graphics=high&t=150"`. Parameters are documented at
 the top of `check-mode.js`. Software rendering runs at about 1 frame per second.
 
-Each standard scene is compared with its approved screenshot in `tools/baselines/`; the run fails when one
-differs (mean difference or number of changed blocks over the limit). After an intended visual change,
-`CHECK_UPDATE=1 tools/check.sh` saves new baselines: look at them, then commit them with the change.
+`check.js` pins the page's date (`CHECK_DATE`, default 2026-10-10 noon Central), so sun, moon, season and calendar don't
+drift. Each scene saves `shots/<name>.png` (the whole page, to look at) and `shots/<name>.3d.png` (the 3D picture alone,
+640x400); the latter is compared with the approved one in `tools/baselines/`, and the run fails when it differs (mean
+difference or number of changed blocks over the limit). After an intended visual change, `CHECK_UPDATE=1 tools/check.sh`
+saves new baselines: look at them, then commit them with the change. Changes to the interface alone don't show in the
+baselines.
 
-GitHub Actions (`.github/workflows/check.yml`) runs the same scenes on every push: errors fail the run,
-baseline differences show as warnings, and the screenshots are attached to the run as `check-shots`.
+GitHub Actions (`.github/workflows/check.yml`) runs on every push except `live` and `main` (they only ever receive
+commits already pushed on a branch): the scenes split across six machines (`CHECK_SHARD=1/6`), and a `walking` job runs
+`check-traced-enter.js`, `check-traced-reach.js` (fails under 90% of any floor) and `pickleball-shots.js`. Errors and
+baseline differences fail the run; the screenshots are attached as `check-shots-<n>`.
 
 The same badge works for a person: open the artifact URL with `?check&hour=21&view=car`.
 

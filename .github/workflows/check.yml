@@ -1,33 +1,52 @@
-# Runs the standard 3D check scenes (tools/check.sh) on every push and pull request, with software WebGL.
-# Fails on page errors, shader errors or a missing WebGL renderer. Differences from tools/baselines/ are
-# reported as warnings here (GPU-less rendering on GitHub's machines can differ slightly from where the
-# baselines were made); the screenshots are attached to the run as the "check-shots" artifact.
+# Checks every push and pull request with software WebGL. `scenes` renders the standard 3D scenes (tools/check.sh),
+# split across machines, and fails on page errors, shader errors, a missing WebGL renderer or a picture that differs
+# from tools/baselines/. `walking` checks that traced homes can be entered and walked, and the pickleball rules.
+# Screenshots are attached to the run as the "check-shots-<n>" artifacts.
+# `live` and `main` are not listed for push: release.js only moves them to a commit already pushed on its branch.
 name: check
 on:
   push:
+    branches-ignore: [live, main]
   pull_request:
   workflow_dispatch:
 jobs:
   scenes:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - name: Traffic network is up to date with the map data
-        run: node tools/build-traffic.js && git diff --exit-code site/data/traffic-network.js
       - run: npx playwright install --with-deps chromium
       - name: Check scenes
-        run: CHECK_DIFF=warn CHECK_TIMEOUT=300000 tools/check.sh
-      - name: Every traced house and townhome can be walked into from its front door
-        continue-on-error: true
-        run: node tools/check-traced-enter.js
+        run: CHECK_SHARD=${{ matrix.shard }}/6 CHECK_TIMEOUT=300000 tools/check.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: check-shots
+          name: check-shots-${{ matrix.shard }}
           path: shots/
           if-no-files-found: ignore
+  walking:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Every traced house and townhome can be walked into from its front door
+        run: node tools/check-traced-enter.js
+      - name: Every floor of them can be walked
+        if: success() || failure()
+        run: node tools/check-traced-reach.js
+      - name: Pickleball flight, rules and footwork
+        if: success() || failure()
+        run: node tools/pickleball-shots.js

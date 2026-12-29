@@ -17,10 +17,16 @@ export CHECK_URL="http://127.0.0.1:$port/index.html"
 status=0
 # On GitHub Actions a failed scene is tried once more (shared machines can stall the slow software renderer);
 # the first attempt's reasons still show as annotations on the run.
-run(){ node tools/check.js "$1" "$2" || { [ -n "${GITHUB_ACTIONS:-}" ] && echo "retrying $1" && node tools/check.js "$1" "$2"; } || status=1; }
+# CHECK_SHARD=2/6 runs every sixth standard scene, starting with the second (CI splits the set across machines).
+shard=${CHECK_SHARD:-1/1}; scene=0
+run(){
+  if [ -n "${standard:-}" ]; then scene=$((scene+1)); [ $(( (scene-1) % ${shard#*/} + 1 )) -eq ${shard%/*} ] || return 0; fi
+  node tools/check.js "$1" "$2" || { [ -n "${GITHUB_ACTIONS:-}" ] && echo "retrying $1" && node tools/check.js "$1" "$2"; } || status=1
+}
 if [ $# -ge 1 ]; then
   run "$1" "${2:-}"
 else
+  standard=1
   run night-street   "hour=22&view=walk:home&graphics=high&t=150"
   run night-car      "hour=20&view=car&graphics=high&t=150"
   run night-overview "hour=19&view=orbit:orbitNeighborhood&graphics=high&t=150"

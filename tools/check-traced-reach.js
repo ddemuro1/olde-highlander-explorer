@@ -12,5 +12,8 @@ const {chromium}=require('playwright');const {spawn}=require('child_process');
  const out=await pg.evaluate(()=>TracedInteriors.lots().map(l=>TracedInteriors.reach(l)));
  for(const r of out)console.log(JSON.stringify(r));
  console.log('errors',errs);
- await b.close();srv.kill();
+ // a floor that is mostly out of reach means a sealed room or a broken stair (normal houses reach 95% or more)
+ const low=out.filter(r=>r.error||r.ground.share<.9||(r.upper&&r.upper.share<.9)).map(r=>r.lot);
+ if(low.length)console.log('UNREACHABLE: less than 90% of a floor can be walked on lots '+low.join(', '));
+ await b.close();srv.kill();process.exit(low.length||errs.length?1:0);
 })();

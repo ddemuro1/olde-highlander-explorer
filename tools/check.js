@@ -3,12 +3,14 @@
 //   CHECK_URL=http://127.0.0.1:8765/index.html node tools/check.js <name> "<query>"
 // Optional: CHECK_DIR (where PNGs go, default shots/), CHECK_WAIT (ms after ready, default 3000),
 // CHECK_VIEWPORT (e.g. 390x844, default 1280x800), CHECK_BEFORE / CHECK_EVAL (a JS expression to run in the page before / after the screenshot).
-// Baselines: when tools/baselines/<name>.png exists, the screenshot is compared with it (shrunk to 80x50
-// grey blocks, header and badge masked): baseline.score is the mean difference (0-255) and
-// baseline.changedBlocks counts blocks that changed by more than 12, which catches a small object (one
-// car) changing. Over either limit (CHECK_DIFF_LIMIT, default 1.5; CHECK_BLOCK_LIMIT, default 6) the run
-// fails, or only warns with CHECK_DIFF=warn.
-// CHECK_UPDATE=1 saves the screenshot as the new baseline instead. CHECK_TIMEOUT: ms for each wait (default 90000).
+// The page's clock starts at a fixed date in Central time (CHECK_DATE, default below), so the sun, moon, season and
+// neighborhood calendar are the same on every run.
+// Baselines: the comparison uses a second screenshot of the 3D picture alone (shots/<name>.3d.png, 640x400, interface
+// hidden), because fonts differ between machines. When tools/baselines/<name>.png exists the two are compared
+// (shrunk to 80x50 grey blocks): baseline.score is the mean difference (0-255) and baseline.changedBlocks counts
+// blocks that changed by more than 12, which catches a small object (one car) changing. Over either limit
+// (CHECK_DIFF_LIMIT, default 1.5; CHECK_BLOCK_LIMIT, default 6) the run fails, or only warns with CHECK_DIFF=warn.
+// CHECK_UPDATE=1 saves the 3D screenshot as the new baseline instead. CHECK_TIMEOUT: ms for each wait (default 90000).
 const path=require('path');
 const {chromium}=require('playwright');
 (async()=>{
@@ -27,7 +29,15 @@ const {chromium}=require('playwright');
     // SwiftShader gives real WebGL without a GPU; the app then picks Light graphics unless graphics= is set.
     browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
     const [vw,vh]=(process.env.CHECK_VIEWPORT||'1280x800').split('x').map(Number);
-    const page=await browser.newPage({viewport:{width:vw||1280,height:vh||800},deviceScaleFactor:1});
+    const page=await browser.newPage({viewport:{width:vw||1280,height:vh||800},deviceScaleFactor:1,timezoneId:'America/Chicago'});
+    // Shift the page's clock to the pinned date; it still runs, so timers and animations behave normally.
+    await page.addInitScript(start=>{
+      const Real=Date,offset=start-Real.now();
+      window.Date=class extends Real{
+        constructor(...a){super(...(a.length?a:[Real.now()+offset]))}
+        static now(){return Real.now()+offset}
+      };
+    },Date.parse(process.env.CHECK_DATE||'2026-10-10T12:00:00-05:00'));
     page.setDefaultTimeout(limit);page.setDefaultNavigationTimeout(limit);
     page.on('pageerror',e=>logs.push('pageerror: '+e.message));
     page.on('console',m=>{if(m.type()==='error')logs.push('console: '+m.text().slice(0,300))});
@@ -42,7 +52,9 @@ const {chromium}=require('playwright');
     const stats=await page.evaluate(()=>window.OHCheck?{...window.OHCheck.stats(),
       errorList:window.OHCheck.errors.slice(-5),shaderList:window.OHCheck.shaderErrors.slice(-3)}:null);
     const evaluated=process.env.CHECK_EVAL?await page.evaluate(process.env.CHECK_EVAL).catch(e=>'error: '+e.message):undefined;
-    const baseline=await compare(page,out,name);
+    const scene=path.join(dir,name+'.3d.png');
+    await shoot3d(page,scene,limit);
+    const baseline=await compare(page,scene,name);
     console.log(JSON.stringify({shot:out,stats,baseline,timing,before,evaluated,logs:logs.slice(-8)},null,1));
     const ok=stats&&stats.renderer==='WebGL'&&!stats.errors&&!stats.shaderErrors&&!logs.length;
     const drifted=baseline&&baseline.over&&process.env.CHECK_DIFF!=='warn';
@@ -64,8 +76,21 @@ const {chromium}=require('playwright');
   }
 })();
 
+// The 3D picture alone, at 640x400 to keep the committed baselines small.
+async function shoot3d(page,file,timeout){
+  await page.addStyleTag({content:'body *{visibility:hidden!important}canvas,#envTint{visibility:visible!important}dialog{display:none!important}'});
+  const full='data:image/png;base64,'+(await page.screenshot({timeout})).toString('base64');
+  const small=await page.evaluate(async src=>{
+    const img=new Image();img.src=src;await img.decode();
+    const c=document.createElement('canvas');c.width=640;c.height=Math.round(640*img.height/img.width);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL('image/png').split(',')[1];
+  },full);
+  require('fs').writeFileSync(file,Buffer.from(small,'base64'));
+}
+
 // Mean per-block grey difference between a screenshot and its baseline, decoded and shrunk in the
-// browser so no image library is needed. Moving pixels (fps figure, header) are masked out.
+// browser so no image library is needed.
 async function compare(page,shot,name){
   const fs=require('fs'),file=path.join(__dirname,'baselines',name+'.png');
   if(process.env.CHECK_UPDATE==='1'){
@@ -74,16 +99,11 @@ async function compare(page,shot,name){
   if(!fs.existsSync(file))return null;
   const url=f=>'data:image/png;base64,'+fs.readFileSync(f).toString('base64');
   const limit=+(process.env.CHECK_DIFF_LIMIT||1.5);
-  // The badge's real size (it grows as rows are added), plus a margin; the old fixed mask as a floor.
-  const box=await page.evaluate(()=>{const r=document.getElementById('ohCheck')?.getBoundingClientRect();
-    return r&&r.width?{left:Math.min(990,r.left-6),bottom:Math.max(200,r.bottom+6)}:{left:990,bottom:200};});
-  const score=await page.evaluate(async([a,b,box])=>{
+  const score=await page.evaluate(async([a,b])=>{
     const grey=async src=>{
       const img=new Image();img.src=src;await img.decode();
       const c=document.createElement('canvas');c.width=80;c.height=50;
       const g=c.getContext('2d');g.drawImage(img,0,0,80,50);
-      const w=img.width,h=img.height;g.fillStyle='#000';
-      g.fillRect(0,0,80,Math.ceil(70/h*50));g.fillRect(Math.floor(box.left/w*80),0,80,Math.ceil(box.bottom/h*50));
       const d=g.getImageData(0,0,80,50).data,out=[];
       for(let i=0;i<d.length;i+=4)out.push(.299*d[i]+.587*d[i+1]+.114*d[i+2]);
       return out;
@@ -92,7 +112,7 @@ async function compare(page,shot,name){
     let sum=0,blocks=0;
     x.forEach((v,i)=>{const d=Math.abs(v-y[i]);sum+=d;if(d>12)blocks++});
     return {mean:sum/x.length,blocks};
-  },[url(shot),url(file),box]);
+  },[url(shot),url(file)]);
   const blockLimit=+(process.env.CHECK_BLOCK_LIMIT||6);
   return {score:+score.mean.toFixed(2),limit,changedBlocks:score.blocks,blockLimit,
     over:score.mean>limit||score.blocks>blockLimit};
