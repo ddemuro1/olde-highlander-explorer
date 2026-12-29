@@ -102,10 +102,15 @@ async function compare(page,shot,name){
   const score=await page.evaluate(async([a,b])=>{
     const grey=async src=>{
       const img=new Image();img.src=src;await img.decode();
-      const c=document.createElement('canvas');c.width=80;c.height=50;
-      const g=c.getContext('2d');g.drawImage(img,0,0,80,50);
-      const d=g.getImageData(0,0,80,50).data,out=[];
-      for(let i=0;i<d.length;i+=4)out.push(.299*d[i]+.587*d[i+1]+.114*d[i+2]);
+      const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+      const g=c.getContext('2d');g.drawImage(img,0,0);
+      // Average each block ourselves: the canvas's own shrinking samples a few pixels and varies by machine.
+      const d=g.getImageData(0,0,c.width,c.height).data,sum=new Array(4000).fill(0),n=new Array(4000).fill(0);
+      for(let y=0,i=0;y<c.height;y++)for(let x=0;x<c.width;x++,i+=4){
+        const k=Math.floor(y*50/c.height)*80+Math.floor(x*80/c.width);
+        sum[k]+=.299*d[i]+.587*d[i+1]+.114*d[i+2];n[k]++;
+      }
+      const out=sum.map((v,k)=>v/n[k]);
       return out;
     };
     const [x,y]=await Promise.all([grey(a),grey(b)]);

@@ -9,6 +9,10 @@ on:
     branches-ignore: [live, main]
   pull_request:
   workflow_dispatch:
+# a newer push to a branch replaces the run still in progress
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   scenes:
     runs-on: ubuntu-latest
