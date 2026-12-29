@@ -146,6 +146,12 @@ def dilate(m, n):
     return m
 
 
+# Stairs the single-straight-flight detector gets wrong, as (box, top) in the rotated plan frame (front at the bottom).
+# Mitchell's stair is L-shaped (three risers up from the dinette, a landing, then a run up to the upstairs hall); only straight
+# flights are modelled, so this is the long run plus the landing, entered from the dinette side of the landing.
+STAIR_OVERRIDES = {('harbor', 'mitchell'): ([45.62, 9.7, 48.67, 20.25], -1)}
+
+
 def build_upper(b, s, r, side, k, bw, bh, W, H):
     """Second floor registered to the first (the builder exports both on one page frame, so the shift is the difference of the origins),
     plus the stair flight both floors show."""
@@ -177,6 +183,9 @@ def build_upper(b, s, r, side, k, bw, bh, W, H):
     skin = (P & dilate(~P, 2))[3:-3, 3:-3] & ~dilate(cell_grid(walls, ny, nx), 1)
     sb = [(flight['box'][0] - ox) / sc, (flight['box'][1] - oy) / sc, (flight['box'][2] - ox) / sc, (flight['box'][3] - oy) / sc]
     (box,), _, _, _ = rot([sb], [], side, bw, bh)
+    override = STAIR_OVERRIDES.get((b, s))
+    if override:
+        box = override[0]
     axis = 'y' if (box[3] - box[1]) >= (box[2] - box[0]) else 'x'
     free = fp & ~cell_grid(walls, ny, nx)
     def band(x0, y0, x1, y1):
@@ -189,7 +198,7 @@ def build_upper(b, s, r, side, k, bw, bh, W, H):
     pts = [[q['at'][0] + dx, q['at'][1] + dy] for q in r2['rooms']]
     _, pts, _, _ = rot([], pts, side, bw, bh)
     rooms = [dict(name=q['name'], at=[R(p[0]), R(p[1])]) for q, p in zip(r2['rooms'], pts)]
-    top = 1 if hi >= lo else -1
+    top = override[1] if override else (1 if hi >= lo else -1)
     ey = axis == 'y'
     exit_ = (((box[0] + box[2]) / 2, (box[3] if top > 0 else box[1]) + top * 1.8) if ey
              else ((box[2] if top > 0 else box[0]) + top * 1.8, (box[1] + box[3]) / 2))
@@ -292,4 +301,5 @@ def main():
     print('wrote site/data/traced-plans.js', len(js) // 1024, 'KB')
 
 
-main()
+if __name__ == "__main__":
+    main()
