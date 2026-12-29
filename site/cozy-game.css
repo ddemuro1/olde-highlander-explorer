@@ -415,3 +415,14 @@ body.game-welcome .mapwrap{height:100%;background:#789081}
 @media(pointer:coarse){#npcTalk{bottom:126px}#npcTalk kbd{display:none}}
 @media(max-width:640px){#npcTalk{font-size:14px;padding:10px 11px 8px}}
 .golfing #npcTalk,.slide-riding #npcTalk{display:none}
+
+/* Narrow phones: keep the whole name in the header and the three walking buttons on one row. */
+@media(max-width:400px){
+  body:not(.game-planner) header{padding-inline:8px;gap:4px}
+  body:not(.game-planner) .brand .brand-short{font-size:14px}
+  body:not(.game-planner) .game-tabs button{padding-inline:7px}
+  body.game-explore #walkActions{gap:4px;right:8px;max-width:calc(100% - 118px)}
+  body.game-explore #walkActions button{min-width:52px;padding-inline:7px}
+}
+/* The map's hint ends before the north and zoom buttons. */
+@media(max-width:520px){body.game-map #status.readout{max-width:calc(100% - 240px)}}

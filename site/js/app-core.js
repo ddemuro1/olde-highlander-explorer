@@ -250,7 +250,9 @@ function status(t){
         else t=touch?'Stick up to pedal · Down to brake · Release to coast':'Hold W to pedal · Release to coast · S or Space to brake · ← → steer · F for free look';
       }
       else t=touch?'Stick moves · Drag to look · Run, crouch or jump':'WASD move · Space jump · C crouch · Shift run · Drag to look';
-    }else t=touch?(pan3D?'Drag to pan':'Drag to orbit')+' · Pinch to zoom · Twist to rotate · Slide two fingers to tilt'
+    }else t=touch&&innerWidth<=400?'Pinch to zoom'
+      :touch&&innerWidth<=520?(pan3D?'Drag to pan':'Drag to orbit')+' · Pinch to zoom'
+      :touch?(pan3D?'Drag to pan':'Drag to orbit')+' · Pinch to zoom · Twist to rotate · Slide two fingers to tilt'
       :pan3D?'Drag to pan · Scroll to zoom · Shift or right-drag to orbit':'Drag to orbit · Scroll to zoom';
   }
   $('status').textContent=(storageOK?'':'Local save unavailable · ')+(t||hints[mode]);

@@ -53,7 +53,7 @@ header button:focus-visible{color:#173c32}
 @media(max-width:760px){#orbitTools #walkMode,#orbitTools #bikeLook:not([hidden]){display:block}#walkStart{max-width:43vw}}
 .display-option{display:flex;align-items:center;gap:9px;min-height:38px}
 .display-option input{width:18px;height:18px}
-#envTint{position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:multiply;background:#fff;opacity:0;transition:background-color .6s}#envChip{position:absolute;z-index:2;top:14px;right:14px;min-height:30px;padding:3px 10px;font-size:12px;border-radius:15px;background:#fbfcf7ed;box-shadow:0 2px 12px #20302118}@media(max-width:760px){#envChip{top:auto;bottom:46px;right:7px;min-height:28px;font-size:11px}}.display-focus #envChip,.display-no-nav #envChip{display:none}.display-no-tools .mapbar,.display-no-nav .navbox,.display-no-hints .readout{display:none}
+#envTint{position:absolute;inset:0;z-index:1;pointer-events:none;mix-blend-mode:multiply;background:#fff;opacity:0;transition:background-color .6s}#envChip{position:absolute;z-index:2;top:14px;right:14px;min-height:30px;padding:3px 10px;font-size:12px;border-radius:15px;background:#fbfcf7ed;box-shadow:0 2px 12px #20302118}@media(max-width:760px){#envChip{right:7px;min-height:28px;font-size:11px}}.display-focus #envChip,.display-no-nav #envChip{display:none}.display-no-tools .mapbar,.display-no-nav .navbox,.display-no-hints .readout{display:none}
 .display-focus header,.display-focus .sidebar,.display-focus .mapbar,.display-focus .navbox,.display-focus .readout,.display-focus #walkCrosshair{display:none}
 .display-focus body,.display-focus{margin:0}
 body.display-focus .app,body.display-focus .hidepanel .app{display:block;height:100dvh}
@@ -178,3 +178,5 @@ body.game-explore #dialog.activity-dialog.pickleball-dialog.pickle-expanded{
 .interior-badge[hidden]{display:none}.interior-badge .ib-head{display:flex;align-items:baseline;gap:6px;min-height:28px;padding:4px 10px;border:0;background:transparent;border-radius:15px;font:inherit;color:inherit;cursor:pointer;margin:0 auto}.interior-badge .ib-head:hover{background:transparent}.interior-badge .ib-room{font-size:13px}.interior-badge .ib-level{opacity:.65}
 .interior-badge .ib-more{align-self:center;display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid currentColor;font:italic 600 10px/1 Georgia,serif;opacity:.55}.interior-badge.open .ib-more{opacity:1;background:#213c32;color:#fff;border-color:#213c32}
 .interior-badge .ib-detail{display:none;flex-wrap:wrap;gap:4px 6px;justify-content:center;padding:0 10px 7px;text-align:center}.interior-badge.open .ib-detail{display:flex}.interior-badge .ib-note{flex-basis:100%;font-size:11.5px;opacity:.85}.interior-badge .ib-note:empty{display:none}.interior-badge .src-badge{font-size:10.5px}
+/* Phones in portrait: the room name sits under the lot and time chips, on one line. */
+@media(max-width:520px){.interior-badge{top:56px;width:max-content}}

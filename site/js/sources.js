@@ -44,7 +44,7 @@ function srcBadge(kind,label){
 }
 function srcVersion(){
   const m=(document.querySelector('script[src*="sources.js"]')||{}).src||'';
-  const v=/[?&]v=(\d+)/.exec(m);return v?v[1]:'?';
+  const v=/[?&]v=([0-9a-f]+)/.exec(m);return v?v[1]:'?';
 }
 function srcCorrectionNote(){
   return 'Olde Highlander Explorer correction (version '+srcVersion()+')\n\nWhat is wrong or missing:\n\nWhere in the app (view, place or lot):\n\nSource I am relying on (document name and page, if any):\n\n(Please do not include private documents or personal details.)';

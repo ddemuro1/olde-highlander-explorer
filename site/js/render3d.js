@@ -1566,10 +1566,12 @@ function drawScene(preview=moving3D) {
     }
   }
   // On a phone the walking buttons (Run, Crouch, Jump) sit where these credits go, so lift them above.
-  const lift=walkView.active&&W<=520?115:0;
-  ctx.textAlign='right';ctx.textBaseline='top';ctx.font='600 11px system-ui';
-  ctx.fillStyle='#203529';ctx.fillText(layers.terrain?'3D · Estimated grade and illustrative finishes':'3D · Level ground and illustrative finishes',W-12, H-63-lift);
-  if(surroundingsShown()){ctx.font='500 10px system-ui';ctx.fillStyle='#203529c0';ctx.fillText('Surroundings · map data © OpenStreetMap contributors',W-12,H-78-lift)}
+  const lift=walkView.active&&(W<=520||matchMedia('(pointer: coarse)').matches)?115:0;
+  // A pale outline keeps the credits readable over dark ground and roofs.
+  const credit=(text,y)=>{ctx.strokeText(text,W-12,y);ctx.fillText(text,W-12,y)};
+  ctx.textAlign='right';ctx.textBaseline='top';ctx.font='600 11px system-ui';ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='#fbfcf7d9';
+  ctx.fillStyle='#203529';credit(layers.terrain?'3D · Estimated grade and illustrative finishes':'3D · Level ground and illustrative finishes',H-63-lift);
+  if(surroundingsShown()){ctx.font='500 11px system-ui';ctx.fillStyle='#203529';credit('Surroundings · map data © OpenStreetMap contributors',H-79-lift)}
   }
 }
 
