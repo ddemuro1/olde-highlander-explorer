@@ -108,7 +108,7 @@ const HouseFixtures=(()=>{
           let m=0;for(const id of d.follow.ids)m=Math.max(m,rts.get(id)?.open||0);
           rt.open=clamp((m-d.follow.from)/(1-d.follow.from));
         }else rt.open=HI.approach(rt.open,rt.goal,rate,dt);
-        if(d.kind==='water'&&rt.goal){rt.onFor+=dt;if(rt.onFor>30){rt.goal=0;wake();}}   // nobody leaves the tap running forever
+        if(d.kind==='water'&&rt.goal&&!window.OHCheck){rt.onFor+=dt;if(rt.onFor>30){rt.goal=0;wake();}}   // auto-off after 30 s, except in check mode (slow screenshots)
         apply(dt);
         // a running tap keeps animating; everything else only while it moves
         return d.kind==='water'?(rt.open>.001||rt.goal===1):(rt.open!==prev||(!d.follow&&rt.open!==rt.goal));
