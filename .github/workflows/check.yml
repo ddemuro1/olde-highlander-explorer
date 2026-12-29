@@ -22,6 +22,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Check scenes
         run: CHECK_DIFF=warn CHECK_TIMEOUT=300000 tools/check.sh
+      - name: Every traced house and townhome can be walked into from its front door
+        continue-on-error: true
+        run: node tools/check-traced-enter.js
       - if: always()
         uses: actions/upload-artifact@v4
         with:

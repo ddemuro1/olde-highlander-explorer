@@ -1,7 +1,8 @@
 /* Olde Highlander Explorer: house-fixtures.js. Loaded after house-interactives.js, before house-interior.js; classic script.
    Builds the things in the Lot 251 house that move or run when used, from the `movers` list in interior-design.js:
      swing   fridge doors, dishwasher door      slide   freezer drawer, dishwasher rack
-     toggle  hood light, burners, fridge light  water   running taps
+     toggle  hood light, burners, fridge light, TVs   water   running taps, and showers (spray: cone radius at the floor)
+     flush   toilets: a flush and refill sound for `run` seconds, nothing moves
    HouseInterior.build() calls HouseFixtures.build(ctx) with its own drawing helpers; each mover becomes a small mesh on a
    pivot (so only it moves, the merged static house is untouched) and registers with HouseInteractives. */
 'use strict';
@@ -43,10 +44,11 @@ const HouseFixtures=(()=>{
         // a stream from the spout to the basin, falling drops, and a ring that pulses where it lands
         const top=P(d.spout[0],d.spout[1],lz+d.spout[2]),len=d.spout[2]-d.floor;
         const wg=new T.Group();wg.position.set(...top);wg.visible=false;
-        const stream=new T.Mesh(new T.CylinderGeometry(.026,.036,len,8),waterMaterial(.5));
+        const spray=d.spray||0;
+        const stream=spray?new T.Mesh(new T.CylinderGeometry(.06,spray,len,18,1,true),waterMaterial(.22)):new T.Mesh(new T.CylinderGeometry(.026,.036,len,8),waterMaterial(.5));
         const dropMat=waterMaterial(.85),drops=[];
-        for(let i=0;i<10;i++){const m=new T.Mesh(new T.SphereGeometry(.022,5,4),dropMat);drops.push(m);wg.add(m);}
-        const ring=new T.Mesh(new T.RingGeometry(.06,.13,16),waterMaterial(.5));
+        for(let i=0;i<(spray?24:10);i++){const m=new T.Mesh(new T.SphereGeometry(.022,5,4),dropMat);drops.push(m);wg.add(m);}
+        const ring=new T.Mesh(spray?new T.RingGeometry(spray*.5,spray*1.05,24):new T.RingGeometry(.06,.13,16),waterMaterial(spray?.35:.5));
         ring.rotation.x=-Math.PI/2;ring.position.y=-len+.012;
         wg.add(stream,ring);
         for(const m of [stream,ring,...drops])m.frustumCulled=false;
@@ -54,8 +56,9 @@ const HouseFixtures=(()=>{
         apply=dt=>{
           const e=HI.smooth(rt.open);rt.t+=dt;wg.visible=rt.open>.01;
           stream.scale.set(1+.12*Math.sin(rt.t*37),e,1+.12*Math.cos(rt.t*31));stream.position.y=-len*e/2;
-          drops.forEach((m,i)=>{const ph=(rt.t*2.6+i/drops.length)%1;m.visible=e>.6;m.position.set(Math.sin(i*2.4)*.03,-ph*len*e,Math.cos(i*1.7)*.03);});
-          const s=1+.35*Math.abs(Math.sin(rt.t*16));ring.scale.set(s,s,s);ring.visible=e>.85;
+          drops.forEach((m,i)=>{const ph=(rt.t*(spray?3.4:2.6)+i/drops.length)%1,r=spray?(.06+(spray-.06)*ph)*(.55+.45*((i*7)%5)/4):.03;
+            m.visible=e>.6;m.position.set(Math.sin(i*2.4)*r,-ph*len*e,Math.cos(i*2.4)*r);});
+          const s=1+(spray?.08:.35)*Math.abs(Math.sin(rt.t*16));ring.scale.set(s,s,s);ring.visible=e>.85;
         };
       }else{
         const pv=new T.Group();
@@ -92,7 +95,7 @@ const HouseFixtures=(()=>{
         const running=d.runLoop&&now()<rt.runEnd;
         if(loopKind)g+=loopGain*clamp(rt.open*(d.kind==='toggle'?1:1.2))*HI.proximity(ax,ay,az);
         if(loopKind)pushLoop(HI,loopKind,d.id,g);
-        if(d.runLoop)pushLoop(HI,d.runLoop,d.id,running?.07*HI.proximity(ax,ay,az):0);
+        if(d.runLoop)pushLoop(HI,d.runLoop,d.id,running?(d.runGain??.07)*HI.proximity(ax,ay,az):0);
         const busy=(loopKind&&(rt.goal||rt.open>.01))||running;
         if(!busy){if(loopKind)pushLoop(HI,loopKind,d.id,0);HI.ambient(d.id,null);}
       };
@@ -110,6 +113,10 @@ const HouseFixtures=(()=>{
         // a running tap keeps animating; everything else only while it moves
         return d.kind==='water'?(rt.open>.001||rt.goal===1):(rt.open!==prev||(!d.follow&&rt.open!==rt.goal));
       };
+      const flush=()=>{
+        if(now()<rt.runEnd)return;
+        rt.runEnd=now()+(d.run||5);HI.sfx.flush?.();wake();
+      };
       const toggle=()=>{
         rt.goal=rt.goal?0:1;rt.onFor=0;
         (HI.sfx[rt.goal?d.sfxOn:d.sfxOff]||HI.sfx.click)();
@@ -120,7 +127,8 @@ const HouseFixtures=(()=>{
         if(d.kind==='water'||d.hazard){rt.goal=0;rt.open=0;apply(0);sound();}
       };
       HI.register({id:d.id,label:d.noun||d.id,x:ax??0,y:ay??0,z:az,reach:d.reach??5,cone:d.cone??30,
-        text:d.noUse?()=>'':()=>rt.goal?d.off:d.on,use:d.noUse?()=>{}:toggle,tick,leave});
+        text:d.noUse?()=>'':d.kind==='flush'?()=>now()<rt.runEnd?d.off:d.on:()=>rt.goal?d.off:d.on,
+        use:d.noUse?()=>{}:d.kind==='flush'?flush:toggle,tick,leave});
     }
     return {materials};
   }

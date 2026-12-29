@@ -11,6 +11,9 @@
 const PARKWAY={width:77,medianHalf:4.5,laneHalf:5,
   // Where the median opens: Snyder Way's connection, then the driveways the mapped road shows.
   openings:[1082,1538,1782,2042,2301,2422,2988,3149],openHalf:26};
+// The mapped road's west end: both carriageways stop at x -1925, where a crossover joins them and a
+// service drive leaves to the north (OpenStreetMap). The pavement stops just past the drive.
+const PARKWAY_WEST={cross:-1925,end:-1970,drive:-1941,driveHalf:11};
 
 // The mapped carriageways (OpenStreetMap, registered to the model). The plan's centerline is a
 // straight line at y 3422; the real road drifts about 30 feet either way, so past the plan's
@@ -31,7 +34,7 @@ function parkwayRefine(community){
   const road=community.roads.find(r=>r.name==='Oconomowoc Parkway');
   if(!road)return;
   road.width=PARKWAY.width;
-  const xs=[-2140,-2050,-1925,-1285,-600,34,761,1358,1538,2038,2577,3149,3199,3330];
+  const xs=[PARKWAY_WEST.end,-1925,-1285,-600,34,761,1358,1538,2038,2577,3149,3199,3330];
   road.path=xs.map(x=>[x,+parkwayMid(x).toFixed(1)]);
 }
 
@@ -47,7 +50,9 @@ function parkwayModel(){
     for(let k=i>1?1:0;k<=n;k++)samples.push({p:[a[0]+u[0]*len*k/n,a[1]+u[1]*len*k/n],n:[-u[1],u[0]],u});
   }
   const at=(s,o)=>[s.p[0]+s.n[0]*o,s.p[1]+s.n[1]*o];
-  const open=x=>PARKWAY.openings.some(o=>Math.abs(x-o)<PARKWAY.openHalf);
+  // West of the nose the median stops: the crossover, then the dead end where the drive turns off.
+  const nose=PARKWAY_WEST.cross+PARKWAY.openHalf;
+  const open=x=>x<nose||PARKWAY.openings.some(o=>Math.abs(x-o)<PARKWAY.openHalf);
   // Rings for each stretch of samples where `keep` holds: a band from offset o0 to o1.
   const bands=(o0,o1,keep)=>{
     const rings=[];let run=[];
@@ -62,11 +67,19 @@ function parkwayModel(){
   const marks=[],tx=crossingPaint;
   const m=PARKWAY.medianHalf;
   // Median: curb, then planted ground.
-  marks.push([bands(-m-1.6,m+1.6,s=>!open(s.p[0])),'#aeaca3','concrete']);
-  marks.push([bands(-m,m,s=>!open(s.p[0])),'#6f8f55','turf']);
+  // A rounded nose where the median ends at the crossover.
+  const first=samples.find(s=>!open(s.p[0])),cap=r=>Array.from({length:13},(_,k)=>{
+    const t=k/12*Math.PI;
+    return [first.p[0]-first.u[0]*r*Math.sin(t)+first.n[0]*r*Math.cos(t),first.p[1]-first.u[1]*r*Math.sin(t)+first.n[1]*r*Math.cos(t)];
+  });
+  marks.push([[...bands(-m-1.6,m+1.6,s=>!open(s.p[0])),cap(m+1.6)],'#aeaca3','concrete']);
+  marks.push([[...bands(-m,m,s=>!open(s.p[0])),cap(m)],'#6f8f55','turf']);
   // Edge lines and lane lines, broken at the openings.
   const free=s=>!open(s.p[0]);
-  for(const side of [-1,1])marks.push([bands(side*(half-3.6),side*(half-3.1),free),tx,'paint']);
+  // Edge lines run on past the crossover: the south one to the dead end, the north one to the drive.
+  const edgeFree=side=>s=>s.p[0]>PARKWAY_WEST.end+6&&(side>0||s.p[0]>PARKWAY_WEST.drive+PARKWAY_WEST.driveHalf+22)&&
+    !PARKWAY.openings.some(o=>Math.abs(s.p[0]-o)<PARKWAY.openHalf);
+  for(const side of [-1,1])marks.push([bands(side*(half-3.6),side*(half-3.1),edgeFree(side)),tx,'paint']);
   for(const side of [-1,1])marks.push([bands(side*(m+1.6+.3),side*(m+1.6+.8),free),'#d5ae3c','paint']);
   // Dashed lane lines: 10 ft of paint every 40 ft.
   const dashes=[];
@@ -86,23 +99,34 @@ function parkwayModel(){
   // Snyder Way's mouth: flared corners and a crosswalk with a stop bar.
   const snyder=community.roads.filter(r=>r.name==='Snyder Way').map(r=>r.path.at(-1)).sort((a,b)=>b[1]-a[1])[0];
   const fillets=[],bars=[];
-  if(snyder){
-    const [sx]=snyder,edge=samples.reduce((best,s)=>Math.abs(s.p[0]-sx)<Math.abs(best.p[0]-sx)?s:best),ey=edge.p[1]-half,R=26,hw=19;
+  // Flared corners where a road meets the Parkway's north edge; returns that edge's y.
+  const mouth=(sx,hw,R)=>{
+    const edge=samples.reduce((best,s)=>Math.abs(s.p[0]-sx)<Math.abs(best.p[0]-sx)?s:best),ey=edge.p[1]-half;
     for(const side of [-1,1]){
       const cx=sx+side*hw,ring=[[cx,ey+1],[cx,ey-R]];
       for(let k=1;k<=10;k++){
         const f=k/10*Math.PI/2;
-        ring.push([cx+side*R-side*R*Math.cos(f)+side*0,ey-R+R*Math.sin(f)]);
+        ring.push([cx+side*R-side*R*Math.cos(f),ey-R+R*Math.sin(f)]);
       }
       // The arc above runs from the road edge out to the Parkway's edge; close it along the edge.
       ring.push([cx+side*R,ey+1]);
       fillets.push(ring);
     }
+    return ey;
+  };
+  if(snyder){
+    const [sx]=snyder,ey=mouth(sx,19,26),hw=19;
     for(let i=0;i<9;i++){
       const x=sx-hw+3+i*3.8;
       bars.push([[x,ey-12],[x+1.7,ey-12],[x+1.7,ey-20],[x,ey-20]]);
     }
     bars.push([[sx-hw,ey-24],[sx,ey-24],[sx,ey-25.6],[sx-hw,ey-25.6]]);
+  }
+  // The service drive at the west end, paved up to where the mapped drive is drawn (surroundings.js).
+  {
+    const {drive:dx,driveHalf:dh}=PARKWAY_WEST,ey=mouth(dx,dh,16);
+    fillets.push([[dx-dh,ey+1],[dx+dh,ey+1],[dx+dh,ey-70],[dx-dh,ey-70]]);
+    bars.push([[dx,ey-14],[dx+dh-1,ey-14],[dx+dh-1,ey-15.6],[dx,ey-15.6]]);
   }
   marks.push([fillets,streetColor,undefined]);
   marks.push([bars,tx,'paint']);

@@ -51,12 +51,14 @@ function drawAttachedCatalogHome(home,face,terrain,detail){
   // One scheme per building.
   const scheme=houseColorway((home.seed??home.ids[0])+(condo?3:0));
   const roof=scheme.roof,trim='#e7e1d6',glass='#506d74';
+  // a building whose two units are walkable (js/traced-interiors.js) hides its whole shell while a visitor is inside either unit
+  const shell=typeof TracedInteriors!=='undefined'&&TracedInteriors.shellFor(home)||0;
   const facet=(points,color,parent,order=1)=>{
     const surface=face(points.map(([x,y,z])=>{
       const p=world(x,y);
       return [...p,z+z0-terrain(...p)];
     }),color,'detail');
-    surface.paint=true;
+    surface.paint=true;if(shell)surface.homeShell=shell;
     if(parent)surface.depth=parent.depth-order*.002;
     return surface;
   };

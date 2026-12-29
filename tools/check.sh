@@ -32,6 +32,8 @@ else
   # the longest queue at a traffic signal in the morning rush.
   run region-night   "hour=20.5&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
   run region-day     "hour=13&view=orbit:orbitNeighborhood&cam=1900,-250,1800,-140,14&graphics=high&t=150"
+  run club-outside   "hour=15&view=orbit:orbitNeighborhood&cam=-350,975,170,-150,24&graphics=high&t=150"
+  run parkway-west   "hour=13&view=orbit:orbitNeighborhood&cam=-1900,3350,460,-160,38&graphics=high&t=150"
   run region-car     "hour=12&view=region:3&graphics=high&t=150"
   run region-signal  "hour=8&view=region:signal:queue&graphics=high&t=150"
   run inside-great    "hour=13&view=inside:great&graphics=high&t=150"
@@ -40,5 +42,14 @@ else
   run inside-club-entry "hour=13&view=inside:club-entry&graphics=high&t=150"
   run inside-club-fire  "hour=20&view=inside:club-fire&graphics=high&t=150"
   run inside-traced     "hour=13&view=inside:lot-157@great&graphics=high&t=150"
+  run inside-town       "hour=13&view=inside:lot-201@great&graphics=high&t=150"
+  run inside-town-front "hour=13&view=inside:lot-103&graphics=high&t=150"
+  # Things in the house you can use (house-fixtures.js): each scene stands near one, uses it and looks at it.
+  run use-tv          "hour=20&view=inside:great&from=52,17.6&dist=9&use=great-room-tv&graphics=high&t=150"
+  run use-bedroom-tv  "hour=21&view=inside:primary&from=20,7&dist=8&use=primary-bedroom-tv&graphics=high&t=150"
+  run use-shower      "hour=13&view=inside:primaryBath&from=16.5,23.6&dist=4.2&use=primary-shower&graphics=high&t=150"
+  run use-tap         "hour=13&view=inside:primaryBath&from=16,20.9&dist=2.8&use=primary-bath-sink-1&graphics=high&t=150"
+  run use-beverage    "hour=13&view=inside:kitchen&from=42.1,21&dist=3.4&use=beverage-fridge&graphics=high&t=150"
+  run use-tub         "hour=13&view=inside:hallBath&from=27.3,18.4&dist=3.4&use=hall-shower&graphics=high&t=150"
 fi
 exit $status
