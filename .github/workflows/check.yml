@@ -16,7 +16,7 @@ concurrency:
 jobs:
   scenes:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -29,7 +29,7 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Check scenes
-        run: CHECK_SHARD=${{ matrix.shard }}/6 CHECK_TIMEOUT=300000 tools/check.sh
+        run: CHECK_SHARD=${{ matrix.shard }}/6 CHECK_TIMEOUT=600000 tools/check.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:

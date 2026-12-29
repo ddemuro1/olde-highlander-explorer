@@ -6,7 +6,7 @@
 // The page's clock starts at a fixed date in Central time (CHECK_DATE, default below), so the sun, moon, season and
 // neighborhood calendar are the same on every run.
 // Baselines: the comparison uses a second screenshot of the 3D picture alone (shots/<name>.3d.png, 640x400, interface
-// hidden), because fonts differ between machines. When tools/baselines/<name>.png exists the two are compared
+// and map text hidden), because fonts differ between machines. When tools/baselines/<name>.png exists the two are compared
 // (shrunk to 80x50 grey blocks): baseline.score is the mean difference (0-255) and baseline.changedBlocks counts
 // blocks that changed by more than 12, which catches a small object (one car) changing. Over either limit
 // (CHECK_DIFF_LIMIT, default 1.5; CHECK_BLOCK_LIMIT, default 6) the run fails, or only warns with CHECK_DIFF=warn.
@@ -76,8 +76,14 @@ const {chromium}=require('playwright');
   }
 })();
 
-// The 3D picture alone, at 640x400 to keep the committed baselines small.
+// The 3D picture alone, at 640x400 to keep the committed baselines small. Text drawn on the map (lot numbers,
+// credits) is left out: fonts differ between machines.
 async function shoot3d(page,file,timeout){
+  await page.evaluate(async()=>{
+    CanvasRenderingContext2D.prototype.fillText=CanvasRenderingContext2D.prototype.strokeText=()=>{};
+    if(typeof draw==='function')draw();
+    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+  });
   await page.addStyleTag({content:'body *{visibility:hidden!important}canvas,#envTint{visibility:visible!important}dialog{display:none!important}'});
   const full='data:image/png;base64,'+(await page.screenshot({timeout})).toString('base64');
   const small=await page.evaluate(async src=>{

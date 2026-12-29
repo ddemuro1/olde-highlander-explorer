@@ -28,8 +28,8 @@ One scene: `tools/check.sh night-car "hour=20&view=car&graphics=high&t=150"`. Pa
 the top of `check-mode.js`. Software rendering runs at about 1 frame per second.
 
 `check.js` pins the page's date (`CHECK_DATE`, default 2026-10-10 noon Central), so sun, moon, season and calendar don't
-drift. Each scene saves `shots/<name>.png` (the whole page, to look at) and `shots/<name>.3d.png` (the 3D picture alone,
-640x400); the latter is compared with the approved one in `tools/baselines/`, and the run fails when it differs (mean
+drift. Each scene saves `shots/<name>.png` (the whole page, to look at) and `shots/<name>.3d.png` (the 3D picture alone
+without map text, 640x400); the latter is compared with the approved one in `tools/baselines/`, and the run fails when it differs (mean
 difference or number of changed blocks over the limit). After an intended visual change, `CHECK_UPDATE=1 tools/check.sh`
 saves new baselines: look at them, then commit them with the change. Changes to the interface alone don't show in the
 baselines.
