@@ -7,10 +7,11 @@
    Sources (checked 2026-12-09): visitoconomowoc.com (calendar and featured events), oconomowoc-wi.gov news flash,
    oconomowoc.org (Carriages with the Clauses), onmilwaukee.com holidays in Oconomowoc 2026, fox6now.com Holiday Train
    schedule, lakecountryfamilyfun.com. 2027 items (checked 2026-12-11): oconomowoc.org Chili Fest page, the Oconomowoc
-   Arts Center 2026-2027 season brochure (oasd.k12.wi.us). Recurring dates vary by year: keep the wording vague, and check before adding dates. */
+   Arts Center 2026-2027 season brochure (oasd.k12.wi.us). Rechecked 2026-12-31: the Arts Center events page,
+   both Chili Fest pages and the visitoconomowoc.com calendar. Recurring dates vary by year: keep the wording vague, and check before adding dates. */
 'use strict';
 const localCalendar={
-  updated:'2026-12-11',
+  updated:'2026-12-31',
   months:{
     1:{season:'Deep winter: bitter cold snaps, snowbanks along the driveways, ice on the lakes and ice-fishing shanties out on them.',
       events:['Oconomowoc Chili Fest downtown, usually late January or the start of February',
@@ -43,20 +44,16 @@ const localCalendar={
         'The CPKC Holiday Train comes through town in December','Christmas and New Year’s']}
   },
   dated:[
-    {from:'2026-12-05',to:'2026-12-05',text:'The Christmas parade and tree lighting downtown happened Saturday, December 5; Christmas on the Isthmus along North Lake Road the same evening, for the Lake Area Free Clinic'},
-    {from:'2026-12-09',to:'2026-12-09',lead:7,text:'The CPKC Holiday Train stops on Wednesday, December 9 at about 6:45 PM at the Silver Lake Street rail crossing, with festivities starting about an hour earlier'},
-    {from:'2026-12-10',to:'2026-12-13',lead:7,text:'Carriages with the Clauses: horse-drawn carriage rides downtown with Santa and Mrs. Claus, December 10 to 13, by reservation (word is they sold out)'},
-    {from:'2026-12-12',to:'2026-12-12',lead:7,text:'The Friends of the Oconomowoc Public Library Cookie Walk, Saturday morning December 12, cookies sold by the pound'},
-    {from:'2026-12-13',to:'2026-12-13',lead:7,text:'Wisconsin Philharmonic holiday concert with the Oconomowoc High School, Catholic Memorial and Brookfield Academy choirs, Sunday December 13 at 3 PM'},
-    {from:'2026-12-18',to:'2026-12-18',lead:10,text:'Christmas with Lorie Line at the Oconomowoc Arts Center, Friday December 18 at 7 PM'},
-    {from:'2026-12-31',to:'2026-12-31',lead:10,text:'Noon Year’s Eve for families on December 31'},
-    {from:'2027-01-08',to:'2027-01-08',lead:10,text:'Dinosaur Dimensions, a family show with life-size animatronic dinosaurs, at the Oconomowoc Arts Center, Friday January 8 at 7 PM'},
+    {from:'2026-12-31',to:'2026-12-31',lead:10,text:'Noon Year’s Eve for families, the morning of December 31 at Meadow View Elementary, with kids’ races and a ball drop at noon'},
+    {from:'2027-01-08',to:'2027-01-08',lead:10,text:'Dinosaur Dimensions, a family show with life-size animatronic dinosaurs, at the Oconomowoc Arts Center, Friday January 8, now starting at 6 PM'},
     {from:'2027-01-09',to:'2027-01-09',lead:10,text:'Duran Decade, the Milwaukee Duran Duran tribute band, at the Oconomowoc Arts Center, Saturday January 9 at 7 PM'},
-    {from:'2027-01-28',to:'2027-01-30',lead:7,text:'The Oconomowoc High School student-directed play at the Arts Center, January 28 to 30'},
-    {from:'2027-01-30',to:'2027-01-30',lead:14,text:'Chili Fest downtown, Saturday January 30 from 11 AM to 3 PM'},
+    {from:'2027-01-28',to:'2027-01-30',lead:7,text:'The Oconomowoc High School student-directed play, The Butler Did It, at the high school, January 28 to 30'},
+    {from:'2027-01-30',to:'2027-01-30',lead:14,text:'Chili Fest downtown, Saturday January 30 from 11 AM to 3 PM; tasting tickets go on sale January 4'},
+    {from:'2027-02-11',to:'2027-02-13',lead:7,text:'Silver Lake Intermediate’s musical, Beauty and the Beast Jr., February 11 to 13'},
+    {from:'2027-02-25',to:'2027-02-27',lead:7,text:'Nature Hill Intermediate’s musical, Mary Poppins Jr., February 25 to 27'},
     {from:'2027-03-05',to:'2027-03-05',lead:10,text:'Six Appeal, the all-voices a cappella group, at the Oconomowoc Arts Center, Friday March 5 at 7 PM'},
     {from:'2027-03-14',to:'2027-03-14',lead:10,text:'Uptown, a Motown and soul show, at the Oconomowoc Arts Center, Sunday March 14 at 2 PM'},
-    {from:'2027-04-15',to:'2027-04-17',lead:7,text:'The OHS Players’ spring show at the Oconomowoc Arts Center, April 15 to 17'},
+    {from:'2027-04-15',to:'2027-04-17',lead:7,text:'The OHS Players’ spring play at the high school, April 15 to 17'},
     {from:'2027-04-25',to:'2027-04-25',lead:10,text:'The Wisconsin Philharmonic’s season finale at the Oconomowoc Arts Center, Sunday April 25 at 3 PM'},
     {from:'2027-05-15',to:'2027-05-15',lead:10,text:'John McGivern’s A Man For All Seasons, stories about growing up in Wisconsin, at the Oconomowoc Arts Center, Saturday May 15 at 7 PM'}
   ]
