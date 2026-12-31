@@ -105,7 +105,8 @@ function trailCamera3D(x) {
 const exterior3D={
   siding:['#867766','#726454'], sidingJoint:'#685b4d',
   roof:['#333437','#3e3f42','#2d2e30'], trim:'#2f2f30',
-  stone:['#d3cab9','#ebe4d5','#c9bdab','#e0d5c4'],
+  // Pale, warm white ashlar in mixed course heights, as selected and as drawn on A-4.00.
+  stone:['#dcd6ca','#ebe7de','#d0c8b9','#e3ded3','#d6d0c3'], stoneMortar:'#bdb6a8', stoneSill:'#cfc9bc',
   // Stone veneer and sill per A-4.00: wainscot on the front walls and garage piers, 1'-0" returns on the sides.
   stoneHeight:2.67,
   entry:'#865439', garage:'#624832',
@@ -277,10 +278,10 @@ function birchwoodRoof(face) {
   }
   for(const {at:[x,y0],peak} of M.vents()){
     const y=y0+.07,peakZ=peak-1.1,width=3.4,height=1.4;
-    face([[x,y,peakZ],[x+width/2,y,peakZ-height],[x-width/2,y,peakZ-height]],'#45483e','detail');
+    face([[x,y,peakZ],[x+width/2,y,peakZ-height],[x-width/2,y,peakZ-height]],'#1b1c1d','detail');
     for(let i=1;i<=4;i++){
       const v=i/5,z=peakZ-height*v,r=width*v/2;
-      face([[x-r,y+.003,z],[x+r,y+.003,z],[x+r,y+.003,z-.031],[x-r,y+.003,z-.031]],'#6b6b5e','detail');
+      face([[x-r,y+.003,z],[x+r,y+.003,z],[x+r,y+.003,z-.031],[x-r,y+.003,z-.031]],'#4b4c4d','detail');
     }
   }
 }

@@ -180,10 +180,10 @@ function graphicsFrame(terrain,quick,display,visible){
     const span=walkView.active?(high?460:400):d>900?1600:d>300?680:300,step=span/4;
     const u=Math.round(camera.x/step)*step,v=Math.round(camera.y/step)*step;
     const afternoon=routeLook.detail&&routeLook.afternoon;
-    const light=routeLook.detail?routePalette(afternoon):
+    const palette=routeLook.detail?routePalette(afternoon):
       {sun:0xffedcf,sky:0xe3f0ff,ground:0xc4bd99,position:[-1100,1700,820],fog:0xc9dce0,intensity:2.12,ambient:1.85};
     // Time of day and weather (world-env.js) move the sun or moon and set the light and haze colors.
-    const world=WorldEnv.lighting(light),haze=WorldEnv.skyColors('#76a8d1','#cadddf',light.fog);
+    const world=WorldEnv.lighting(palette),haze=WorldEnv.skyColors('#76a8d1','#cadddf',palette.fog);
     const target=[u,v,span,afternoon,Math.round(world.altitude*2),Math.round(world.azimuth*2),world.useSun].join();
     if(target!==gpuCache.target){
       gpuCache.target=target;
@@ -201,7 +201,9 @@ function graphicsFrame(terrain,quick,display,visible){
     // Thin the haze for overview cameras so the whole neighborhood stays crisp.
     scene.fog.density=WorldEnv.fogDensity(.00013*Math.min(1,1100/d),d);
     const motionScale=walkView.active?(gpuCache.motionScale??1):1;
-    const scale=Math.min(light?1:devicePixelRatio||1,walkView.active?(high?1.5:1.18):quick?(high?1.35:1):high?2:1.5,
+    // Phones pack 3 pixels to a point on a small canvas, so they can afford (and need) a finer picture.
+    const phone=Math.min(W,H)<600&&(devicePixelRatio||1)>=2;
+    const scale=Math.min(light?1:devicePixelRatio||1,walkView.active?(phone?(high?1.75:1.5):high?1.5:1.18):quick?(high?1.35:1):high?2:phone?1.75:1.5,
       Math.sqrt((high?5200000:2600000)/(W*H)))*motionScale;
     const w=Math.max(1,Math.round(W*scale)),h=Math.max(1,Math.round(H*scale));
     if(r.domElement.width!==w||r.domElement.height!==h)r.setSize(w,h,false);
@@ -1086,7 +1088,7 @@ function drawScene(preview=moving3D) {
       item.depth=depth-order*.0002;
       return item;
     });
-    const {trim,stone,sidingJoint,openings,stoneHeight}=exterior3D;
+    const {trim,stone,stoneMortar,stoneSill,sidingJoint,openings,stoneHeight}=exterior3D;
     const edge=G.house.findIndex(q=>q[0]===a[0]&&q[1]===a[1]);
     const next=G.house.findIndex(q=>q[0]===b[0]&&q[1]===b[1]);
     const garage=!!opts.garage,maxTop=Math.max(...prof.top.map(q=>q[1])),minTop=(u0,u1)=>Math.min(profAt(prof.top,u0),profAt(prof.top,u1),...prof.top.filter(q=>q[0]>u0&&q[0]<u1).map(q=>q[1]));
@@ -1095,6 +1097,7 @@ function drawScene(preview=moving3D) {
     const frontEnd=Math.max(a[1],b[1]),returnAt=b[1]>a[1]?[length-1,length]:[0,1];
     let zones=opts.upper?[]:wallX<-.99?[[0,length,edge===10?maxTop:stoneHeight]]:
       Math.abs(wallX)<.01&&frontEnd>G.house[0][1]+37?[[Math.max(0,returnAt[0]),Math.min(length,returnAt[1]),stoneHeight]]:[];
+    if(edge===8&&next===9)zones=[]; // the door wall is siding; the stone only returns 1' beside it (A-2.00)
     if(garage&&wallX<-.99){
       // Garage fronts: stone on the piers only, not behind the doors.
       const [left]=G.garage[0],right=G.garage[1][0],step=G.garage[3][0];
@@ -1104,20 +1107,28 @@ function drawScene(preview=moving3D) {
       for(const [u0,u1] of doors){if(u0>u)piers.push([u,u0,stoneHeight]);u=Math.max(u,u1);}
       if(u<length)piers.push([u,length,stoneHeight]);
       zones=piers;
+    }else if(garage&&Math.abs(wallX)<.01&&a[0]===G.garage[3][0]&&b[0]===a[0]){
+      zones=[[0,length,stoneHeight]]; // "stone returns to inside corner" beside the single door
     }
     if(!preview)for(let z=.35;z<maxTop;z+=.334)patch(0,z,length,.025,sidingJoint,1);
     for(const [start,end,top] of zones){
       if(preview){patch(start,.08,end-start,top-.08,stone[2],2);continue;}
-      const rowHeight=top>3?.46:.41;
-      for(let z=.08,row=0;z<top-.08;z+=rowHeight,row++){
-        for(let u=start;u<end-.035;){
-          const width=Math.min(end-u,1.07+.37*Math.sin(u*2+row*5));
-          for(const item of patch(u,z,width-.023,Math.min(rowHeight-.028,top-z),stone[(Math.floor(u*7)+row)%4],2)){
-            item.material='stone';item.axis=Math.abs(wallX)>.5?'xz':'yz';
-          }
+      // Mortar behind the stones, so the joints don't show siding through; then courses of mixed height and length.
+      patch(start,0,end-start,top,stoneMortar,2);
+      const courses=[.42,.27,.36,.48,.30];
+      for(let z=.05,row=0;z<top-.09;row++){
+        const rowHeight=courses[row%courses.length];
+        for(let u=start,n=0;u<end-.035;n++){
+          const seed=Math.abs(Math.sin((u+a[0])*12.9898+(row+a[1])*78.233)*43758.5453)%1;
+          let width=.45+seed*.95;
+          if(end-u-width<.35)width=end-u;
+          patch(u,z,width-.045,Math.min(rowHeight-.045,top-z),stone[(Math.floor(seed*97)+n)%stone.length],3);
           u+=width;
         }
+        z+=rowHeight;
       }
+      // Stone sill on a wainscot (not on the full-height gable).
+      if(top<=stoneHeight)patch(start,top-.03,end-start,.17,stoneSill,4);
     }
     // Frieze board under the roof, following gables and slopes.
     const T=prof.top;
@@ -1127,8 +1138,9 @@ function drawScene(preview=moving3D) {
       const at=(u,z)=>{const [x,y,h]=p(u,z);return capture?[x+wallY*.027,y-wallX*.027,h]:[x,y,h];};
       face([at(u0,t0-.28),at(u1,t1-.28),at(u1,t1),at(u0,t0)],trim,'detail').depth=depth-.0006;
     }
-    patch(0,-1e3,.16,2e3,trim,4);
-    patch(length-.16,-1e3,.16,2e3,trim,4);
+    // Corner boards sit on the siding; where stone turns the corner they start above it.
+    const stoneTop=u=>zones.reduce((z,[u0,u1,top])=>u>=u0-.01&&u<=u1+.01?Math.max(z,top+.14):z,-1e3);
+    for(const u of [0,length-.3])patch(u,stoneTop(u+.15),.3,2e3,trim,4);
     if(!garage&&edge===1&&next===2){
       patch(length-.81,5.4,.46,1.4,trim,5);
       const lamp=patch(length-.73,5.64,.30,.91,'#ddc6a0',6)[0];
@@ -1138,19 +1150,20 @@ function drawScene(preview=moving3D) {
     for(const [u,z,width,h,panes,type] of openings[opts.key??(edge+','+next)]||[]){
       const w=Math.min(width,length-u-.12), tall=Math.min(h,minTop(u,u+w)-z-.1);
       if(w<=0||tall<=0)continue;
-      patch(u-.12,z-.10,w+.24,tall+.20,trim,5);
+      const t=.45; // 6" trim board: sill, sides and header (A-4.00, typical)
+      patch(u-t,z-t,w+2*t,tall+2*t,trim,5);
       const glazed=patch(u,z,w,tall,'#617a82',6)[0];
       if(!glazed)continue;
       if(capture)WorldEnv3D.markWindow(glazed,{house:'lot251',upper:z>8,out:[wallY,-wallX]});
       if(routeLook.detail&&capture){
         const offset=(u,z,n)=>p(u,z).map((value,i)=>i===0?value+wallY*n:i===1?value-wallX*n:value);
-        const sill=z-.13,cap=z+tall+.07;
+        const sill=z-t,cap=z+tall+t-.06;
         for(const [a,b] of [
-          [[u-.12,sill],[u+w+.12,sill]],[[u-.12,cap],[u+w+.12,cap]],
-          [[u-.12,sill],[u-.12,cap]],[[u+w+.12,sill],[u+w+.12,cap]]
+          [[u-t,sill],[u+w+t,sill]],[[u-t,cap],[u+w+t,cap]],
+          [[u-t,sill],[u-t,cap]],[[u+w+t,sill],[u+w+t,cap]]
         ])face([offset(...a,.052),offset(...b,.052),offset(...b,.18),offset(...a,.18)],'#383e3e','detail');
-        face([offset(u-.15,sill,.18),offset(u+w+.15,sill,.18),
-          offset(u+w+.15,sill-.09,.18),offset(u-.15,sill-.09,.18)],'#515957','detail');
+        face([offset(u-t-.03,sill,.18),offset(u+w+t+.03,sill,.18),
+          offset(u+w+t+.03,sill-.09,.18),offset(u-t-.03,sill-.09,.18)],'#515957','detail');
       }
       const paneScreen=!preview&&glazed.pts.every(q=>q[2]>2)?glazed.pts.map(toScreen):null;
       if(!capture&&!preview&&paneScreen){
@@ -1164,11 +1177,11 @@ function drawScene(preview=moving3D) {
       }
       patch(u,z,w,tall*.045,'#3e4e4c',7);
       const joints=panes===3&&w===9?[8/3,19/3]:Array.from({length:panes-1},(_,i)=>w*(i+1)/panes);
-      for(const joint of joints)patch(u+joint-.055,z,.11,tall,trim,8);
+      for(const joint of joints)patch(u+joint-.06,z,.12,tall,trim,14); // well proud of the glass, which is drawn forward
       if(type==='front'){
-        patch(u,z+tall*.51,w,.09,trim,8);
-        for(let pane=0;pane<panes;pane++)patch(u+w*(pane+.5)/panes-.025,z+tall*.51,.05,tall*.49,trim,9);
-      }else if(type==='rear')patch(u,z+tall*.51,w,.075,trim,8);
+        patch(u,z+tall*.51,w,.1,trim,14);
+        for(let pane=0;pane<panes;pane++)patch(u+w*(pane+.5)/panes-.04,z+tall*.51,.08,tall*.49,trim,15);
+      }else if(type==='rear')patch(u,z+tall*.51,w,.075,trim,14);
     }
   }
   if(layers.house) {
@@ -1211,19 +1224,25 @@ function drawScene(preview=moving3D) {
       const center=worldToCamera([(from+to)/2,yDoor,4.545])[2]-.025;
       face([[a,y,.2],[b,y,.2],[b,y,z],[a,y,z]],exterior3D.garage,'#41362f');
       faces.at(-1).depth=center;faces.at(-1).material='wood';faces.at(-1).axis='xz';
-      const panes=bay?4:2, span=(b-a)/panes;
-      for(let i=0;i<panes;i++){
-        const u=a+i*span+.25,v=a+(i+1)*span-.25;
-        face([[u,y,6.73],[v,y,6.73],[v,y,7.6],[u,y,7.6]],'#83999c','detail').depth=center-.004;
-      }
-      for(let i=1;i<panes;i++){
-        const u=a+span*i;
-        face([[u,y,.27],[u+.047,y,.27],[u+.047,y,6.62],[u,y,6.62]],'#594132','detail').depth=center-.002;
-      }
-      for(let row=1;row<5;row++){
-        const h=.2+row*1.56;
-        face([[a,y,h],[b,y,h],[b,y,h+.07],[a,y,h+.07]],'#583f30');
-        faces.at(-1).depth=center-.001;
+      // Long raised panels with a row of windows on top, inside 6" trim at the header and sides (A-4.00).
+      const panes=bay?4:2, span=(b-a-.2)/panes;
+      const flat=(u0,u1,h0,h1,color,lift,order)=>{
+        face([[u0,y+lift,h0],[u1,y+lift,h0],[u1,y+lift,h1],[u0,y+lift,h1]],color,'detail').depth=center-order*.001;
+      };
+      for(const [u0,u1,h0,h1] of [[a-.5,a,0,z+.5],[b,b+.5,0,z+.5],[a,b,z,z+.5]])flat(u0,u1,h0,h1,exterior3D.trim,.03,3);
+      for(let row=0;row<5;row++){
+        const low=.2+row*1.56;
+        if(row)flat(a,b,low-.02,low+.03,'#3f2d22',.008,1);
+        for(let i=0;i<panes;i++){
+          const u=a+.1+i*span+.17,v=a+.1+(i+1)*span-.17;
+          if(row===4){
+            flat(u,v,low+.3,low+1.3,'#2f2a27',.012,2);
+            flat(u+.09,v-.09,low+.39,low+1.21,'#83999c',.018,3);
+          }else{
+            flat(u,v,low+.27,low+1.29,'#4a3426',.012,2);
+            flat(u+.1,v-.1,low+.37,low+1.19,'#6b4f3a',.018,3);
+          }
+        }
       }
     }
     // Three garage fixtures per CO #003. Position is estimated from the elevation.
@@ -1248,14 +1267,23 @@ function drawScene(preview=moving3D) {
     const form=layers.frontPaving?frontPaving3D().porch:G.porch;
     volume(form,.48,'#c9c6bb',['#a9a79a','#b7b5aa']);
     const [px,py]=G.porch[0], porchW=G.porch[1][0]-px, porchFront=G.porch[2][1];
-    for(const u of [px+.32,px+porchW-.7])volume(rect(u,porchFront-.37,.45,.45),8.76,'#242c2d',['#313938','#262d2d'],.48);
+    // Two 8" columns in line with the sides of the entry recess (A-2.00), with base and cap (D-1.70).
+    for(const u of [G.house[9][0],G.house[8][0]].map(x=>x-.33)){
+      volume(rect(u,porchFront-.6,.67,.67),8.76,'#242c2d',['#313938','#262d2d'],.48);
+      for(const [low,high] of [[.48,1.2],[8.2,8.76]])volume(rect(u-.07,porchFront-.67,.81,.81),high,'#242c2d',['#313938','#262d2d'],low);
+    }
     const porchEnd=faces.length;
     if(buildingGPU||eye[1]>py) {
       const wall=worldToCamera([px+porchW/2,py,9])[2];
       const x=px+porchW*.24,y=py+.035,w=porchW*.53;
       face([[x,y,.6],[x+w,y,.6],[x+w,y,7.4],[x,y,7.4]],exterior3D.entry,'detail').depth=wall-.004;
       for(const u of [x-.63,x+w+.17])face([[u,y,.75],[u+.46,y,.75],[u+.46,y,7.4],[u,y,7.4]],'#668286','detail').depth=wall-.005;
-      face([[x+.3,y,4],[x+w-.3,y,4],[x+w-.3,y,7],[x+.3,y,7]],'#627b80','detail').depth=wall-.005;
+      face([[x+.45,y+.01,5],[x+w-.45,y+.01,5],[x+w-.45,y+.01,6.8],[x+.45,y+.01,6.8]],'#627b80','detail').depth=wall-.006;
+      for(const u of [x+.45,x+w/2+.12])face([[u,y+.01,1.2],[u+w/2-.57,y+.01,1.2],[u+w/2-.57,y+.01,4.5],[u,y+.01,4.5]],'#6d412c','detail').depth=wall-.006;
+      // 6" trim around the door and its sidelights.
+      const l=x-.63,r=x+w+.63;
+      for(const [u0,u1,h0,h1] of [[l-.45,l,.5,7.85],[r,r+.45,.5,7.85],[l,r,7.4,7.85]])
+        face([[u0,y+.012,h0],[u1,y+.012,h0],[u1,y+.012,h1],[u0,y+.012,h1]],exterior3D.trim,'detail').depth=wall-.006;
     }
     if(capture){
       // A single building datum keeps ridges, trim and window heads level.
