@@ -10,6 +10,7 @@
 // (shrunk to 80x50 grey blocks): baseline.score is the mean difference (0-255) and baseline.changedBlocks counts
 // blocks that changed by more than 12, which catches a small object (one car) changing. Over either limit
 // (CHECK_DIFF_LIMIT, default 1.5; CHECK_BLOCK_LIMIT, default 6) the run fails, or only warns with CHECK_DIFF=warn.
+// CHECK_GPU=1 uses the graphics card (see below); it never updates baselines.
 // CHECK_UPDATE=1 saves the 3D screenshot as the new baseline instead. CHECK_TIMEOUT: ms for each wait (default 90000).
 const path=require('path');
 const {chromium}=require('playwright');
@@ -27,7 +28,12 @@ const {chromium}=require('playwright');
   let browser;
   try{
     // SwiftShader gives real WebGL without a GPU; the app then picks Light graphics unless graphics= is set.
-    browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+    // CHECK_GPU=1 draws with this computer's graphics card instead: much faster, but its pictures differ slightly
+    // from the SwiftShader baselines, so differences only warn. The new headless mode is the one that uses the card.
+    const gpu=!!process.env.CHECK_GPU;
+    const angle={win32:'d3d11',darwin:'metal'}[process.platform]||'gl';
+    browser=await chromium.launch(gpu?{channel:'chromium',args:['--use-angle='+angle,'--enable-gpu','--ignore-gpu-blocklist']}
+      :{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
     const [vw,vh]=(process.env.CHECK_VIEWPORT||'1280x800').split('x').map(Number);
     const page=await browser.newPage({viewport:{width:vw||1280,height:vh||800},deviceScaleFactor:1,timezoneId:'America/Chicago'});
     // Shift the page's clock to the pinned date; it still runs, so timers and animations behave normally.
@@ -54,10 +60,12 @@ const {chromium}=require('playwright');
     const evaluated=process.env.CHECK_EVAL?await page.evaluate(process.env.CHECK_EVAL).catch(e=>'error: '+e.message):undefined;
     const scene=path.join(dir,name+'.3d.png');
     await shoot3d(page,scene,limit);
+    if(gpu)delete process.env.CHECK_UPDATE;
     const baseline=await compare(page,scene,name);
-    console.log(JSON.stringify({shot:out,stats,baseline,timing,before,evaluated,logs:logs.slice(-8)},null,1));
+    const drawnBy=await page.evaluate(()=>{const g=document.createElement('canvas').getContext('webgl'),i=g&&g.getExtension('WEBGL_debug_renderer_info');return i?g.getParameter(i.UNMASKED_RENDERER_WEBGL):'unknown'});
+    console.log(JSON.stringify({drawnBy,shot:out,stats,baseline,timing,before,evaluated,logs:logs.slice(-8)},null,1));
     const ok=stats&&stats.renderer==='WebGL'&&!stats.errors&&!stats.shaderErrors&&!logs.length;
-    const drifted=baseline&&baseline.over&&process.env.CHECK_DIFF!=='warn';
+    const drifted=baseline&&baseline.over&&process.env.CHECK_DIFF!=='warn'&&!gpu;
     if(baseline&&baseline.over)console.log((drifted?'DIFFERS':'warning: differs')+' from tools/baselines/'+name+'.png: '+
       baseline.score+' mean, '+baseline.changedBlocks+' blocks changed (limits '+baseline.limit+', '+baseline.blockLimit+'). If the change is intended: CHECK_UPDATE=1 tools/check.sh');
     process.exitCode=ok&&!drifted?0:1;

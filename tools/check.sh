@@ -6,6 +6,7 @@
 # it differs from the approved screenshot. Exit status 1 if any scene had a problem or differs too much.
 # The standard scenes pin the neighborhood clock (t=150) so people and cars are in the same places each run.
 # After an intended visual change: CHECK_UPDATE=1 tools/check.sh (saves new baselines; commit them).
+# With a graphics card: CHECK_GPU=1 tools/check.sh (much faster; differences from the baselines only warn).
 set -u
 cd "$(dirname "$0")/.."
 port=$((20000 + RANDOM % 20000))
