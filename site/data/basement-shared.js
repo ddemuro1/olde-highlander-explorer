@@ -7,7 +7,7 @@
    mechanicals and light positions are the plan's (data/interior-birchwood-levels.js, from A-1.00 and E-1.00 of the 12/1/2026 set). */
 'use strict';
 const OH_BASEMENT={
-  ductClear:7.5,                                        // PLACEHOLDER: height under the dropped ducts. The plans don't give it (A-1.00 says "VIF").
+  ductClear:8,                                        // height under the dropped ducts: the owner's estimate for the 9 ft pour. The plans don't give it (A-1.00 says "VIF").
   modes:{asbuilt:'As built',light:'Lightly finished',full:'Fully finished'},
   defaultMode:'light',
   designs:{},

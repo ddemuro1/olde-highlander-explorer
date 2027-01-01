@@ -63,6 +63,7 @@ const BasementDesign=(()=>{
     }
     for(const k of ['bench','snackBar','bar'])if(D[k])add(D[k].rect,D[k].h);
     for(const [x,y] of D.bar?.stools||[])add([x-.4,y-.4,x+.4,y+.4],2);
+    if(D.nook){add(D.nook.table,D.nook.h);add(D.nook.shelf,D.nook.shelfH);for(const [x,y] of D.nook.stools)add([x-.5,y-.5,x+.5,y+.5],1.1);}
     if(D.bath){add(D.bath.vanity,2.9);const [x,y]=D.bath.toilet;add([x-.7,y-.65,39,y+.65],2.5);}
     if(D.study){add(D.study.desk,2.5);add(D.study.bookcase,6);add(D.study.loveseat,2.6);const [x,y]=D.study.chair;add([x-.6,y-.6,x+.6,y+.6],3);}
     return out;
@@ -71,7 +72,7 @@ const BasementDesign=(()=>{
   const note=name=>{const D=design();return D?D.notes[name]||D.note:'';};
 
   // ------------------------------------------------------------------ the lit material
-  const MAX=22,ROOMS=5;
+  const MAX=22,ROOMS=6;
   function litMaterial(T,uniforms){
     const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});
     m.defines={ENV_EXEMPT:''};
@@ -80,13 +81,13 @@ const BasementDesign=(()=>{
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec3 bdO;varying vec3 bdP;varying vec3 bdN;')
         .replace('#include <begin_vertex>','#include <begin_vertex>\nbdP=position-bdO;bdN=normal;');
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${MAX}];uniform int bdCount;uniform float bdZ[${MAX}];uniform vec4 bdR[${ROOMS}];uniform int bdRooms;varying vec3 bdP;varying vec3 bdN;`)
+uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${MAX}];uniform int bdCount;uniform float bdZ[${MAX}];uniform vec4 bdR[${ROOMS}];uniform int bdRooms;uniform float bdRi[${ROOMS}];varying vec3 bdP;varying vec3 bdN;`)
         .replace('#include <color_fragment>',`#include <color_fragment>
 {
   vec3 n=normalize(bdN),eye=cameraPosition-bdO-bdP;if(dot(n,eye)<0.)n=-n;
   vec3 sum=bdAmb*(.82+.18*n.y);
   float zone=0.;vec2 q=bdP.xz+n.xz*.08;   // the closed room this surface faces, 0 for the open basement
-  for(int i=0;i<${ROOMS};i++){if(i>=bdRooms)break;if(all(greaterThan(q,bdR[i].xy))&&all(lessThan(q,bdR[i].zw)))zone=float(i+1);}
+  for(int i=0;i<${ROOMS};i++){if(i>=bdRooms)break;if(all(greaterThan(q,bdR[i].xy))&&all(lessThan(q,bdR[i].zw)))zone=bdRi[i];}
   for(int i=0;i<${MAX};i++){
     if(i>=bdCount)break;
     if(abs(bdZ[i]-zone)>.5)continue;
@@ -99,7 +100,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
   diffuseColor.rgb=diffuseColor.rgb/(1.+.22*diffuseColor.rgb);
 }`);
     };
-    m.customProgramCacheKey=()=>'basement-lit-2';
+    m.customProgramCacheKey=()=>'basement-lit-3';
     return m;
   }
 
@@ -108,7 +109,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     const {T,P,Batch,box:boxAbs,cyl:cylAbs,rod:rodAbs,beam,col,fA,frames,group,skinGroup,baseZ,ceil,plan,stair,shared,newLampMaterial}=ctx;
     const o=P(0,0,baseZ),uniforms={bdO:{value:new T.Vector3(...o)},bdAmb:{value:new T.Color(1,1,1)},
       bdL:{value:Array.from({length:MAX},()=>new T.Vector4(0,0,0,1))},bdC:{value:Array.from({length:MAX},()=>new T.Color(0,0,0))},bdCount:{value:0},
-      bdZ:{value:new Array(MAX).fill(0)},bdR:{value:Array.from({length:ROOMS},()=>new T.Vector4())},bdRooms:{value:0}};
+      bdZ:{value:new Array(MAX).fill(0)},bdR:{value:Array.from({length:ROOMS},()=>new T.Vector4())},bdRooms:{value:0},bdRi:{value:new Array(ROOMS).fill(0)}};
     const lit=litMaterial(T,uniforms),H=ceil-baseZ,boxCut=(r,holes,alongX,c,batch,z0=0,z1=H)=>{
       // an upright slab with rectangular openings: r in plan, holes along its length
       const at=(a,b,za,zb)=>{if(b-a>.005&&zb-za>.005)boxAbs(batch,alongX?a:r[0],alongX?r[1]:a,baseZ+za,alongX?b:r[2],alongX?r[3]:b,baseZ+zb,c);};
@@ -343,16 +344,24 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         box(x0+.55,sb.sink-.65,sb.h-.01,f-.35,sb.sink+.65,sb.h+.012,C.sink);box(x0+.65,sb.sink-.55,sb.h+.012,f-.45,sb.sink+.55,sb.h+.016,'#62676b');
         cyl(x0+.38,sb.sink,sb.h,sb.h+1.1,.045,C.black,8);box(x0+.35,sb.sink-.04,sb.h+1.04,x0+.95,sb.sink+.04,sb.h+1.12,C.black);
         for(const z of [4.7,5.9]){shelfLine([x0,y0+.1,x0+.85,y1-.1],z,C.oak);for(const y of [y0+.5,y1-.6])box(x0,y,z-.3,x0+.06,y+.06,z,C.black);}
-        for(let i=0;i<6;i++)cyl(x0+.42,y0+.45+i*.5,4.8,4.8+(i%2?.35:.5),.13,i%3?C.porcelain:C.cushion,10);for(let i=0;i<4;i++)cyl(x0+.42,y0+.5+i*.72,6,6.18+(i%2)*.25,.24,i%2?C.cabinet:C.porcelain,12);
+        for(let i=0;i<5;i++)cyl(x0+.42,y0+.45+i*.5,4.8,4.8+(i%2?.35:.5),.13,i%3?C.porcelain:C.cushion,10);for(let i=0;i<4;i++)cyl(x0+.42,y0+.5+i*.72,6,6.18+(i%2)*.25,.24,i%2?C.cabinet:C.porcelain,12);
         shade(sb.rect,.4,.35);
       }
-      {   // counter between the oak-wrapped posts, stools on the play side
-        const [x0,y0,x1,y1]=bar.rect,h=D.wraps.size/2+.04,a=D.wraps.list[0][0]+h,b2=D.wraps.list[1][0]-h;
+      {   // the bar's other leg: from the wall to the first oak-wrapped post, stools on the play side
+        const [x0,y0,x1,y1]=bar.rect,h=D.wraps.size/2+.04,a=x0,b2=D.wraps.list[0][0]-h;
         box(a,y0+.75,.05,b2,y1-.1,bar.h-.14,C.counter);for(let x=a+.35;x<b2-.1;x+=.5)box(x,y0+.735,.2,x+.03,y0+.75,bar.h-.3,C.grout);
-        box(x0,y0,bar.h-.14,x1,y1,bar.h,C.counterTop);box(x0+.08,y0+.3,.05,a,y1-.1,bar.h-.14,C.oakDark);box(b2,y0+.3,.05,x1-.08,y1-.1,bar.h-.14,C.oakDark);
+        box(x0,y0,bar.h-.14,x1,y1,bar.h,C.counterTop);box(b2,y0+.3,.05,x1-.08,y1-.1,bar.h-.14,C.oakDark);
         shade([x0,y0+.5,x1,y1],.4,.35);
         for(const [x,y] of bar.stools){soft(x-.55,y-.55,1.95,x+.55,y+.55,2.15,C.oak,.08);for(const u of [-.42,.34])for(const v of [-.42,.34])box(x+u,y+v,.05,x+u+.08,y+v+.08,1.97,C.black);
           for(const v of [-.42,.34]){box(x-.4,y+v,.7,x+.4,y+v+.06,.76,C.black);box(x+v,y-.4,.7,x+v+.06,y+.4,.76,C.black);}shade(centered(x,y,.9,.9),.3,.3);}
+      }
+      if(D.nook){   // building table with a studded board and blocks, poufs, toy cubbies on the return wall
+        const {table:[a,c,b2,d],h,stools,shelf,shelfH}=D.nook;
+        soft(a,c,h-.16,b2,d,h,C.oak,.06);for(const x of [a+.15,b2-.35])for(const y of [c+.15,d-.35])box(x,y,.05,x+.2,y+.2,h-.14,C.oakDark);shade([a,c,b2,d],.35,.35);
+        box(a+.3,c+.3,h,a+2.1,d-.3,h+.04,C.cushion);
+        for(let i=0;i<16;i++){const x=a+.4+(i*1.37)%3.1,y=c+.4+(i*.83)%1.6,z=h+(x<a+2?.04:0),w=i%3?.22:.34;box(x,y,z,x+w,y+.18,z+.12+(i%4)*.11,C.bins[i%C.bins.length]);}
+        stools.forEach(([x,y],i)=>{soft(x-.5,y-.5,.06,x+.5,y+.5,1.05,C[['foamC','cushion','foamB'][i]],.14);shade(centered(x,y,1,1),.3,.25);});
+        cubbies(shelf,shelfH,-1,4,2,2);shade(shelf,.4,.35);
       }
       {   // bath: on the plan's rough-in
         const [x0,y0,x1,y1]=bath.vanity,m=(y0+y1)/2,hz=2.75;
@@ -413,7 +422,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     }
 
     // --- lights
-    const zoneOf=(x,y)=>(D.rooms||[]).findIndex(r=>has(r,x,y))+1,L=D.lights;
+    const zoneOf=(x,y)=>{const i=(D.rooms||[]).findIndex(r=>has(r,x,y));return i<0?0:(D.rooms[i][4]??i)+1;},L=D.lights;
     for(const f of fixtures){
       const disc=L.discAreas.includes(f.area),bulb=!disc&&(!L.bulbAreas||L.bulbAreas.includes(f.area));
       if(disc){const r=L.disc.radius,h=L.disc.thick;cyl(f.x,f.y,f.z-h*.6,f.z,r,C.disc,20,part.ceiling);cylAbs(glow.fixtures,f.x,f.y,baseZ+f.z-h,baseZ+f.z-h*.6,r*.86,'#fffaf0',20);}
@@ -520,7 +529,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     const where=(x,y,z)=>[x,z,y];
     function applyLight(daylight){
       const L=S.light,play=lightsOn(),mv=movie(),D=design(),p=D?(D===light.D?light:full):null,list=[],c=(hex,k)=>new T.Color(hex).multiplyScalar(k);
-      const rooms=D?.rooms||[];uniforms.bdRooms.value=rooms.length;rooms.forEach((r,i)=>uniforms.bdR.value[i].set(...r));
+      const rooms=D?.rooms||[];uniforms.bdRooms.value=rooms.length;rooms.forEach((r,i)=>{uniforms.bdR.value[i].set(r[0],r[1],r[2],r[3]);uniforms.bdRi.value[i]=(r[4]??i)+1;});
       if(play)for(const s of p?p.spots:fixtures.map(f=>({x:f.x,y:f.y,z:f.z-.45,k:1,zone:0})))list.push([where(s.x,s.y,s.z),L.play.reach,c(D?.lights.color||L.play.color,(D?.lights.power||L.play.power)*s.k),s.zone]);
       if(mv){
         const t=p.screen;
@@ -584,7 +593,8 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
 
   // ------------------------------------------------------------------ views and switches
   function view(name){
-    const v=S?.views[name];if(!v)return false;
+    if(!S?.views[name])return false;
+    const v={...S.views[name],...design()?.views?.[name]};   // a design may move a camera with its furniture
     clearWalkInput();
     state.seated=false;
     if(name==='overview'){
@@ -613,7 +623,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       const css=document.createElement('style');
       css.textContent='.bd-panel{position:absolute;left:16px;top:66px;z-index:12;display:grid;gap:6px;width:236px;padding:8px;border-radius:14px;background:rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(0,0,0,.25);font:600 12.5px/1.2 system-ui,sans-serif;color:#213c32}'+
         '.bd-panel[hidden]{display:none}.bd-row{display:flex;gap:4px}.bd-panel button{flex:1;min-height:34px;padding:4px 6px;border:0;border-radius:9px;background:#e6ebe2;color:#213c32;font:inherit;cursor:pointer;touch-action:manipulation}'+
-        '.bd-panel button[aria-pressed=true]{background:#1f4a3a;color:#fff}.bd-panel .bd-head{display:flex;justify-content:space-between;align-items:center;background:transparent;text-align:left;min-height:26px;padding:0 4px}.bd-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}'+
+        '.bd-panel button[aria-pressed=true]{background:#1f4a3a;color:#fff}.bd-panel .bd-head{display:flex;justify-content:space-between;align-items:center;gap:12px;background:transparent;text-align:left;min-height:26px;padding:0 4px}.bd-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}'+
         '.bd-panel.shut{width:auto}.bd-panel.shut>:not(.bd-head){display:none}.bd-panel [hidden]{display:none}'+
         'body.bd-over #walkCrosshair,body.bd-over #walkStick,body.bd-over #walkActions,body.bd-over #gameCallBike{visibility:hidden}'+
         '.bd-design button{padding:4px 3px;font-size:12px;min-height:40px}.bd-labels{position:absolute;inset:0;z-index:11;pointer-events:none;overflow:hidden}.bd-labels[hidden]{display:none}'+
