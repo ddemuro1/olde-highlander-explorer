@@ -1,4 +1,4 @@
-# Checks every push and pull request with software WebGL. `scenes` renders the standard 3D scenes (tools/check.sh),
+# Checks every push and pull request with software WebGL. `plan` picks the scenes the change can affect, `scenes` renders them (tools/check.sh),
 # split across machines, and fails on page errors, shader errors, a missing WebGL renderer or a picture that differs
 # from tools/baselines/. `walking` checks that traced homes can be entered and walked, and the pickleball rules.
 # Screenshots are attached to the run as the "check-shots-<n>" artifacts.
@@ -14,26 +14,46 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  scenes:
+  # Which scenes this change can affect (tools/check-plan.js); "Run workflow" on GitHub runs them all.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: git fetch --depth=1 origin live:refs/remotes/origin/live || true
+      - id: plan
+        run: node tools/check-plan.js ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }}
+  scenes:
+    needs: plan
+    name: scenes (${{ matrix.part.n }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        part: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+      - run: npx playwright install chromium
       - name: Check scenes
-        run: CHECK_SHARD=${{ matrix.shard }}/6 CHECK_TIMEOUT=600000 tools/check.sh
+        run: CHECK_ONLY=${{ matrix.part.only }} CHECK_TIMEOUT=600000 tools/check.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: check-shots-${{ matrix.shard }}
+          name: check-shots-${{ matrix.part.n }}
           path: shots/
           if-no-files-found: ignore
   walking:
@@ -45,7 +65,11 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json') }}
+      - run: npx playwright install chromium
       - name: Every traced house and townhome can be walked into from its front door
         run: node tools/check-traced-enter.js
       - name: Every floor of them can be walked

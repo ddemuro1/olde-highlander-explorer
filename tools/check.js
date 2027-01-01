@@ -10,6 +10,7 @@
 // (shrunk to 80x50 grey blocks): baseline.score is the mean difference (0-255) and baseline.changedBlocks counts
 // blocks that changed by more than 12, which catches a small object (one car) changing. Over either limit
 // (CHECK_DIFF_LIMIT, default 1.5; CHECK_BLOCK_LIMIT, default 6) the run fails, or only warns with CHECK_DIFF=warn.
+// The page's redraw loop is paused while the screenshots are taken (CHECK_HOLD=0 leaves it running).
 // CHECK_GPU=1 uses the graphics card (see below); it never updates baselines.
 // CHECK_UPDATE=1 saves the 3D screenshot as the new baseline instead. CHECK_TIMEOUT: ms for each wait (default 90000).
 const path=require('path');
@@ -44,6 +45,13 @@ const {chromium}=require('playwright');
         static now(){return Real.now()+offset}
       };
     },Date.parse(process.env.CHECK_DATE||'2026-10-10T12:00:00-05:00'));
+    // OHHold.on=true pauses the page's own redraw loop. Software WebGL needs seconds for each frame, and a page that keeps
+    // drawing starves the screenshot (a bathroom scene took 20 minutes that way).
+    await page.addInitScript(()=>{
+      const native=window.requestAnimationFrame.bind(window),waiting=[];let on=false;
+      window.requestAnimationFrame=f=>on?(waiting.push(f),-waiting.length):native(f);
+      window.OHHold={native,get on(){return on},set on(v){on=v;if(!v)for(const f of waiting.splice(0))native(f)}};
+    });
     page.setDefaultTimeout(limit);page.setDefaultNavigationTimeout(limit);
     page.on('pageerror',e=>logs.push('pageerror: '+e.message));
     page.on('console',m=>{if(m.type()==='error')logs.push('console: '+m.text().slice(0,300))});
@@ -53,6 +61,8 @@ const {chromium}=require('playwright');
     mark('ready');
     await page.waitForTimeout(+(process.env.CHECK_WAIT||3000));
     const before=process.env.CHECK_BEFORE?await page.evaluate(process.env.CHECK_BEFORE).catch(e=>'error: '+e.message):undefined;
+    const hold=v=>page.evaluate(v=>{if(window.OHHold)OHHold.on=v},v);
+    if(process.env.CHECK_HOLD!=='0')await hold(true);
     const out=path.join(dir,name+'.png');
     await page.screenshot({path:out,timeout:limit});mark('shot');
     const stats=await page.evaluate(()=>window.OHCheck?{...window.OHCheck.stats(),
@@ -90,7 +100,7 @@ async function shoot3d(page,file,timeout){
   await page.evaluate(async()=>{
     CanvasRenderingContext2D.prototype.fillText=CanvasRenderingContext2D.prototype.strokeText=()=>{};
     if(typeof draw==='function')draw();
-    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+    await new Promise(done=>OHHold.native(()=>OHHold.native(done)));
   });
   await page.addStyleTag({content:'body *{visibility:hidden!important}canvas,#envTint{visibility:visible!important}dialog{display:none!important}'});
   const full='data:image/png;base64,'+(await page.screenshot({timeout})).toString('base64');

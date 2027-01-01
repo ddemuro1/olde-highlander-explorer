@@ -35,7 +35,9 @@ saves new baselines: look at them, then commit them with the change. Changes to 
 baselines.
 
 GitHub Actions (`.github/workflows/check.yml`) runs on every push except `live` and `main` (they only ever receive
-commits already pushed on a branch): the scenes split across six machines (`CHECK_SHARD=1/6`), and a `walking` job runs
+commits already pushed on a branch). `tools/check-plan.js` compares the branch with `live` and picks the scenes the changed files
+can affect (everything when a shared file changed; "Run workflow" on GitHub always runs all), split across up to twelve machines
+(`CHECK_ONLY=day,use-tap`). When adding a site file, give it a rule there only if it can't affect other scenes. A `walking` job runs
 `check-traced-enter.js`, `check-traced-reach.js` (fails under 90% of any floor) and `pickleball-shots.js`. Errors and
 baseline differences fail the run; the screenshots are attached as `check-shots-<n>`.
 

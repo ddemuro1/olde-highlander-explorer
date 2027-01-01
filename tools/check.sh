@@ -18,10 +18,15 @@ export CHECK_URL="http://127.0.0.1:$port/index.html"
 status=0
 # On GitHub Actions a failed scene is tried once more (shared machines can stall the slow software renderer);
 # the first attempt's reasons still show as annotations on the run.
-# CHECK_SHARD=2/6 runs every sixth standard scene, starting with the second (CI splits the set across machines).
+# CHECK_SHARD=2/6 runs every sixth standard scene, starting with the second. CHECK_ONLY=day,use-tap runs those of the
+# standard scenes (CI passes the ones tools/check-plan.js picks for the change).
 shard=${CHECK_SHARD:-1/1}; scene=0
 run(){
-  if [ -n "${standard:-}" ]; then scene=$((scene+1)); [ $(( (scene-1) % ${shard#*/} + 1 )) -eq ${shard%/*} ] || return 0; fi
+  if [ -n "${standard:-}" ]; then
+    if [ -n "${CHECK_ONLY:-}" ]; then case ",$CHECK_ONLY," in *",$1,"*) ;; *) return 0;; esac; fi
+    scene=$((scene+1)); [ $(( (scene-1) % ${shard#*/} + 1 )) -eq ${shard%/*} ] || return 0
+    ran=1
+  fi
   node tools/check.js "$1" "$2" || { [ -n "${GITHUB_ACTIONS:-}" ] && echo "retrying $1" && node tools/check.js "$1" "$2"; } || status=1
 }
 if [ $# -ge 1 ]; then
@@ -67,5 +72,6 @@ else
   run use-tap         "hour=13&view=inside:primaryBath&from=16,20.9&dist=2.8&use=primary-bath-sink-1&graphics=high&t=150"
   run use-beverage    "hour=13&view=inside:kitchen&from=42.1,21&dist=3.4&use=beverage-fridge&graphics=high&t=150"
   run use-tub         "hour=13&view=inside:hallBath&from=27.3,18.4&dist=3.4&use=hall-shower&graphics=high&t=150"
+  [ -n "${ran:-}" ] || { echo "no scene matched CHECK_ONLY=${CHECK_ONLY:-} CHECK_SHARD=$shard"; status=1; }
 fi
 exit $status
