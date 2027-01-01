@@ -94,7 +94,7 @@ const InteriorDesign=(()=>{
     'Primary bedroom':'Cameo carpet · vaulted ceiling · Alabaster walls',
     'Primary bathroom':'Pewter raised vanity · Carrara Pisa quartz · tiled shower with bench · Bianco Marble LVT',
     'W.I.C. - primary':'Tailored Closet white laminate',
-    'Laundry':'Briar cabinets · Calacatta Izaro top · Mustee drop-in sink · Lucent Oak LVP',
+    'Laundry':'Washer and dryer on pedestals, cabinets above · coat and shoe lockers · Briar cabinets · Calacatta Izaro top · Lucent Oak LVP',
     'Powder':'Nautical vanity · Frost White quartz · Lucent Oak LVP',
     'Study':'Vaulted ceiling · Single-lite glass doors · Cameo carpet',
     'Rear foyer':'Briar drop zone · Calacatta Izaro top · Lucent Oak LVP',
@@ -319,6 +319,31 @@ const InteriorDesign=(()=>{
   const towelBar=(W,z=4)=>({W,block:false,parts:[[0,0,z,.08,.25,.08,C.nickel],[W-.08,0,z,.08,.25,.08,C.nickel],[0,.2,z,W,.06,.06,C.nickel],[.15,.22,z-1.5,W-.3,.12,1.5,D_.white]]});
   const washer=(stack=false,color='#eef0f0')=>({W:2.25,block:true,parts:[[0,0,0,2.25,2.4,3.1,color],[.45,2.4,.6,1.3,.03,1.3,'#5d666c','cyl'],[.1,2.38,2.65,2.05,.04,.35,'#cfd3d4'],
     ...(stack?[[0,0,3.15,2.25,2.4,3.0,color],[.45,2.4,3.75,1.3,.03,1.3,'#5d666c','cyl'],[.1,2.38,5.8,2.05,.04,.3,'#cfd3d4']]:[])]});
+
+  // A front loader raised on a drawer pedestal.
+  function onPedestal(piece,h=1.2,color='#e4e6e6'){
+    const {W}=piece;
+    return {W,block:true,parts:[[0,0,0,W,2.4,h-.02,color],[.08,2.4,.15,W-.16,.03,h-.35,color],[W/2-.45,2.43,h-.35,.9,.04,.06,C.nickel],
+      ...piece.parts.map(([u,v,z,...rest])=>[u,v,z+h,...rest])]};
+  }
+  // Built-in lockers: shoe cubbies under a bench, hooks with coats and bags above it, a cubby across the top.
+  function lockers(W,color,{n=4,Dp=1.5,H=7.5}={}){
+    const w=W/n,p=[[0,0,0,W,.05,H,color],[0,0,0,W,Dp,.25,color],[0,0,.85,W,Dp,.06,color],[0,0,1.5,W,Dp+.1,.15,color],
+      [0,0,6.0,W,Dp,.08,color],[0,0,H-.1,W,Dp,.1,color],[0,.05,4.9,W,.04,.35,color]];
+    for(let i=0;i<=n;i++){const u=Math.min(Math.max(i*w-.04,0),W-.08);
+      p.push([u,0,0,.08,Dp,1.5,color],[u,0,1.65,.08,Dp*.75,4.35,color],[u,0,6.08,.08,Dp,H-6.18,color]);}
+    const coats=[D_.navy,D_.cognac,D_.sage,D_.charcoal,D_.rust,D_.denim],shoes=[D_.charcoal,'#e9e4d8',D_.walnut,D_.denim];
+    for(let i=0;i<n;i++){
+      const u=i*w;
+      for(const f of [.3,.7])p.push([u+w*f-.04,.09,5.02,.08,.2,.08,C.black]);
+      p.push([u+w*.18,.15,2.7+(i%3)*.2,w*.4,.45,2.35-(i%3)*.2,coats[i%coats.length]]);
+      if(i%2===0)p.push([u+w*.62,.15,3.9,w*.24,.35,1.1,coats[(i+3)%coats.length]]);
+      p.push([u+w*.15,.2,6.08,w*.7,Dp-.35,.8,i%2?'#c4ae8a':D_.linen]);
+      for(const [z,k] of [[.25,0],[.91,1]])for(const f of [.16,.56])if((i+k+(f>.5))%4!==3)
+        for(const d of [0,.14])p.push([u+w*f+d*w,.45,z,w*.11,.8,.25,shoes[(i*2+k+(f>.5))%shoes.length]]);
+    }
+    return {W,parts:p,block:true};
+  }
 
   // ================================================================ FIRST FLOOR
   const M='main';
@@ -572,14 +597,17 @@ const InteriorDesign=(()=>{
   put(M,'primary closet','Double hang','drawing',12.5,32.8,'E',closetRun(5.2,{seed:4}));
   put(M,'primary closet','Shelves','drawing',15.4,35.5,'N',shelving(5.0,{n:6,seed:4}));
   // ---- Laundry (Briar RSB30B + B18R, W3030B uppers, Calacatta Izaro, Mustee drop-in, Simplice faucet)
-  put(M,'laundry','Front-load washer','design',20.0,27.25,'S',washer());
-  put(M,'laundry','Front-load steam dryer (water line added)','selection',22.35,27.25,'S',washer());
-  put(M,'laundry','Laundry cabinets RSB30B + B18R, Briar; quartz top over the dryer','drawing',25.85,27.25,'S',{W:4,block:true,parts:[
-    ...baseRun(4,C.briar,C.izaro,{Dp:2.1}),[-3.55,0,3.15,3.55,2.4,.1,C.izaro],[.3,.5,2.98,1.6,1.2,.04,'#c9ccca'],[.45,.62,3.02,1.3,.95,.015,'#8e9698'],[1.05,.15,3.07,.12,.35,.9,C.nickel,'cyl'],
+  // Owners (1/1/27): washer and dryer on pedestals with cabinets above them; coat and shoe lockers across on the south wall.
+  // Pedestal height, and the cabinet and locker sizes, count and finish, are estimates.
+  put(M,'laundry','Front-load washer on pedestal','selection',20.0,27.25,'S',onPedestal(washer()));
+  put(M,'laundry','Front-load steam dryer (water line added) on pedestal','selection',22.35,27.25,'S',onPedestal(washer()));
+  put(M,'laundry','Cabinets above the washer and dryer, Briar','selection',21.2375,27.25,'S',{W:5.225,block:false,parts:upperRun(5.225,C.briar,{Dp:1.05,z0:5.0,z1:7.5,crown:false})});
+  put(M,'laundry','Laundry cabinets RSB30B + B18R, Briar','drawing',25.85,27.25,'S',{W:4,block:true,parts:[
+    ...baseRun(4,C.briar,C.izaro,{Dp:2.1}),[.3,.5,2.98,1.6,1.2,.04,'#c9ccca'],[.45,.62,3.02,1.3,.95,.015,'#8e9698'],[1.05,.15,3.07,.12,.35,.9,C.nickel,'cyl'],
     ...upperRun(4,C.briar,{Dp:1.05,z0:5.0,z1:7.5,crown:false}),[0,0,3.07,4,.04,1.9,C.backsplash]]});
   {const [x,y]=place(25.85,27.25,'S',4,[[1.11,.42,0,0,0,0]])[0];
    movers.push({id:'laundry-sink',kind:'water',noun:'laundry faucet',level:M,spout:[x,y,3.9],floor:3.02,at:[x,y,3.6],reach:5,cone:30,on:'Turn on laundry faucet',off:'Turn off laundry faucet',parts:[],loop:{kind:'water',gain:.5}});}
-  put(M,'laundry','Hamper baskets','design',25.0,35.5,'N',{W:3,parts:[[0,0,0,1.3,1.2,1.6,'#c4ae8a'],[1.6,0,0,1.3,1.2,1.6,'#c4ae8a']]});
+  put(M,'laundry','Coat and shoe lockers, south wall','selection',23.25,35.5,'N',lockers(8.4,C.briar,{n:4}));
   // ---- Rear foyer drop zone (VB3034B + W3036B, Calacatta Izaro, 4" splash)
   put(M,'rear foyer','Drop zone: VB3034B base, W3036B upper, Briar; quartz with 4" splash','drawing',31.45,27.0,'S',{W:2.6,block:true,parts:[
     ...baseRun(2.6,C.briar,C.izaro,{Dp:1.75}),[0,0,3.0,2.6,.06,.33,C.izaro],...upperRun(2.6,C.briar,{Dp:1.05,z0:4.6,z1:7.6})]});

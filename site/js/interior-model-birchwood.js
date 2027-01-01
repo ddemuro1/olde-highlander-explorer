@@ -92,6 +92,7 @@ InteriorRegistry.register({
     primaryBath:[17,18.5,'main',12.6,16.5],
     closet:[23,22,'main',29,18],
     laundry:[24.5,33.5,'main',22,28],
+    lockers:[22,29.9,'main',24,35.5,0.18],
     rearFoyer:[33,30.5,'main',30,28],
     powder:[37.1,35.9,'main',41,31.8],
     flex:[42.6,38.6,'main',34,46],
