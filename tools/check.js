@@ -10,7 +10,7 @@
 // (shrunk to 80x50 grey blocks): baseline.score is the mean difference (0-255) and baseline.changedBlocks counts
 // blocks that changed by more than 12, which catches a small object (one car) changing. Over either limit
 // (CHECK_DIFF_LIMIT, default 1.5; CHECK_BLOCK_LIMIT, default 6) the run fails, or only warns with CHECK_DIFF=warn.
-// The page's redraw loop is paused while the screenshots are taken (CHECK_HOLD=0 leaves it running).
+// Frames before the screenshots are not painted, and the redraw loop is paused while they are taken (CHECK_HOLD=0: neither).
 // CHECK_GPU=1 uses the graphics card (see below); it never updates baselines.
 // CHECK_UPDATE=1 saves the 3D screenshot as the new baseline instead. CHECK_TIMEOUT: ms for each wait (default 90000).
 const path=require('path');
@@ -45,12 +45,24 @@ const {chromium}=require('playwright');
         static now(){return Real.now()+offset}
       };
     },Date.parse(process.env.CHECK_DATE||'2026-10-10T12:00:00-05:00'));
-    // OHHold.on=true pauses the page's own redraw loop. Software WebGL needs seconds for each frame, and a page that keeps
-    // drawing starves the screenshot (a bathroom scene took 20 minutes that way).
-    await page.addInitScript(()=>{
+    // Software WebGL needs a second or more to paint one frame, and a scene runs through dozens before it has settled. Until
+    // the pictures are taken, frames run in full (scene, shaders, shadow maps) except for painting them on the screen.
+    // OHHold.on=true then pauses the page's own redraw loop, which would starve the screenshots.
+    if(process.env.CHECK_HOLD!=='0')await page.addInitScript(()=>{
       const native=window.requestAnimationFrame.bind(window),waiting=[];let on=false;
       window.requestAnimationFrame=f=>on?(waiting.push(f),-waiting.length):native(f);
-      window.OHHold={native,get on(){return on},set on(v){on=v;if(!v)for(const f of waiting.splice(0))native(f)}};
+      window.OHHold={native,paint:false,skipped:0,get on(){return on},set on(v){on=v;if(!v)for(const f of waiting.splice(0))native(f)}};
+      for(const type of [window.WebGL2RenderingContext,window.WebGLRenderingContext])if(type){
+        const offscreen=new WeakMap(),bind=type.prototype.bindFramebuffer;
+        type.prototype.bindFramebuffer=function(target,buffer){
+          if(target!==this.READ_FRAMEBUFFER)offscreen.set(this,!!buffer);
+          return bind.call(this,target,buffer);
+        };
+        for(const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced','drawRangeElements']){
+          const real=type.prototype[name];
+          if(real)type.prototype[name]=function(...a){if(OHHold.paint||offscreen.get(this))return real.apply(this,a);OHHold.skipped++;};
+        }
+      }
     });
     page.setDefaultTimeout(limit);page.setDefaultNavigationTimeout(limit);
     page.on('pageerror',e=>logs.push('pageerror: '+e.message));
@@ -61,8 +73,12 @@ const {chromium}=require('playwright');
     mark('ready');
     await page.waitForTimeout(+(process.env.CHECK_WAIT||3000));
     const before=process.env.CHECK_BEFORE?await page.evaluate(process.env.CHECK_BEFORE).catch(e=>'error: '+e.message):undefined;
-    const hold=v=>page.evaluate(v=>{if(window.OHHold)OHHold.on=v},v);
-    if(process.env.CHECK_HOLD!=='0')await hold(true);
+    await page.evaluate(async()=>{
+      if(!window.OHHold)return;
+      OHHold.on=true;OHHold.paint=true;
+      if(typeof draw==='function')draw();
+      await new Promise(done=>OHHold.native(()=>OHHold.native(done)));
+    });
     const out=path.join(dir,name+'.png');
     await page.screenshot({path:out,timeout:limit});mark('shot');
     const stats=await page.evaluate(()=>window.OHCheck?{...window.OHCheck.stats(),
@@ -100,7 +116,8 @@ async function shoot3d(page,file,timeout){
   await page.evaluate(async()=>{
     CanvasRenderingContext2D.prototype.fillText=CanvasRenderingContext2D.prototype.strokeText=()=>{};
     if(typeof draw==='function')draw();
-    await new Promise(done=>OHHold.native(()=>OHHold.native(done)));
+    const next=window.OHHold?OHHold.native:requestAnimationFrame;
+    await new Promise(done=>next(()=>next(done)));
   });
   await page.addStyleTag({content:'body *{visibility:hidden!important}canvas,#envTint{visibility:visible!important}dialog{display:none!important}'});
   const full='data:image/png;base64,'+(await page.screenshot({timeout})).toString('base64');

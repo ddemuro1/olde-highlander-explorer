@@ -25,7 +25,9 @@ It serves `site/` locally and drives headless Chromium with software WebGL into 
 (`site/js/check-mode.js`): a scene set by URL (hour, weather, viewpoint, graphics, pinned clock `t`) plus a
 status badge with renderer, errors, shader errors, lit windows, cars with lights, spotlights and more.
 One scene: `tools/check.sh night-car "hour=20&view=car&graphics=high&t=150"`. Parameters are documented at
-the top of `check-mode.js`. Software rendering runs at about 1 frame per second.
+the top of `check-mode.js`. Software rendering paints about 1 frame per second, so `check.js` skips painting
+the frames before the screenshots (everything else in them runs; `CHECK_HOLD=0` paints them all). `CHECK_JOBS` (default 2) is how
+many scenes `check.sh` runs at once; all 35 take about 7 minutes on four cores.
 
 `check.js` pins the page's date (`CHECK_DATE`, default 2026-10-10 noon Central), so sun, moon, season and calendar don't
 drift. Each scene saves `shots/<name>.png` (the whole page, to look at) and `shots/<name>.3d.png` (the 3D picture alone

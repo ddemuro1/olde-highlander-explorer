@@ -6,13 +6,17 @@
 # it differs from the approved screenshot. Exit status 1 if any scene had a problem or differs too much.
 # The standard scenes pin the neighborhood clock (t=150) so people and cars are in the same places each run.
 # After an intended visual change: CHECK_UPDATE=1 tools/check.sh (saves new baselines; commit them).
+# CHECK_JOBS=2 (default) is how many scenes run at once; each prints its results when it is done.
 # With a graphics card: CHECK_GPU=1 tools/check.sh (much faster; differences from the baselines only warn).
 set -u
 cd "$(dirname "$0")/.."
 port=$((20000 + RANDOM % 20000))
 python3 -m http.server "$port" --bind 127.0.0.1 --directory site >/dev/null 2>&1 &
 server=$!
-trap 'kill $server 2>/dev/null' EXIT
+out=$(mktemp -d)
+trap 'kill $server 2>/dev/null; rm -rf "$out"' EXIT
+jobs=${CHECK_JOBS:-2}; pids=""
+exec 3>&1
 for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$port/index.html" && break; sleep 0.1; done
 export CHECK_URL="http://127.0.0.1:$port/index.html"
 status=0
@@ -27,7 +31,16 @@ run(){
     scene=$((scene+1)); [ $(( (scene-1) % ${shard#*/} + 1 )) -eq ${shard%/*} ] || return 0
     ran=1
   fi
-  node tools/check.js "$1" "$2" || { [ -n "${GITHUB_ACTIONS:-}" ] && echo "retrying $1" && node tools/check.js "$1" "$2"; } || status=1
+  while [ "$(jobs -rp | grep -cv "^$server$")" -ge "$jobs" ]; do sleep 0.2; done
+  scene_check "$1" "$2" > "$out/$1.txt" 2>&1 &
+  pids="$pids $!"
+}
+scene_check(){
+  trap - EXIT
+  node tools/check.js "$1" "$2" || { [ -n "${GITHUB_ACTIONS:-}" ] && echo "retrying $1" && node tools/check.js "$1" "$2"; }
+  local result=$?
+  { echo "== $1"; cat "$out/$1.txt"; } >&3
+  return $result
 }
 if [ $# -ge 1 ]; then
   run "$1" "${2:-}"
@@ -74,4 +87,5 @@ else
   run use-tub         "hour=13&view=inside:hallBath&from=27.3,18.4&dist=3.4&use=hall-shower&graphics=high&t=150"
   [ -n "${ran:-}" ] || { echo "no scene matched CHECK_ONLY=${CHECK_ONLY:-} CHECK_SHARD=$shard"; status=1; }
 fi
+for pid in $pids; do wait "$pid" || status=1; done
 exit $status
