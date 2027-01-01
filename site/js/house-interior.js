@@ -704,10 +704,10 @@ const HouseInterior=(()=>{
       const faceSouth=f.inward[1]<-.9; // wall faces south (outer normal = -inward): front of the house
       cutWall(f,0,f.L,0,u=>extH(f,u),[...wins,...doorsHere],sidingPaint(f,faceSouth));
       // foundation band so the wall meets the ground on a sloping lot
-      // (where the basement runs out past this wall, as at the porch, it stops at the joists instead of hanging into the basement)
+      // (where the basement runs out past this wall, as at the porch, the basement's own wall and rim are there instead)
       const over=BS&&(()=>{const x=(f.a[0]+f.b[0])/2+f.inward[0]*tExt,y=(f.a[1]+f.b[1])/2+f.inward[1]*tExt;
         return inside([x,y],BS.outline)&&baseFrames.every(g=>{const u=uOf(g,x,y);return u<0||u>g.L||offOf(g,x,y)>BS.wallT+BS.foamT||offOf(g,x,y)<0;});})();
-      wallBox(f,0,f.L,over?BASE_CEIL:-3,0,'foundation');
+      if(!over)wallBox(f,0,f.L,-3,0,'foundation');
       for(const w of wins)drawWindow(f,w);
     }
     if(UP){
@@ -920,7 +920,7 @@ const HouseInterior=(()=>{
           for(let x=Math.ceil(r[0]/1.333)*1.333;x<r[2]-.1;x+=1.333)box(batch,x-.07,r[1],BASE_CEIL,x+.07,r[3],-.06,c.joist);
         }
         for(const f of baseFrames)wallBox(f,0,f.L,BASE_CEIL,-.06,'foundation',BS.wallT,c.joist,c.joist,batch);
-        if(BD){const a=BS.walls[0],b=BS.walls[2];box(batch,a[0]-.3,a[1]-.05,BASE_CEIL,61.2,a[1]-.01,-.06,c.joist);box(batch,b[0],b[3]+.01,BASE_CEIL,61.2,b[3]+.05,-.06,c.joist);}   // rim over the stair walls
+        if(BD){const a=BS.walls[0],b=BS.walls[2];box(batch,a[0]-.3,a[1]-.05,BASE_CEIL,61.2,a[1]-.01,-.06,c.joist);box(batch,b[0],b[3]+.01,BASE_CEIL-.05,61.2,35.26,-.06,c.joist);box(batch,50.8,35.26,BASE_CEIL-.05,51.42,37.92,-.06,c.beam);}   // rim over the stair walls
         for(const [x0,y0,x1,y1,z] of BS.soffits)for(const r of subtract([[x0,y0,x1,y1]],[HOLE]))box(batch,r[0],r[1]+.15,z,r[2],r[3]-.15,BASE_CEIL,c.duct);   // supply and return trunks
         for(const [x0,y0,x1,y1] of BS.beams)box(batch,x0,y0,BASE_CEIL-.9,x1,y1,BASE_CEIL,c.beam);
       };

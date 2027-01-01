@@ -39,6 +39,8 @@ const BasementDesign=(()=>{
     for(const [x,y] of D.lamps)add([x-.35,y-.35,x+.35,y+.35],D.lampHeight);
     for(const [x0,y0,x1,y1] of D.screen.runs)add([x0-(x0===x1?t:0),y0-(y0===y1?t:0),x1+(x0===x1?t:0),y1+(y0===y1?t:0)],D.screen.h);
     add(gateRect(gateOpen()),D.screen.h);
+    for(const s of D.shelves)add(s.rect,D.shelfHeight);
+    {const g=D.gym;add(centered(g.bench.x,g.bench.y,g.bench.w,g.bench.d),1.42);add(g.rack.rect,g.rack.h);add(centered(g.bike.x,g.bike.y,1.5,3.1),3.9);}
     return out;
   }
   const areaAt=(x,y)=>state.overview?'Basement overview':!ours()?null:(D.areas.find(r=>has(r,x,y))||[])[4]||'Basement';
@@ -144,7 +146,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     for(const [x,y,kind] of plan.posts){
       const r=kind==='wood'?.23:.146,top=H-.9;
       if(kind==='wood')box(x-.23,y-.23,0,x+.23,y+.23,top,C.post);else{cyl(x,y,0,top,r,C.post,10);box(x-.3,y-.3,0,x+.3,y+.3,.05,C.post);}
-      const pad=near(D.pads.tv,x,y)?C.padTV:near(D.pads.play,x,y)?C.padPlay:null;
+      const pad=near([...D.pads.tv,...D.pads.south],x,y)?C.padTV:near(D.pads.play,x,y)?C.padPlay:null;
       if(!pad)continue;
       const R=r+D.pads.thick+(kind==='wood'?.06:0);
       cyl(x,y,.06,D.pads.height-.04,R,pad,16);cyl(x,y,D.pads.height-.04,D.pads.height,R-.05,pad,16);
@@ -164,7 +166,8 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     box(cx0-s/2,cy0,0,cx0+s/2,cy1,tv.thick+.02,C.strip);box(cx0,cy1-s,0,plan.walls[0][0],cy1,tv.thick+.02,C.strip);           // west edge, and the gap by the stairs
     for(const [x0,y0,x1,y1] of D.screen.runs)box(x0-(x0===x1?.07:0),y0-(y0===y1?.07:0),0,x1+(x0===x1?.07:0),y1+(y0===y1?.07:0),tt+.02,C.strip);
     {const g=D.screen.gate;box(g.x-.07,g.y0,0,g.x+.07,g.y1,tt+.02,C.strip);}
-    {const r=D.tileAreas.at(-1);box(r[0],r[3]-.05,0,r[2],r[3]+.07,tt+.02,C.strip);}
+    for(const r of D.strips)box(r[0],r[1],0,r[2],r[3],tt+.02,C.strip);
+    {const q=D.rubber,[x0,y0,x1,y1]=q.rect;flat(q.rect,q.thick,C.rubber);for(let x=x0+q.roll;x<x1-1;x+=q.roll)flat([x-.02,y0,x+.02,y1],q.thick+.004,C.rubberSeam);}
 
     // --- TV zone
     {
@@ -230,6 +233,52 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       });
       const S=storageRects();shade([S[0][0],S[0][1],S[1][2],S[1][3]],.45,.4);
     }
+    // --- south areas: shelving with lidded totes, and the exercise area
+    for(const {rect:[x0,y0,x1,y1],face} of D.shelves){
+      const h=D.shelfHeight,alongX=face==='n',len=alongX?x1-x0:y1-y0,bays=Math.round(len/3.2),n=4,z0=tt;
+      // a box at u along the run, v from the front edge back to the wall
+      const at=(u0,u1,v0,v1,za,zb,c)=>alongX?box(x0+u0,y0+v0,za,x0+u1,y0+v1,zb,c):box(x0+v0,y0+u0,za,x0+v1,y0+u1,zb,c),dep=alongX?y1-y0:x1-x0;
+      for(let i=0;i<=bays;i++)for(const v of [0,dep-.1]){const u=Math.min(len-.1,i*len/bays);at(u,u+.1,v,v+.1,z0,h,C.shelf);}
+      for(let k=0;k<n;k++){
+        const z=.35+k*(h-.45)/(n-1);at(0,len,.02,dep-.02,z-.06,z,C.shelfBoard);at(0,len,0,.03,z-.13,z+.01,C.shelf);
+        if(k===n-1)continue;
+        for(let i=0;i<bays;i++)for(let j=0;j<2;j++){
+          const q=(i*3+j*2+k*5+(alongX?0:1))%7;if(q===6)continue;
+          const w=len/bays,u0=i*w+.16+j*(w-.2)/2,u1=u0+(w-.2)/2-.14,hh=q%3===0?.85:1.12;
+          at(u0+.04,u1-.04,.16,dep-.16,z,z+hh,C.totes[q%4]);at(u0,u1,.12,dep-.12,z+hh,z+hh+.09,q%2?C.storage:C.shelf);
+        }
+      }
+      shade([x0,y0,x1,y1],.4,.35);
+    }
+    {
+      const q=D.gym,z=D.rubber.thick,{x,y,w,d}=q.bench;
+      soft(x-w/2,y-d/2,1.15,x+w/2,y+d/2,1.42,C.bench,.08);for(const v of [y-d/2+.35,y+d/2-.45]){box(x-.06,v,z,x+.06,v+.12,1.18,C.iron);box(x-.75,v,z,x+.75,v+.12,z+.1,C.iron);}
+      box(x-.05,y-d/2+.4,.55,x+.05,y+d/2-.4,.67,C.iron);shade([x-w/2,y-d/2,x+w/2,y+d/2],.35,.4);
+      // dumbbells lie across two sloped rails, heads to the front and back
+      const [a,b0,c,e]=q.rack.rect,rh=q.rack.h,mx=(a+c)/2;
+      for(const v of [b0,e-.12]){box(a+.1,v,z,c,v+.12,z+.1,C.iron);box(mx+.2,v,z,mx+.34,v+.12,rh,C.iron);for(const t of [1.05,2.35])box(a+.2,v,t-.12,c-.15,v+.12,t,C.iron);}
+      for(const t of [1.05,2.35]){
+        for(const u of [mx-.3,mx+.25])box(u,b0,t,u+.08,e,t+.07,C.iron);
+        for(let k=0;k<6;k++){
+          const v=b0+.42+k*(e-b0-.84)/5,r=(t<2?.2:.14)+k*.009,zc=t+.07+r;
+          box(mx-.34,v-.045,zc-.045,mx+.36,v+.045,zc+.045,'#9da3a8');
+          for(const u of [mx-.62,mx+.33])box(u,v-r,zc-r,u+.3,v+r,zc+r,C.iron);
+        }
+      }
+      shade(q.rack.rect,.45,.35);
+      // exercise bike, facing south
+      const B=q.bike,X=B.x,Y=B.y,tube=(y0,z0,y1,z1,r=.1,cc=C.bench)=>rodAbs(room,[X,Y+y0,baseZ+z0],[X,Y+y1,baseZ+z1],r*2,cc);
+      for(const v of [-1.5,1.5])box(X-.85,Y+v-.09,z,X+.85,Y+v+.09,z+.16,C.iron);
+      box(X-.08,Y-1.5,z+.1,X+.08,Y+1.5,z+.24,C.bench);tube(-.55,.25,-.95,2.75);tube(1.15,.25,.95,3.4);tube(-.7,1.3,1.05,1.5,.08);
+      ctx.cylBox(room,X-.06,Y+.55,baseZ+.35,.12,1.3,1.3,C.iron,'x',20);ctx.cylBox(room,X-.07,Y+1.0,baseZ+.8,.14,.4,.4,'#9da3a8','x',14);
+      soft(X-.36,Y-1.45,2.78,X+.36,Y-.6,3.0,C.iron,.1);
+      box(X-.75,Y+.9,3.4,X+.75,Y+1.02,3.52,C.iron);for(const v of [-.75,.66])box(X+v,Y+.45,3.42,X+v+.1,Y+1.02,3.52,C.iron);
+      box(X-.32,Y+1.0,3.5,X+.32,Y+1.08,3.95,C.tv);
+      ctx.cylBox(room,X-.16,Y-.3,baseZ+.75,.32,.45,.45,'#9da3a8','x',12);box(X-.55,Y-.25,.45,X-.16,Y+.1,.53,C.iron);box(X+.16,Y-.25,1.35,X+.55,Y+.1,1.43,C.iron);
+      shade([X-.7,Y-1.5,X+.7,Y+1.5],.35,.4);
+      for(const [i,cc] of [[0,C.foamA],[1,C.foamB]])cyl(q.mats.x+i*.05,q.mats.y+i*.55,z,z+2.05,.22,cc,16);   // rolled mats
+      shade([q.mats.x-.2,q.mats.y-.2,q.mats.x+.25,q.mats.y+.75],.35,.25);
+    }
     // --- utility screen: upright slats on two rails, and the gate
     {
       const q=D.screen,t=q.thick,step=q.slat+q.gap;
@@ -272,7 +321,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     // --- lights: LED discs on the open-area fixtures, the plan's keyless bulbs elsewhere (and everywhere "As built")
     const glow={discs:new Batch(),bulbs:new Batch(),bulbsOurs:new Batch(),lamps:new Batch(),picture:new Batch()},spots=[];
     for(const [x,y,area] of plan.lights){
-      const under=plan.soffits.find(r=>has([r[0]-.3,r[1]-.3,r[2]+.3,r[3]+.3],x,y)),z=under?under[4]-baseZ:H,open=area==='open';
+      const under=plan.soffits.find(r=>has([r[0]-.3,r[1]-.3,r[2]+.3,r[3]+.3],x,y)),z=under?under[4]-baseZ:H,open=D.light.discAreas.includes(area);
       // a fixture on a duct trunk sits on its underside, a few inches in from the edge
       const yy=under?Math.min(Math.max(y,under[1]+.45),under[3]-.45):y,r=D.light.disc.radius,h=D.light.disc.thick;
       const bulb=(t,fix)=>{cylAbs(fix,x,yy,ceil-(H-z)-.3,ceil-(H-z),.12,'#e8e4da',8);cylAbs(t,x,yy,ceil-(H-z)-.55,ceil-(H-z)-.3,.1,'#fff1cf',8);};
@@ -367,7 +416,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
   // ------------------------------------------------------------------ the overview camera
   const overview=()=>state.overview&&walkView.active;
   function aim(camera){
-    const tall=H>W,wide=Math.max((tall?62:55)/(W*.94),(47*Math.sin(state.pitch)+9)/(H*.86)),d=wide*focal(),[x,y]=HouseInterior.planToWorld(37.6,tall?12:24.5);
+    const tall=H>W,wide=Math.max((tall?62:55)/(W*.94),(47*Math.sin(state.pitch)+9)/(H*.86)),d=wide*focal(),[x,y]=HouseInterior.planToWorld(37.6,tall?8:24.5);
     const datum=HouseInterior.houseDatum(),z=datum+HouseInterior.levels.basement.z+2;
     const ex=x-d*Math.cos(state.pitch)*Math.sin(Math.PI+state.yaw),ey=y-d*Math.cos(state.pitch)*Math.cos(Math.PI+state.yaw);
     Object.assign(camera,{x,y,distance:d,azimuth:Math.PI+state.yaw,pitch:state.pitch,z:z-walkTerrain([ex,ey])});

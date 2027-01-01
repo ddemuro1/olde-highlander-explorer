@@ -82,7 +82,7 @@ estimated items in `site/js/sources.js` when it settles them.
   `site/js/basement-design.js` (`BasementDesign`) draws it. Walls, columns, windows, ducts, mechanicals and ceiling-light positions stay in
   `interior-birchwood-levels.js`. `house-interior.js` draws the basement into batches of its own, lit by `litMaterial` (up to 18 local lamps, no sun),
   so the ceiling and posts can be swapped and the overview can hide the house above. Design furniture blocks walking (`solids()`) but never traps
-  someone already inside it. Check mode: `view=inside:basement-overview|couch|pingpong|stairs`, `&basement=asbuilt|play|movie`.
+  someone already inside it. Check mode: `view=inside:basement-overview|couch|pingpong|stairs|exercise|storage`, `&basement=asbuilt|play|movie`.
 - The clubhouse interior is `site/js/clubhouse-interior.js` (`ClubhouseInterior`): estimated from seven interior photos, no floor
   plan, so the restrooms, hall, utility closet and all depths are inferred. It is laid out in the exterior's own (u,v) feet (the
   frame `drawAmenityStructures` in `site/js/amenities.js` uses), on the same footprint. The exterior's walls, roofs and glass are

@@ -50,6 +50,7 @@ else
   run basement-overview "hour=13&view=inside:basement-overview&graphics=high&t=150"
   run basement-movie    "hour=20&view=inside:basement-couch&basement=movie&graphics=high&t=150"
   run basement-pingpong "hour=13&view=inside:basement-pingpong&graphics=high&t=150"
+  run basement-exercise "hour=13&view=inside:basement-exercise&graphics=high&t=150"
   run basement-asbuilt  "hour=13&view=inside:basement-stairs&basement=asbuilt&graphics=high&t=150"
   run inside-club-entry "hour=13&view=inside:club-entry&graphics=high&t=150"
   run inside-club-fire  "hour=20&view=inside:club-fire&graphics=high&t=150"
