@@ -77,12 +77,16 @@ estimated items in `site/js/sources.js` when it settles them.
   `site/js/interior-registry.js`) bundles the generated plan data, the design layer, the site placement and everything
   hand-tuned for one plan: corrections to the trace, sloped ceilings, named areas, check-mode spots. For Birchwood that
   is `site/js/interior-model-birchwood.js`; keep plan-specific numbers there, never in the renderer.
-- The Lot 251 basement has a semi-finished design on top of the plan's shell ("As built" / "Our design", "Play" / "Movie", and four views in
-  a panel shown only in the basement). Every dimension, color and furniture position is in `site/data/basement-design.js`;
-  `site/js/basement-design.js` (`BasementDesign`) draws it. Walls, columns, windows, ducts, mechanicals and ceiling-light positions stay in
-  `interior-birchwood-levels.js`. `house-interior.js` draws the basement into batches of its own, lit by `litMaterial` (up to 18 local lamps, no sun),
-  so the ceiling and posts can be swapped and the overview can hide the house above. Design furniture blocks walking (`solids()`) but never traps
-  someone already inside it. Check mode: `view=inside:basement-overview|couch|pingpong|stairs|exercise|storage`, `&basement=asbuilt|play|movie`.
+- The Lot 251 basement has two designs on top of the plan's shell: "As built" / "Lightly finished" (default) / "Fully finished", "Play" / "Movie",
+  and five views plus room labels, in a panel shown only in the basement. Each design has its own config (walls, furniture, materials, lights, labels):
+  `site/data/basement-light.js` and `basement-finished.js`; what they share (cameras, light levels, the 7.5 ft duct-height placeholder `ductClear`, pipes)
+  is in `basement-shared.js`. `site/js/basement-design.js` (`BasementDesign`) draws them, one pair of groups (room, ceiling) per design. Plan walls, columns,
+  windows, ducts, mechanicals and ceiling-light positions stay in `interior-birchwood-levels.js`; plan x = basement x + 12.
+  `house-interior.js` draws the basement into batches of its own, lit by `litMaterial` (up to 22 local lamps, no sun; a lamp in one of a design's closed
+  `rooms` lights only that room), so ceiling and posts can be swapped and the overview can hide the house above. The bath rough-in and the solid under-stair
+  are a batch of their own (`lower.unfinished`), hidden by a design with a `fort`. Doors are two batches (shut, open) toggled with F
+  (`basement:door:<id>`; `BasementDesign.setDoors(true)` opens all). Design walls, doors and furniture block walking (`solids()`) but never trap someone
+  already inside one. Check mode: `view=inside:basement-overview|couch|pingpong|stairs|snackbar`, `&basement=asbuilt|light|full[,movie][,nolabels]`.
 - The clubhouse interior is `site/js/clubhouse-interior.js` (`ClubhouseInterior`): estimated from seven interior photos, no floor
   plan, so the restrooms, hall, utility closet and all depths are inferred. It is laid out in the exterior's own (u,v) feet (the
   frame `drawAmenityStructures` in `site/js/amenities.js` uses), on the same footprint. The exterior's walls, roofs and glass are

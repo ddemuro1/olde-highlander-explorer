@@ -34,7 +34,9 @@ const SRC_FEATURES=[
   ['Lot 251 interior (Birchwood): walls, rooms, doors and windows on all three floors','traced','Walls and rooms traced from the 8/12/2026 builder set (A-101, A-102, A-100); exterior, stairs, second-floor height and windows updated from the 11/19/2026 construction set; basement walls, columns, windows and light positions from A-1.00 and E-1.00 of the 12/1/2026 set'],
   ['Lot 251 interior: finishes, cabinet runs, vanities, closets, light fixtures','traced','Your 11/5/26 selections and combo report, 12/3/26 cabinet drawings, Tailored Closet drawings and the lighting brochure; fitted to the traced walls'],
   ['Lot 251 interior: recessed lights, basement joists, branch ducts and pipes','est','Recessed cans placed as builder standard; basement joist spacing and the small ducts and pipes are typical, not drawn'],
-  ['Lot 251 basement, "Our design": zones, flooring, furniture, pads, screen, lamps','illus','A proposed semi-finished design, not builder scope'],
+  ['Lot 251 basement, "Lightly finished": zones, flooring, furniture, pads, screen, lamps','illus','A proposed design, not builder scope'],
+  ['Lot 251 basement, "Fully finished": partitions, doors, ceilings, bath, snack bar, lights, furniture','illus','A concept, not builder scope and not for construction; room positions from the owner\'s sketch over A-1.00, bath fixtures at the plan\'s rough-in'],
+  ['Lot 251 basement: clear height under the dropped ducts','est','Placeholder of 7.5 ft; the plans leave it to be checked on site'],
   ['Lot 251 interior: furniture, rugs, art and plants','illus','A proposed furnishing plan, not builder scope'],
   ['Traffic and walker volumes and speeds','est','Not counts'],
   ['Stop-sign locations','illus','']

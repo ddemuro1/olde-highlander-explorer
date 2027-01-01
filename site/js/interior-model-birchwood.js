@@ -12,7 +12,7 @@ InteriorRegistry.register({
   plan:typeof OH_INTERIORS!=='undefined'?OH_INTERIORS.Birchwood:null,
   levels:typeof OH_INTERIOR_LEVELS!=='undefined'?OH_INTERIOR_LEVELS.Birchwood:null,
   design:typeof InteriorDesign!=='undefined'?InteriorDesign:null,
-  basementDesign:typeof BasementDesign!=='undefined'?BasementDesign:null,   // "Our design" for the basement (data/basement-design.js)
+  basementDesign:typeof BasementDesign!=='undefined'?BasementDesign:null,   // the basement designs (data/basement-*.js)
 
   site:{
     origin:()=>[G.house[16][0],G.house[0][1]],     // plan (0,0): north-west corner of the first-floor bounding box

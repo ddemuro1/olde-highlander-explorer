@@ -22,14 +22,15 @@
                              kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
                              suite, suiteBath, suiteCloset, hallBath, bedroom2, bedroom3, bedroom4, office, basement, mechanical, basementSouth, sump, bathRoughIn,
                              basementStair; basement-overview (ceiling off), basement-couch, basement-pingpong, basement-stairs,
-                             basement-exercise, basement-storage)
+                             basement-snackbar)
                              or inside the clubhouse at one of ClubhouseInterior.spots (club-entry, club-lounge, club-arcade,
                              club-tables, club-kitchen, club-island, club-fire, club-pool, club-golf, club-hall, club-rest)
      &at=x,y                 on foot: stand at these plan feet instead of the start point (no collision check)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &pitch=-25              on foot: look down (+) or up (-), degrees
      &graphics=high          balanced | high | light | classic
-     &basement=movie         the Lot 251 basement: asbuilt | play | movie (default: our design, lights on)
+     &basement=full,movie    the Lot 251 basement: asbuilt | light | full, then movie for lamps and TV only and nolabels
+                             to hide the overview's room labels (default: light, ceiling lights on)
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
                              and cars stand in the same places every run (for screenshot comparisons)
@@ -105,9 +106,11 @@
     const pinned=parseFloat(q.get('t'));
     if(pinned>=0)freeze(pinned);
     const [kind,target]=view.split(':');
-    // the Lot 251 basement: &basement=asbuilt | play | movie
-    const basement=q.get('basement');
-    if(basement){BasementDesign.setDesign(basement==='asbuilt'?'asbuilt':'ours');BasementDesign.setLight(basement==='movie'?'movie':'play');}
+    const basement=q.get('basement')?.split(',');
+    if(basement){
+      BasementDesign.setDesign(['asbuilt','light','full'].find(k=>basement.includes(k))||'light');
+      BasementDesign.setLight(basement.includes('movie')?'movie':'play');BasementDesign.setLabels(!basement.includes('nolabels'));
+    }
     try{
       if(document.getElementById('dialog').open)document.getElementById('dialog').close();
       if(kind==='car'){
