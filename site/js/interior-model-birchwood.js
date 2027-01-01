@@ -39,7 +39,8 @@ InteriorRegistry.register({
         {match:[12.5,14,18.25,14.375],to:[12.5,14,18,14.375]},
         {match:[20,14,26.125,14.375],to:[20.5,14,26.125,14.375]}],
       remove:[[12.5,20.125,15.75,20.5],[15.25,19.5,15.75,20.125]],   // the vanity's second sink outline, traced as a wall
-      add:[[12.5,29.75,18.25,30.125,9]]
+      add:[[12.5,29.75,18.25,30.125,9],
+        [36,27,36.375,27.43,9],[36,29.77,36.375,30.375,9]]   // pantry wall either side of the 28" door
     },
     doors:{
       patch:[
@@ -50,7 +51,7 @@ InteriorRegistry.register({
         {id:'basement',when:'levels',set:{locked:false,label:'28/68 door to the basement stair'}}
       ],
       add:[
-        {door:{id:'pantry',orient:'v',line:36.125,a:27.4,b:30.375,t:.375,kind:'door',hinge:'y0+',label:'Pantry door',prov:'traced',ext:false,locked:false,h:6.67}},
+        {door:{id:'pantry',orient:'v',line:36.125,a:27.43,b:29.77,t:.375,kind:'door',hinge:'y0+',label:'28" pantry door',prov:'traced',ext:false,locked:false,h:6.67}},
         {when:'levels',door:{id:'study',orient:'v',line:51.125,a:37.875,b:43,t:.5,kind:'double',glass:true,hinge:'',label:'Single-lite glass double doors, study',prov:'traced',ext:false,locked:false,h:6.67}}
       ]
     },
@@ -75,6 +76,8 @@ InteriorRegistry.register({
 
   // Camera spots for check mode and tests: [x, y, level, look x, look y, pitch?]
   spots:{
+    pantry:[36.6,27.9,'main',42,30.6,0.45],
+    pantryDoor:[33.4,28.6,'main',40,29,0.25],
     foyer:[47.5,41.2,'main',47.5,20],
     great:[46.5,24.5,'main',61,16.5],
     greatStone:[50,24,'main',61,17,-0.5],

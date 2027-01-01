@@ -615,8 +615,42 @@ const InteriorDesign=(()=>{
   put(M,'rear foyer','Coat hooks and bench','design',29.2,29.3,'S',{W:1.8,block:false,parts:[[0,0,5.4,1.8,.08,.4,D_.walnut],...[.3,.9,1.5].map(u=>[u,.08,5.5,.08,.25,.08,C.black]),
     [.05,.05,1.25,1.7,.7,.35,D_.oatmeal],...[[.1,.1],[1.55,.1],[.1,.6],[1.55,.6]].map(([u,v])=>[u,v,0,.15,.15,1.25,C.black]),[.1,.1,4.2,.55,.45,1.3,D_.navy],[1.1,.1,4.0,.55,.45,1.4,D_.cognac]]});
   put(M,'rear foyer','Runner','design',32.1,29.9,'S',rug(2.6,5,D_.navy,'#3a3f4a'));
-  // ---- Pantry (shelving)
-  put(M,'pantry','Pantry shelving','drawing',41.4,26.75,'S',shelving(4.6,{H:7,Dp:1.3,n:6,color:C.laminate,seed:12}));
+  // ---- Pantry (Tailored Closet drawings 11/16/26; room from the revised pantry plan, 6'-0" + 1'-4 1/2" by 4'-5")
+  // Wall B (south, 72" from the door wall to the chase): door, four drawers, door. Wall A (east, 38 1/2"): double doors.
+  // Both: 36" counter 15" deep, open 12" uppers from 58" to 85 1/8".
+  {
+    const W0=36.3125,S=31.375,E=43.75,N=27,inch=v=>v/12,top='#5a3a28',pull=C.nickel;
+    const b=[],a=[];
+    // wall B base: x runs east from the door wall, fronts face north
+    const bx=v=>W0+inch(v),by=S-inch(14);
+    b.push([W0,by,0,6,inch(14),inch(35.25),C.laminate],[W0,S-inch(15),inch(35.25),6,inch(15),inch(.75),top]);
+    for(const [u,w] of [[1.4,22],[47.6,22]]){b.push([bx(u+.1),by-.04,inch(2.9),inch(w-.2),.04,inch(32),C.laminate]);}
+    for(let k=0;k<4;k++){const z=inch(2.9+k*8.1);b.push([bx(24.6),by-.05,z,inch(22.8),.05,inch(7.8),C.laminate],[bx(30),by-.08,z+inch(6),inch(12),.03,inch(1),'#c9a876']);}
+    for(const u of [21,49])b.push([bx(u),by-.08,inch(25),inch(.6),.04,inch(7),pull]);
+    // wall A base: y runs south from the north wall, fronts face west
+    const ax=E-inch(14),ay=v=>N+inch(v);
+    a.push([ax,N,0,inch(14),inch(38.5),inch(35.25),C.laminate],[E-inch(15),N,inch(35.25),inch(15),inch(38.5),inch(.75),top]);
+    for(const v of [1.75,19.35])a.push([ax-.04,ay(v),inch(2.9),.04,inch(17.4),inch(32),C.laminate]);
+    for(const v of [17.5,20.4])a.push([ax-.08,ay(v),inch(25),.04,inch(.6),inch(7),pull]);
+    // uppers: uprights, fixed bottom and top shelves, one adjustable shelf, a few goods
+    const goods=['#d9c9a8','#e9e4d8','#a4593a','#5f7a4a','#c49a45','#8d6e52','#f1ece1','#3f4e66'];
+    const z0=inch(58),z1=inch(85.125),t=inch(.75);
+    let seed=12;
+    const stock=(list,z,from,len,at)=>{for(let u=from+.12;u<from+len-.4;){const w=.3+(seed*7%3)*.12,h=.4+(seed*3%4)*.13;if(seed%4&&u+w<from+len)list.push(at(u,w,z+t,h,goods[seed%goods.length]));u+=w+.1;seed++;}};
+    const backB=(u,w,z,h,c)=>[u,S-.8,z,w,.65,h,c],backA=(u,w,z,h,c)=>[E-.8,u,z,.65,w,h,c];
+    for(const u of [.375,24.125,47.875,71.625])b.push([bx(u)-t/2,S-1,z0,t,1,z1-z0,C.laminate]);
+    for(const z of [z0,inch(71.25),z1-t])b.push([W0,S-1,z,6,1,t,C.laminate]);
+    for(const z of [z0,inch(71.25)])for(const u of [.375,24.125,47.875])stock(b,z,bx(u),inch(23.75),backB);
+    for(const v of [.375,38.125])a.push([E-1,ay(v)-t/2,z0,1,t,z1-z0,C.laminate]);
+    for(const z of [z0,inch(72.625),z1-t])a.push([E-1,N,z,1,inch(38.5),t,C.laminate]);
+    for(const z of [z0,inch(72.625)])stock(a,z,N,inch(38.5),backA);
+    add(M,'pantry','Pantry wall B: base cabinet with door, four drawers, door; 72" counter; open uppers','drawing',b,{block:true});
+    add(M,'pantry','Pantry wall A: double-door base cabinet; 38 1/2" counter; open uppers','drawing',a,{block:true});
+    // electrical from the pantry snippet; the two added outlets have no height marked (44" assumed)
+    const plate=(x,y,z,face)=>face==='S'?[x-.12,y-.03,z,.24,.03,.38,'#fbfaf6']:[x-.03,y-.12,z,.03,.24,.38,'#fbfaf6'];
+    add(M,'pantry','Pantry outlets (added) and data','estimated',[plate(39.45,S,inch(44),'S'),plate(40.7,S,inch(44),'S'),plate(E,28.85,inch(44),'E')]);
+    add(M,'pantry','Pantry high outlet, 93" to the top of the box','drawing',[plate(41.45,S,inch(93)-.38,'S')]);
+  }
   // ---- Powder room (Nautical VSB2731B, Frost White, Kohler Caxton oval, 2-light vanity light)
   // vanity and toilet side by side on the east wall (plan A-101); the door on the west wall swings clear
   put(M,'powder','Vanity VSB2731B, Nautical; Frost White quartz','drawing',41.125,32.9,'W',vanity(2.3,C.nautical,C.frost,{H:2.8,Dp:1.7}));
@@ -843,6 +877,7 @@ const InteriorDesign=(()=>{
     {level:U,wall:'W',x:29.875,y:24.0,z:6.85,kind:'vanity3',label:'Three-light bath bar (hall bath)',prov:'selection'},
     {level:U,wall:'W',x:39.75,y:16.2,z:7.0,kind:'vanity3',label:'Three-light bath bar (2nd-floor primary)',prov:'selection'},
     {level:U,wall:'W',x:39.75,y:19.0,z:7.0,kind:'vanity3',label:'Three-light bath bar (2nd-floor primary)',prov:'selection'},
+    ...[38.2,41.85].map(x=>({level:M,x,y:29.2,kind:'can',label:'Recessed light, 4" (pantry)',prov:'drawing'})),
     // recessed cans where the brochure lists none (builder standard; positions estimated)
     ...[[32.4,15.8],[32.4,22.6],[34.2,19.2],[41.8,22.6],[34.2,24.5]].map(([x,y])=>({level:M,x,y,kind:'can',label:'Recessed light (kitchen)',prov:'estimated'})),
     ...[[17,4],[24,4],[17,11],[24,11]].map(([x,y])=>({level:M,x,y,kind:'can',label:'Recessed light (primary bedroom)',prov:'estimated'})),
