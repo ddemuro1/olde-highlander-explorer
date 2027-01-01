@@ -48,9 +48,9 @@ OH_BASEMENT.designs.full={
     {rect:[33.52,20.05,43.93,26.54],kind:'plank',thick:.04},{rect:[33.52,26.54,51.06,36.85],kind:'plank',thick:.04},{rect:[42.94,36.85,51.42,43.17],kind:'plank',thick:.04},
     {rect:[33,36.85,39.17,48],kind:'tile',thick:.04}],
   strips:[[33.71,20,43.93,20.1],[43.88,20.05,43.98,26.54],[43.93,26.49,50.4,26.59],[33.95,36.8,36.62,36.9],[42.9,38.1,42.98,40.8],[51.38,38.1,51.46,41]],
-  // --- posts: 4 stay visible, two padded and two wrapped in oak; the other steel posts are inside walls or the mechanical room
+  // --- posts: 4 stay visible, two padded, one wrapped in oak at the bar, one boxed slim and painted; the other steel posts are inside walls or the mechanical room
   pads:{height:5.5,thick:.17,list:[[21.44,14.23,'padPlay'],[30.18,14.23,'padPlay']]},
-  wraps:{size:.52,list:[[39.46,26.77],[43.93,26.77]]},
+  wraps:{size:.52,slim:.38,list:[[39.46,26.77],[43.93,26.77,'slim']]},   // oak at the bar; the free-standing one slim and painted like the walls
   hiddenPosts:[[23.1,26.77],[33.52,26.77],[43.93,14.23],[41.68,36.85],[51.42,36.81],[50.66,26.77]],
   // --- lights. kind: can (recessed), track (black, [x0,y0,x1,y1]), cylinder (black surface mount), pendant. `lamp` lists the spots that light the room.
   lights:{discAreas:[],bulbAreas:['utility','stair'],bulbPower:1.5,color:'#fff1de',power:.4,roomPower:1.6,

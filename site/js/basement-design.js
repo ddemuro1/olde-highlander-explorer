@@ -162,7 +162,9 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     for(const [x,y,kind] of plan.posts){
       if(near(D.hiddenPosts,x,y))continue;               // inside a wall
       const r=kind==='wood'?.23:.146,top=H-.9;
-      if(near(D.wraps?.list,x,y)){const h=D.wraps.size/2;box(x-h,y-h,0,x+h,y+h,top,C.oak);box(x-h-.04,y-h-.04,0,x+h+.04,y+h+.04,.4,C.oakDark);box(x-h-.04,y-h-.04,top-.25,x+h+.04,y+h+.04,top,C.oakDark);continue;}
+      const wrap=near(D.wraps?.list,x,y);
+      if(wrap?.[2]==='slim'){const h=D.wraps.slim/2;box(x-h,y-h,0,x+h,y+h,top,C.wall);box(x-h-.03,y-h-.03,0,x+h+.03,y+h+.03,.38,C.trim);continue;}
+      if(wrap){const h=D.wraps.size/2;box(x-h,y-h,0,x+h,y+h,top,C.oak);box(x-h-.04,y-h-.04,0,x+h+.04,y+h+.04,.4,C.oakDark);box(x-h-.04,y-h-.04,top-.25,x+h+.04,y+h+.04,top,C.oakDark);continue;}
       if(kind==='wood')box(x-.23,y-.23,0,x+.23,y+.23,top,C.post);else{cyl(x,y,0,top,r,C.post,10);box(x-.3,y-.3,0,x+.3,y+.3,.05,C.post);}
       const pad=near(D.pads.list,x,y);if(!pad)continue;
       const R=r+D.pads.thick,pc=C[pad[2]];
