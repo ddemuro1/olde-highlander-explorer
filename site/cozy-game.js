@@ -337,7 +337,7 @@ function gameHud(){
   const speed=$('bikeSpeed').textContent;
   gameText('gameSpeed',speed);
   gameText('gamePlace',gamePlaceName(walkView.point));
-  gameText('gameHint',hillRide?'Blue slide ride':game.seat?'Look around and take a minute.':
+  gameText('gameHint',BasementDesign.overview()?'Drag to turn · pick a view to go back in':hillRide?'Blue slide ride':game.seat?'Look around and take a minute.':
     bike?'W pedal · Release to coast · S brake · Esc menu':'WASD move · Drag to look · Esc menu');
   if(game.feedback<performance.now())$('gameFeedback').hidden=true;
 }

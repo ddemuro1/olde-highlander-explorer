@@ -98,7 +98,7 @@ BASEMENT_STAIR = dict(
     riser=0.625,
     run1=dict(x0=51.3, x1=57.75, y0=30.62, y1=34.06, z0=0.0, z1=-5.0, risers=8),   # descends eastward
     landing=dict(x0=57.75, x1=61.04, y0=27.0, y1=34.06, z=-5.0),
-    run2=dict(x0=51.3, x1=57.75, y0=27.0, y1=30.33, z0=BASEMENT, z1=-5.0, risers=8),  # descends westward
+    run2=dict(x0=51.06, x1=57.75, y0=27.0, y1=30.33, z0=BASEMENT, z1=-5.0, risers=8),  # descends westward
 )
 
 # Foundation, outer face, clockwise. A-050 draws 8" poured walls (FC-8-8): this is its inner face (12.668, 0.668, ...
@@ -108,14 +108,16 @@ BASEMENT_OUTLINE = [[12, 0], [44, 0], [44, 8], [62, 8], [62, 34.54], [63.336, 34
                     [50.876, 49], [50.876, 44.168], [44.168, 44.168], [44.168, 49], [32, 49], [32, 36], [12, 36]]
 # Framed walls in the unfinished basement (A-050): [x0, y0, x1, y1, label]
 BASEMENT_WALLS = [
-    [50.25, 26.54, 61.336, 27.0, '2x6 wall on a 20"x8" footing, north side of the stair'],
-    [50.25, 30.33, 57.75, 30.62, 'wall between the two flights, on a 16"x8" footing'],
-    [50.25, 34.06, 59.32, 34.53, '2x6 bearing wall on a 20"x8" footing, south side of the stair'],
+    [50.5, 26.54, 61.336, 27.0, '2x6 wall on a 20"x8" footing, north side of the stair'],
+    [50.28, 30.33, 57.75, 30.62, 'wall between the two flights, on a 16"x8" footing'],
+    [50.28, 34.06, 59.32, 34.53, '2x6 bearing wall on a 20"x8" footing, south side of the stair'],
     [61.044, 27.0, 61.336, 34.06, 'flat 2x4 wall flush to the foam, run up to the underside of the stairs'],
     [20.96, 34.71, 28.96, 35.17, 'framed wall for mechanicals w/ triple bottom plate, green treated'],
 ]
 BASEMENT_DETAIL = dict(
-    wallT=0.668,  # 8 in poured walls (A-050)
+    # Posts, beams, windows, walls, panel and lights below are A-1.00 / E-1.00 of the 12/1/2026 construction set.
+    wallT=0.833,  # FH-10-9: 10 in poured walls (A-1.00)
+    foamT=0.167,  # 2 in rigid foam on the inside of the foundation (A-1.00 plan notes)
     # Beams, columns and the hatched soffits are from A-050 FOUNDATION PLAN (sheet 3; A-100 does not draw them),
     # read from its vector geometry with the same registration as the floor plans. Columns are the 3 1/2" squares;
     # their centres agree with the sheet's dimension strings (9'-5", 8'-9", 13'-9" from the west face of the
@@ -123,21 +125,22 @@ BASEMENT_DETAIL = dict(
     soffits=[[13.1, 20.58, 58.9, 22.58, -2.25], [13.1, 22.91, 58.9, 24.91, -2.25],
              # hatched cold-air return trunk and its risers to the 1st and 2nd floors (C.R.)
              [28.76, 27.1, 43.86, 28.1, -2.25], [28.76, 28.1, 29.92, 30.54, -2.25], [42.7, 28.1, 43.86, 33.06, -2.25]],   # "reduced ceiling height in hatched area (VIF)"
-    beams=[  # [x0, y0, x1, y1, label]: dropped LVLs, from the beam pockets (B.P.) to their last bearing
-        [12.67, 14.08, 44.06, 14.38, 'dropped LVL'],
-        [12.67, 26.62, 52.46, 26.92, "40'-1 1/2\" dropped LVL"],
-        [32.67, 36.69, 51.25, 36.98, 'dropped LVL, B.P. at the 2x6 bearing wall'],
+    beams=[
+        [12.83,14.08,44.08,14.38,"dropped LVL"],
+        [12.83,26.62,50.81,26.92,"dropped LVL"],
+        [32.83,36.69,51.27,36.98,"dropped LVL, B.P. at the 2x6 bearing wall"],
     ],
-    posts=[  # [x, y, kind, label]
-        [21.42, 14.23, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
-        [30.17, 14.23, 'steel', 'steel col. by others over 54"x54"x12" conc. pad w/ (4) #5 bars each way'],
-        [43.92, 14.23, 'steel', 'steel col. by others over 30"x30"x12" conc. pad'],
-        [23.08, 26.77, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
-        [33.50, 26.77, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
-        [43.92, 26.77, 'steel', 'steel col. by others over 48"x48"x12" conc. pad w/ (4) #5 bars each way'],
-        [50.31, 26.77, 'wood', 'wood col. by others over 24"x24"x12" conc. pad (at the stair)'],
-        [41.67, 36.85, 'steel', 'steel col. by others over 42"x42"x12" conc. pad'],
-        [51.40, 36.81, 'steel', 'steel col. by others over 36"x36"x12" conc. pad, in the 2x6 bearing wall'],
+    posts=[
+        [21.44,14.23,"steel","steel col. by others over 48\"x48\"x12\" conc. pad w/ (4) #5 bars each way"],
+        [30.18,14.23,"steel","steel col. by others over 54\"x54\"x12\" conc. pad w/ (4) #5 bars each way"],
+        [43.93,14.23,"steel","steel col. by others over 30\"x30\"x12\" conc. pad"],
+        [23.1,26.77,"steel","steel col. by others over 48\"x48\"x12\" conc. pad w/ (4) #5 bars each way"],
+        [33.52,26.77,"steel","steel col. by others over 48\"x48\"x12\" conc. pad w/ (4) #5 bars each way"],
+        [39.46,26.77,"steel","steel col. by others over a smaller conc. pad (not labelled on A-1.00)"],
+        [43.93,26.77,"steel","steel col. by others over 48\"x48\"x12\" conc. pad w/ (4) #5 bars each way"],
+        [50.66,26.77,"wood","wood col. by others over 24\"x24\"x12\" conc. pad (at the stair)"],
+        [41.68,36.85,"steel","steel col. by others over 42\"x42\"x12\" conc. pad"],
+        [51.42,36.81,"steel","steel col. by others over 36\"x36\"x12\" conc. pad, in the 2x6 bearing wall"],
     ],
     # Equipment and rough-ins as A-050 draws them (circles and boxes measured on the sheet, 18 pt per foot)
     mechanicals=[
@@ -148,14 +151,29 @@ BASEMENT_DETAIL = dict(
         dict(label='Water softener resin tank', cyl=[22.45, 33.37, 0.4, 4.2], color='#3f4e66'),
         dict(label='ERV', box=[29.83, 33.87, 31.83, 35.2, 4.4, 6.0], color='#c9cbc8'),
         dict(label='Sump crock', cyl=[61.2, 46.8, 0.95, 0.08], color='#2a2d31'),
+        dict(label='Electrical panel', box=[13, 32.6, 13.35, 33.6, 3.6, 6.2], color='#8b9094'),   # E-1.00; height estimated
     ],
     # dashed bath on A-050: vanity on the east partition (sink 37.63, 38.9), toilet tank against it, 5'x3' shower
     roughIn=dict(label='Future bath rough-in', box=[32.668, 36.98, 38.77, 48.332],
                  fixtures=[[38.15, 38.9, 'vanity'], [37.1, 42.77, 'toilet'], [35.65, 46.15, 'shower drain']]),
-    windows=[  # A-050/A-100 draw the east one; the west one is a redline stamp on A-100 ("2 Egress windows")
-        [12, 4.6, 12, 8.6, -6.4, -2.4, '4040 sliding egress window in a well with clear cover (redline, A-100)'],
-        [62, 11.428, 62, 15.428, -6.4, -2.4, '4040 sliding egress window in a well with clear cover']],
+    windows=[
+        [12,5.5,12,9.5,-6.85,-2.85,"4040 sliding egress window in a stone-backfilled well; top 1'-8\" below the top of the foundation"],
+        [62,11.42,62,15.42,-6.85,-2.85,"4040 sliding egress window in a stone-backfilled well; top 1'-8\" below the top of the foundation"],
+    ],
 )
+BASEMENT_DETAIL['lights'] = [  # E-1.00: keyless ceiling lights [x, y, area]
+    [19.18,7.13,"open"],
+    [36.39,7.13,"open"],
+    [19.18,20.72,"open"],
+    [36.39,20.72,"open"],
+    [51.83,18.07,"open"],
+    [22.45,31.9,"utility"],
+    [41.71,31.83,"hall"],
+    [48.53,28.66,"stair"],
+    [59.7,30.62,"stair"],
+    [41.83,41.05,"south"],
+    [56.8,41.85,"south"],
+]
 # One open space (A-050): the inside of the foundation less the stair enclosure, plus the foot of the stair.
 BASEMENT_ROOMS = [
     (['Basement (unfinished)'], [[12.668, 0.668, 43.336, 35.332], [43.336, 8.668, 61.336, 26.54],
@@ -203,8 +221,8 @@ def main():
             w[1] = 8.5
     base_walls = [[*w[:4], BASEMENT, JOIST] for w in BASEMENT_WALLS]
     data = {
-        'source': 'Birchwood - 2.0 builder set 8/12/2026: A-102 second floor; A-050 foundation plan (sheet 3) for the basement, '
-                  'with the A-100 redlines for its windows',
+        'source': 'Birchwood - 2.0 builder set 8/12/2026: A-102 second floor; A-050 foundation plan for the basement, updated to '
+                  'A-1.00 and E-1.00 of the 12/1/2026 construction set',
         'method': 'second floor: tools/trace_plan.py walls (1/8 ft raster of the filled wall paths, same registration as '
                   'A-101); basement walls, beams and columns from the A-050 vector geometry; rooms, doors, windows, rails '
                   'and mechanicals placed from a gridded render by tools/build_levels.py',

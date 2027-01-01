@@ -21,13 +21,14 @@
                              inside:<spot> stands inside the Lot 251 house at one of HouseInterior.spots (foyer, great, greatStone, greatSide, greatWest, greatNorth, greatSouth,
                              kitchen, fridge, island, dinette, primary, primaryBath, study, flex, stairs, garage, loft, landing,
                              suite, suiteBath, suiteCloset, hallBath, bedroom2, bedroom3, bedroom4, office, basement, mechanical, basementSouth, sump, bathRoughIn,
-                             basementStair)
+                             basementStair; basement-overview (ceiling off), basement-couch, basement-pingpong, basement-stairs)
                              or inside the clubhouse at one of ClubhouseInterior.spots (club-entry, club-lounge, club-arcade,
                              club-tables, club-kitchen, club-island, club-fire, club-pool, club-golf, club-hall, club-rest)
      &at=x,y                 on foot: stand at these plan feet instead of the start point (no collision check)
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &pitch=-25              on foot: look down (+) or up (-), degrees
      &graphics=high          balanced | high | light | classic
+     &basement=movie         the Lot 251 basement: asbuilt | play | movie (default: our design, lights on)
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
                              and cars stand in the same places every run (for screenshot comparisons)
@@ -87,6 +88,7 @@
     return {ready,renderer:renderer(),graphics:document.getElementById('graphics')?.value,fps,
       screen:typeof game!=='undefined'?game.screen:null,view,weather:WorldEnv.get().weather,...env,...region,
       interior:typeof HouseInterior!=='undefined'?HouseInterior.state():null,
+      basement:typeof BasementDesign!=='undefined'?BasementDesign.stats():null,
       fov:typeof W==='number'&&typeof cameraFocal==='function'?{h:Math.round(360/Math.PI*Math.atan(W/(2*cameraFocal()))),v:Math.round(360/Math.PI*Math.atan(H/(2*cameraFocal()))),pref:interiorFovPref()}:null,
       usable:typeof HouseInteractives!=='undefined'?HouseInteractives.list().length:0,aimedAt:typeof HouseInteractives!=='undefined'?HouseInteractives.target():null,
       clubhouse:typeof ClubhouseInterior!=='undefined'?ClubhouseInterior.state():null,
@@ -102,6 +104,9 @@
     const pinned=parseFloat(q.get('t'));
     if(pinned>=0)freeze(pinned);
     const [kind,target]=view.split(':');
+    // the Lot 251 basement: &basement=asbuilt | play | movie
+    const basement=q.get('basement');
+    if(basement){BasementDesign.setDesign(basement==='asbuilt'?'asbuilt':'ours');BasementDesign.setLight(basement==='movie'?'movie':'play');}
     try{
       if(document.getElementById('dialog').open)document.getElementById('dialog').close();
       if(kind==='car'){

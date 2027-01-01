@@ -31,9 +31,10 @@ const SRC_FEATURES=[
   ['Ground textures, mowing stripes, cracks, paint wear, center lines','illus',''],
   ['Surroundings to 4.5 miles: streets, water, woods, fields, buildings, terrain','mapped','OpenStreetMap (© contributors, ODbL) and AWS/USGS terrain; fit within about 18 ft'],
   ['Surroundings: building heights and roofs, trees, crops','illus',''],
-  ['Lot 251 interior (Birchwood): walls, rooms, doors and windows on all three floors','traced','Walls and rooms traced from the 8/12/2026 builder set (A-101, A-102, A-100); exterior, stairs, second-floor height and windows updated from the 11/19/2026 construction set'],
+  ['Lot 251 interior (Birchwood): walls, rooms, doors and windows on all three floors','traced','Walls and rooms traced from the 8/12/2026 builder set (A-101, A-102, A-100); exterior, stairs, second-floor height and windows updated from the 11/19/2026 construction set; basement walls, columns, windows and light positions from A-1.00 and E-1.00 of the 12/1/2026 set'],
   ['Lot 251 interior: finishes, cabinet runs, vanities, closets, light fixtures','traced','Your 11/5/26 selections and combo report, 12/3/26 cabinet drawings, Tailored Closet drawings and the lighting brochure; fitted to the traced walls'],
-  ['Lot 251 interior: recessed lights, basement framing','est','Recessed cans and basement lamp holders placed as builder standard'],
+  ['Lot 251 interior: recessed lights, basement joists, branch ducts and pipes','est','Recessed cans placed as builder standard; basement joist spacing and the small ducts and pipes are typical, not drawn'],
+  ['Lot 251 basement, "Our design": zones, flooring, furniture, pads, screen, lamps','illus','A proposed semi-finished design, not builder scope'],
   ['Lot 251 interior: furniture, rugs, art and plants','illus','A proposed furnishing plan, not builder scope'],
   ['Traffic and walker volumes and speeds','est','Not counts'],
   ['Stop-sign locations','illus','']

@@ -47,7 +47,8 @@ The same badge works for a person: open the artifact URL with `?check&hour=21&vi
 into `sources/` in a fresh checkout) is the Tim O'Brien Homes **construction set** for Lot 251 Birchwood, 11/19/2026,
 19 sheets: G-0.00 cover, G-0.10 schedules, A-1.00 foundation, A-2.00 first floor, A-2.50 second floor, A-3.00 roof,
 A-4.00/4.50 elevations, E-1.00 to E-2.50 electrical, D-* details. It supersedes the 8/12/2026 builder set the interior was
-traced from. Check ceilings, vaults, roof shapes and dimensions against it before guessing, and update the
+traced from. The 12/1/2026 set (`sources/OH251_CD_CB1_CLOUDS.pdf`, same sheets with revisions clouded; also gitignored) is newer: the basement
+follows its A-1.00 and E-1.00. Check ceilings, vaults, roof shapes and dimensions against it before guessing, and update the
 estimated items in `site/js/sources.js` when it settles them.
 
 ## Notes
@@ -76,6 +77,12 @@ estimated items in `site/js/sources.js` when it settles them.
   `site/js/interior-registry.js`) bundles the generated plan data, the design layer, the site placement and everything
   hand-tuned for one plan: corrections to the trace, sloped ceilings, named areas, check-mode spots. For Birchwood that
   is `site/js/interior-model-birchwood.js`; keep plan-specific numbers there, never in the renderer.
+- The Lot 251 basement has a semi-finished design on top of the plan's shell ("As built" / "Our design", "Play" / "Movie", and four views in
+  a panel shown only in the basement). Every dimension, color and furniture position is in `site/data/basement-design.js`;
+  `site/js/basement-design.js` (`BasementDesign`) draws it. Walls, columns, windows, ducts, mechanicals and ceiling-light positions stay in
+  `interior-birchwood-levels.js`. `house-interior.js` draws the basement into batches of its own, lit by `litMaterial` (up to 18 local lamps, no sun),
+  so the ceiling and posts can be swapped and the overview can hide the house above. Design furniture blocks walking (`solids()`) but never traps
+  someone already inside it. Check mode: `view=inside:basement-overview|couch|pingpong|stairs`, `&basement=asbuilt|play|movie`.
 - The clubhouse interior is `site/js/clubhouse-interior.js` (`ClubhouseInterior`): estimated from seven interior photos, no floor
   plan, so the restrooms, hall, utility closet and all depths are inferred. It is laid out in the exterior's own (u,v) feet (the
   frame `drawAmenityStructures` in `site/js/amenities.js` uses), on the same footprint. The exterior's walls, roofs and glass are

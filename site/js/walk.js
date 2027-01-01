@@ -96,6 +96,7 @@ function syncWalkCamera(){
   Object.assign(camera,{azimuth:yaw,pitch,distance:1,
     x:point[0]+Math.sin(yaw)*Math.cos(pitch), y:point[1]+Math.cos(yaw)*Math.cos(pitch),
     z:eyeBase-walkTerrain(point)+height+bob-Math.sin(pitch)});
+  if(BasementDesign.overview())BasementDesign.aim(camera);
 }
 function walkSpawn(place){
   const lotTrail=[52,trailMiddle3D(52)];
@@ -261,6 +262,7 @@ function toggleBikeLook(){
 }
 function walkLook(dx,dy){
   if(hillRide){lookHillRide(dx,dy);return;}
+  if(BasementDesign.overview()){BasementDesign.orbit(dx,dy);syncWalkCamera();timed3DMotion();return;}
   const delta=dx*.0037;
   if(walkView.mode==='bike'&&walkView.freeLook){
     walkView.viewYaw=Math.max(-1.88,Math.min(1.88,walkView.viewYaw-delta));
@@ -273,7 +275,7 @@ function walkLook(dx,dy){
   timed3DMotion();
 }
 function walkInput(){
-  if(game.screen==='explore'&&game.seat)return {side:0,forward:0,turn:0,run:false};
+  if(game.screen==='explore'&&game.seat||BasementDesign.overview())return {side:0,forward:0,turn:0,run:false};
   const [stickSide,stickForward]=walkView.input;
   const held=(...keys)=>keys.some(key=>walkView.keys.has(key));
   const forward=Number(held('w','arrowup')),back=Number(held('s','arrowdown'));

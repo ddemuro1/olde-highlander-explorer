@@ -854,7 +854,7 @@ const InteriorDesign=(()=>{
 
   // ================================================================ LIGHT FIXTURES (lighting brochure rev. 11/5/26, Maxim)
   // kind: chandelier6 (25255CLBK), semiflush3 (25250CLBK), orb3 (25254CLBK), lantern4 (25253CLBK),
-  //       vanity3 / vanity2 (satin nickel), can (recessed, estimated), bulb (basement keyless, estimated)
+  //       vanity3 / vanity2 (satin nickel), can (recessed, estimated), bulb (basement keyless, E-1.00)
   const lights=[
     {level:M,x:53.2,y:17.6,kind:'chandelier6',drop:5.0,label:'Six-light chandelier, black (great room)',prov:'selection'},
     {level:M,x:47.5,y:39.2,kind:'chandelier6',drop:6.2,label:'Six-light chandelier, black (2-story foyer)',prov:'selection'},
@@ -885,7 +885,8 @@ const InteriorDesign=(()=>{
     ...[[25.8,20.5]].map(([x,y])=>({level:M,x,y,kind:'can',label:'Closet light',prov:'estimated'})),
     ...[[33.5,5.2],[40.5,5.2],[36.9,10.4]].map(([x,y])=>({level:U,x,y,kind:'can',label:'Recessed light (2nd primary)',prov:'estimated'})),
     ...[[35.0,16.6],[35.5,21.5],[27.0,19.0],[25.0,28.5],[41.8,24.5],[47.5,32.6],[35.1,26.2],[29.0,34.0]].map(([x,y])=>({level:U,x,y,kind:'can',label:'Recessed light',prov:'estimated'})),
-    ...[[20,7],[34,7],[20,18],[34,18],[48,17],[20,30],[38,30],[45,40],[56,40]].map(([x,y])=>({level:'basement',x,y,kind:'bulb',label:'Keyless lamp holder (unfinished basement)',prov:'estimated'})),
+// basement: the 11 keyless ceiling lights on E-1.00 (12/1/2026 set)
+    ...(typeof OH_INTERIOR_LEVELS!=='undefined'?OH_INTERIOR_LEVELS.Birchwood.basement.lights||[]:[]).map(([x,y])=>({level:'basement',x,y,kind:'bulb',label:'Keyless lamp holder (basement)',prov:'drawing'})),
   ];
 
   return {C,D,floorFinish,floorLook,roomNotes,items:()=>items,movers,lights,

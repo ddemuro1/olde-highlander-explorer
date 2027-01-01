@@ -18,6 +18,7 @@
                     datumRing()-> [[x,y]..] world points whose highest terrain sets the first-floor datum
                     center     [x, y]     plan point the "near the house" test measures from
                     name       'Lot 251 interior'     badge text outside any room
+     basementDesign BasementDesign                    optional: a designed basement over the plan's shell (js/basement-design.js)
      sheets       {main, upper, basement}              sheet numbers the badge cites
      areas        [[x0,y0,x1,y1,'Name'],..]            named parts of first-floor records that the plan traces as one room
      openRecord   '^Open living'                       regexp source: a record that areas[] splits even though it has one name

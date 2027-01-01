@@ -202,6 +202,7 @@ function updateInteriorFov(now){
 }
 function cameraFocal(){
   if(walkView.active){
+    if(BasementDesign.overview())return BasementDesign.focal();
     const b=interiorFov.blend,o=outdoorFocal();
     if(b<=0)return o;
     const e=b*b*(3-2*b);

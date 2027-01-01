@@ -12,6 +12,7 @@ InteriorRegistry.register({
   plan:typeof OH_INTERIORS!=='undefined'?OH_INTERIORS.Birchwood:null,
   levels:typeof OH_INTERIOR_LEVELS!=='undefined'?OH_INTERIOR_LEVELS.Birchwood:null,
   design:typeof InteriorDesign!=='undefined'?InteriorDesign:null,
+  basementDesign:typeof BasementDesign!=='undefined'?BasementDesign:null,   // "Our design" for the basement (data/basement-design.js)
 
   site:{
     origin:()=>[G.house[16][0],G.house[0][1]],     // plan (0,0): north-west corner of the first-floor bounding box
@@ -20,7 +21,7 @@ InteriorRegistry.register({
     center:[34,30],
     name:'Lot 251 interior'
   },
-  sheets:{main:'A-101',upper:'A-102',basement:'A-050'},
+  sheets:{main:'A-101',upper:'A-102',basement:'A-1.00'},
 
   // Parts of the first floor's open traced records, named as the plan names them.
   areas:[[32.5,37,43.6,48.6,'Flex room'],[28.2,27,43.8,36.7,'Rear foyer'],[30.25,0.5,44,14,'Dinette'],[30.25,14,44,26.8,'Kitchen'],
@@ -112,7 +113,7 @@ InteriorRegistry.register({
     bedroom4:[38,39,'upper',38,49],office:[40.6,40.0,'upper',37.6,47.4,.22],
     upperLaundry:[28,33,'upper',31,35.5],
     basement:[40,22,'basement',56,22],
-    mechanical:[34,27,'basement',27,23],
+    mechanical:[31.9,29.8,'basement',24,31],
     basementSouth:[37,45.5,'basement',48,36.5],
     sump:[55,41.5,'basement',61.2,46.8],
     bathRoughIn:[42,37.6,'basement',35.5,44.5],

@@ -29,6 +29,7 @@ const HouseInterior=(()=>{
   const design=model?.design||null;
   const site=model?.site,fix=model?.corrections||{};
   const UP=levels?levels.upper:null,BS=levels?levels.basement:null;
+  const BD=BS&&model.basementDesign?.config?model.basementDesign:null;   // the finished-basement layer (js/basement-design.js)
   const tau=Math.PI*2;
   const SECOND=data?.secondFloorZ??10.08,UP_CEIL=SECOND+(UP?.ceiling??8);
   const BASE_Z=BS?BS.z:-10,BASE_CEIL=BS?BS.ceiling:-1.17;
@@ -291,6 +292,7 @@ const HouseInterior=(()=>{
       for(const [x,y] of BS.posts)solids.push([x-.2,y-.2,x+.2,y+.2,BASE_Z,BASE_CEIL]);
       // under the first run and the landing: closed (no headroom from the basement floor)
       solids.push([...R(BST.run1),BASE_Z,BST.landing.z],[...R(BST.landing),BASE_Z,BST.landing.z]);
+      if(BD)for(const r of BD.solids())solids.push([r[0],r[1],r[2],r[3],BASE_Z+r[4],BASE_Z+r[5],true]);   // true: see planBlocked
     }
     // furnishings and cabinetry that stand on the floor
     if(design)for(const item of design.items()){
@@ -313,7 +315,12 @@ const HouseInterior=(()=>{
     prepareCollision();
     const list=solidBuckets.get(Math.floor(x/BUCKET)+','+Math.floor(y/BUCKET));
     if(!list)return false;
-    for(const i of list){const s=solids[i];if(s[4]<z+5.5&&s[5]>z+.5&&distToRect(s,x,y)<RADIUS)return true;}
+    for(const i of list){
+      const s=solids[i];if(!(s[4]<z+5.5&&s[5]>z+.5&&distToRect(s,x,y)<RADIUS))continue;
+      // design furniture can appear around a visitor (the basement switch) or be sat on: it never holds someone already in it
+      if(s[6]&&typeof walkView!=='undefined'&&walkView.active&&distToRect(s,...worldToPlan(walkView.point))<RADIUS-.02)continue;
+      return true;
+    }
     return false;
   }
   // World-point collision for the interior. Null means "not mine": the caller keeps its own rules.
@@ -404,7 +411,8 @@ const HouseInterior=(()=>{
     const simple=$('graphics').value==='light';
     // plan (x,y,z) -> THREE (east, up, south)
     const P=(x,y,z)=>[ox+x,datum+z,oy+y];
-    const solid=new Batch(),skin=new Batch(),glass=new Batch(),lamps=new Batch(),decor=new Batch(),wells=new Batch();
+    let solid=new Batch(),skin=new Batch(),glass=new Batch(),decor=new Batch();
+    const lamps=new Batch(),wells=new Batch();
     const materials={
       solid:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),
       glass:new T.MeshStandardMaterial({color:'#bcd5de',transparent:true,opacity:.26,roughness:.08,metalness:.1,depthWrite:false,side:T.DoubleSide}),
@@ -696,7 +704,10 @@ const HouseInterior=(()=>{
       const faceSouth=f.inward[1]<-.9; // wall faces south (outer normal = -inward): front of the house
       cutWall(f,0,f.L,0,u=>extH(f,u),[...wins,...doorsHere],sidingPaint(f,faceSouth));
       // foundation band so the wall meets the ground on a sloping lot
-      wallBox(f,0,f.L,-3,0,'foundation');
+      // (where the basement runs out past this wall, as at the porch, it stops at the joists instead of hanging into the basement)
+      const over=BS&&(()=>{const x=(f.a[0]+f.b[0])/2+f.inward[0]*tExt,y=(f.a[1]+f.b[1])/2+f.inward[1]*tExt;
+        return inside([x,y],BS.outline)&&baseFrames.every(g=>{const u=uOf(g,x,y);return u<0||u>g.L||offOf(g,x,y)>BS.wallT+BS.foamT||offOf(g,x,y)<0;});})();
+      wallBox(f,0,f.L,over?BASE_CEIL:-3,0,'foundation');
       for(const w of wins)drawWindow(f,w);
     }
     if(UP){
@@ -891,23 +902,33 @@ const HouseInterior=(()=>{
       }
     }
 
-    // --- basement (unfinished; A-050)
+    // --- basement (A-1.00, E-1.00). Drawn into batches of its own, so the basement design can swap its ceiling and posts, light it
+    // differently and show it without the house above; without a design the batches join the rest of the house.
+    const first={solid,decor,skin,glass},lower=BS?{shell:new Batch(),glass:new Batch(),ceiling:new Batch(),posts:new Batch(),black:new Batch()}:null;
     if(BS){
+      solid=decor=skin=lower.shell;glass=lower.glass;
       const room=BS.rooms.flatMap(r=>r.rects);
-      const lower=HOLE?subtract(room,[HOLE]):room;
+      const under=HOLE?subtract(room,[HOLE]):room;
       for(const r of room)floorFinish(r,BASE_Z+.01,'concrete');
       // the slab also runs inside the stair enclosure (the foot of the stair), which the room list leaves out
       if(fix.basement?.stairEnclosure)for(const r of subtract([fix.basement.stairEnclosure],room))floorFinish(r,BASE_Z+.01,'concrete');
-      // first-floor framing overhead: subfloor, 2x joists at 16" (bearing on the beams), rim on the foundation
-      for(const r of lower){
-        flat(solid,r[0],r[1],r[2],r[3],-.06,'subfloor',false);
-        if(simple)continue;
-        for(let x=Math.ceil(r[0]/1.333)*1.333;x<r[2]-.1;x+=1.333)box(solid,x-.07,r[1],BASE_CEIL,x+.07,r[3],-.06,'joist');
-      }
+      // overhead: subfloor, 2x joists at 16" (bearing on the beams), rim on the foundation, trunks and dropped LVL beams
+      const overhead=(batch,c)=>{
+        for(const r of under){
+          flat(batch,r[0],r[1],r[2],r[3],-.06,c.subfloor,false);
+          if(simple&&!BD)continue;
+          for(let x=Math.ceil(r[0]/1.333)*1.333;x<r[2]-.1;x+=1.333)box(batch,x-.07,r[1],BASE_CEIL,x+.07,r[3],-.06,c.joist);
+        }
+        for(const f of baseFrames)wallBox(f,0,f.L,BASE_CEIL,-.06,'foundation',BS.wallT,c.joist,c.joist,batch);
+        if(BD){const a=BS.walls[0],b=BS.walls[2];box(batch,a[0]-.3,a[1]-.05,BASE_CEIL,61.2,a[1]-.01,-.06,c.joist);box(batch,b[0],b[3]+.01,BASE_CEIL,61.2,b[3]+.05,-.06,c.joist);}   // rim over the stair walls
+        for(const [x0,y0,x1,y1,z] of BS.soffits)for(const r of subtract([[x0,y0,x1,y1]],[HOLE]))box(batch,r[0],r[1]+.15,z,r[2],r[3]-.15,BASE_CEIL,c.duct);   // supply and return trunks
+        for(const [x0,y0,x1,y1] of BS.beams)box(batch,x0,y0,BASE_CEIL-.9,x1,y1,BASE_CEIL,c.beam);
+      };
+      overhead(lower.ceiling,{subfloor:'subfloor',joist:'joist',duct:'duct',beam:'pine'});
+      if(BD){const k=BD.config.colors;overhead(lower.black,{subfloor:k.ceilingDeep,joist:k.ceiling,duct:k.ceiling,beam:k.ceiling});}
       for(const f of baseFrames){
         const wins=BS.windows.map(w=>onFrame(f,w,.3)).filter(Boolean).map(w=>({...w,type:'egress',panes:2}));
         cutWall(f,0,f.L,BASE_Z,()=>BASE_CEIL,wins,(u0,u1,z0,z1)=>wallBox(f,u0,u1,z0,z1,'foundation',BS.wallT,'poured','poured',solid));
-        wallBox(f,0,f.L,BASE_CEIL,-.06,'foundation',BS.wallT,'joist','joist',solid);
         for(const w of wins){
           drawWindow(f,w,BS.wallT);
           // window well: a half-round retaining wall of stacked stone courses, gravel floor, clear cover; daylight comes down it
@@ -938,19 +959,22 @@ const HouseInterior=(()=>{
           const cover=path.map(([u,s2])=>A(u,s2,zt));
           for(let i=1;i<cover.length-1;i++)glass.quad(cover[0],cover[i],cover[i+1],cover[0],col('#ffffff'));
           // the wall above the window up to the cover
-          wallBox(f,w.u0,w.u1,w.z1,zt,'foundation',BS.wallT,'poured','poured',solid);
+          wallBox(f,w.u0,w.u1,-.06,zt,'foundation',BS.wallT,'poured','poured',first.solid);
         }
       }
-      for(const w of BS.walls)box(solid,w[0],w[1],w[4],w[2],w[3],w[5],{all:'plaster',t:'joist'});
-      for(const [x0,y0,x1,y1,z] of BS.soffits)for(const r of subtract([[x0,y0,x1,y1]],[HOLE])){
-        // supply and return trunks
-        box(decor,r[0],r[1]+.15,z,r[2],r[3]-.15,BASE_CEIL,'duct');
-      }
-      // dropped LVL beams and their columns (A-050): 3 1/2" steel columns on a base plate, one wood column at the stair
-      for(const [x0,y0,x1,y1] of BS.beams)box(decor,x0,y0,BASE_CEIL-.9,x1,y1,BASE_CEIL,'pine');
+      // framed walls: where they face the open basement the studs show (the sheet calls for no finish there)
+      BS.walls.forEach((w,i)=>{
+        const studs=BD&&{0:-1,2:1}[i],t=.3;if(!studs){box(solid,w[0],w[1],w[4],w[2],w[3],w[5],{all:'plaster',t:'joist'});return;}
+        const post=BS.posts.find(p=>p[2]==='wood'&&Math.abs(p[0]-w[0])<.4&&p[1]>w[1]&&p[1]<w[3]);if(post)w=[post[0]+.23,...w.slice(1)];   // the wall starts behind its end column
+        const n=studs<0,y0=n?w[1]:w[3]-t,y1=n?w[1]+t:w[3],stud=BD.config.colors.stud,x1=Math.min(w[2],61.17);
+        box(solid,w[0],n?y1:w[1],w[4],w[2],n?w[3]:y0,w[5],{all:'plaster',n:n?'#b9b2a4':'plaster',s:n?'plaster':'#b9b2a4',t:'joist'});
+        for(let x=w[0];x<x1-.13;x+=1.333)box(solid,x,y0,w[4],x+.125,y1,w[5],stud);
+        box(solid,x1-.125,y0,w[4],x1,y1,w[5],stud);box(solid,w[0],y0,w[4],x1,y1,w[4]+.125,stud);box(solid,w[0],y0,w[5]-.25,x1,y1,w[5],stud);
+      });
+      // columns (A-1.00): 3 1/2" steel on a base plate, one wood column at the stair
       for(const [x,y,kind] of BS.posts){
-        if(kind==='wood'){box(decor,x-.23,y-.23,BASE_Z,x+.23,y+.23,BASE_CEIL-.9,'pine');continue;}
-        cyl(decor,x,y,BASE_Z,BASE_CEIL-.9,.146,'steel',8);box(decor,x-.3,y-.3,BASE_Z,x+.3,y+.3,BASE_Z+.05,'steel');
+        if(kind==='wood'){box(lower.posts,x-.23,y-.23,BASE_Z,x+.23,y+.23,BASE_CEIL-.9,'pine');continue;}
+        cyl(lower.posts,x,y,BASE_Z,BASE_CEIL-.9,.146,'steel',8);box(lower.posts,x-.3,y-.3,BASE_Z,x+.3,y+.3,BASE_Z+.05,'steel');
       }
       for(const m of BS.mechanicals){
         if(m.box){const [x0,y0,x1,y1,z0,z1]=m.box;box(decor,x0,y0,BASE_Z+z0,x1,y1,BASE_Z+z1,{all:m.color,t:shade(m.color,1.08)});
@@ -983,6 +1007,8 @@ const HouseInterior=(()=>{
         beam(decor,run.x0,run.x1,yr,yr+.1,run.z0+3,run.z1+3,.12,'rail');
       }
       box(solid,...R(st.landing).slice(0,2),BASE_Z,...R(st.landing).slice(2),st.landing.z,{all:'plaster',t:'concrete'});   // the landing at the foot of the stair is slab, like the floor around it
+      ({solid,decor,skin,glass}=first);
+      if(!BD)for(const [from,to] of [[lower.shell,solid],[lower.ceiling,decor],[lower.posts,decor],[lower.glass,glass]])for(const k of ['pos','nor','col'])for(const v of from[k])to[k].push(v);
     }
 
     // --- cabinetry, closets, fixtures and furnishings (InteriorDesign)
@@ -1029,6 +1055,7 @@ const HouseInterior=(()=>{
       // every fixture in a room is on one switch: look at a light and press F
       const roomLights=new Map();
       for(const L of design.lights){
+        if(BD&&L.level==='basement')continue;   // the basement design draws and switches these
         const lz=LEVEL_Z[L.level]??0,cz=L.wall?lz+L.z:ceilingAt(L.level,L.x,L.y),x=L.x,y=L.y;
         const rm=roomAtLevel(L.level,x,y),rname=areaName(L.level,x,y,rm)||'House',gkey=L.level+'|'+rname;
         let grp=roomLights.get(gkey);
@@ -1097,11 +1124,22 @@ const HouseInterior=(()=>{
     const skinMesh=skin.mesh(T,materials.solid),glassMesh=glass.mesh(T,materials.glass);
     for(const m of [skinMesh,glassMesh])if(m){m.frustumCulled=false;skinGroup.add(m);}
     glassMesh&&(glassMesh.renderOrder=2);
+    let bd=null;
+    if(BD){
+      const groups={shell:new T.Group(),ceilingAsBuilt:new T.Group(),roomAsBuilt:new T.Group()};
+      const pane=lower.glass.mesh(T,materials.glass);if(pane){pane.frustumCulled=false;pane.renderOrder=2;groups.shell.add(pane);}
+      const ball=(batch,x,y,z,r,c)=>{const n=8,C=col(c),p=(i,j)=>{const a=i/n*tau,e=(j/5-.5)*Math.PI;return P(x+Math.cos(a)*Math.cos(e)*r,y+Math.sin(a)*Math.cos(e)*r,z+Math.sin(e)*r);};
+        for(let i=0;i<n;i++)for(let j=0;j<5;j++)batch.quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),C);};
+      const blackMesh=lower.black;
+      bd=BD.build({T,P,Batch,box,cyl,cylBox,rod,beam,ball,col,fA,frames:baseFrames,windowsOn:f=>BS.windows.map(w=>onFrame(f,w,.3)).filter(Boolean),
+        group,skinGroup,groups,baseZ:BASE_Z,ceil:BASE_CEIL,plan:BS,stair:{...BST,riser:BST.riser},shared:lower.shell,ceilingAsBuilt:lower.ceiling,
+        batches:{shell:lower.shell,ceilingAsBuilt:lower.ceiling,roomAsBuilt:lower.posts,ceiling:blackMesh},newLampMaterial,keep:[wellMesh]});
+    }
     group.visible=skinGroup.visible=false;
     host.scene.add(group,skinGroup);
-    const triangles=[solid,decor,lamps,wells,skin,glass].reduce((n,b)=>n+b.pos.length/9,0)+switches.reduce((n,sw)=>n+(group.children.find(m=>m.material===sw.material)?.geometry.attributes.position.count/3||0),0);
+    const triangles=[solid,decor,lamps,wells,skin,glass].reduce((n,b)=>n+b.pos.length/9,0)+(bd?.triangles||0)+switches.reduce((n,sw)=>n+(group.children.find(m=>m.material===sw.material)?.geometry.attributes.position.count/3||0),0);
     return {host,scene:host.scene,group,skinGroup,materials,switches,doorRuntime,datum,triangles,lampMaterial:materials.lamp,wellMaterial:materials.well,solidMaterial:materials.solid,glassMaterial:materials.glass,
-      dispose(){host.scene.remove(group,skinGroup);for(const g of [group,skinGroup])g.traverse(m=>{if(m.isMesh)m.geometry.dispose();});for(const m of Object.values(materials))m.dispose();for(const sw of switches)sw.material.dispose();for(const m of fixtureMaterials)m.dispose();HI?.clear();}};
+      dispose(){host.scene.remove(group,skinGroup);for(const g of [group,skinGroup])g.traverse(m=>{if(m.isMesh)m.geometry.dispose();});for(const m of Object.values(materials))m.dispose();for(const sw of switches)sw.material.dispose();for(const m of fixtureMaterials)m.dispose();bd?.dispose();HI?.clear();}};
   }
 
   // ------------------------------------------------------------------ lighting hooks
@@ -1199,7 +1237,7 @@ const HouseInterior=(()=>{
     el.querySelector('.ib-room').textContent=name;
     el.querySelector('.ib-level').textContent=levelLabel[level];
     const notes=design?.roomNotes||{},record=room?.names?.[0];
-    el.querySelector('.ib-note').textContent=(level==='upper'?notes[name+' ']:null)||notes[name]||notes[record]||'';
+    el.querySelector('.ib-note').textContent=(level==='upper'?notes[name+' ']:level==='basement'?BD?.note(name):null)||notes[name]||notes[record]||'';
     const sheet=(model.sheets||{})[level];
     el.querySelector('.ib-prov').innerHTML=srcBadge('traced','Walls: plan '+sheet)+' '+
       (design?srcBadge('traced','Finishes, cabinets: your selections')+' '+srcBadge('illus','Furniture: proposal'):srcBadge('illus','Furniture, finishes: illustrative'));
@@ -1238,14 +1276,16 @@ const HouseInterior=(()=>{
     // the yard's grass blades would stand up through the floors (garage slab, great room, ...) or the below-grade stairwell: hold them back while the visitor is inside the footprint
     if(host.verge&&!host.verge.interiorWrapped){const update=host.verge.update;host.verge.update=(x,y,v)=>update(x,y,v&&!state.hideGrass);host.verge.interiorWrapped=true;}
     state.hideGrass=inFoot||(wantInterior&&(level==='basement'||z<-.8||atBasementStair));
-    updateBadge(room,wantInterior&&inFoot,level,areaName(level,x,y,room));
+    updateBadge(room,wantInterior&&inFoot,level,level==='basement'&&BD?.areaAt(x,y)||areaName(level,x,y,room));
     applyLighting(b);
+    BD?.sync({b,level,near:wantInterior&&inFoot,daylight:state.lastLighting?.daylight??1});
     animateDoors(b,[x,y],z);
     if(typeof HouseInteractives!=='undefined')HouseInteractives.update({active:wantInterior&&inFoot&&!walkView.air,x,y,z:z+walkView.height,floor:z,yaw:walkView.yaw,pitch:walkView.pitch});
     return wantInterior;
   }
   function deactivate(){
     if(state.built){setBelowGrade(state.built.host,state.built,false);setShell(state.built.host,false);state.built.group.visible=false;state.built.skinGroup.visible=false;}
+    BD?.leave();
     state.active=false;state.sheltered=0;state.hideGrass=false;state.shellHidden=false;state.level='main';updateBadge(null,false);
     if(typeof HouseInteractives!=='undefined')HouseInteractives.update(null);
   }
@@ -1290,12 +1330,18 @@ const HouseInterior=(()=>{
   const spotZ={main:()=>0,upper:()=>SECOND,basement:()=>BASE_Z,garage:()=>garageZ()};
   const spots=model?.spots||{};
   function goTo(name){
+    if(name.startsWith('basement-')&&BD)return typeof walkView!=='undefined'&&BD.view(name.slice(9));   // basement-overview, -couch, ...
     const s=spots[name];if(!s||typeof walkView==='undefined')return false;
-    const [x,y,level,lx,ly]=s,z=spotZ[level]();
+    BD?.leave();
+    const [x,y,level,lx,ly]=s;
+    return standAt(x,y,level,lx,ly,s[5]);
+  }
+  function standAt(x,y,level,lx,ly,pitch){
+    const z=spotZ[level]();
     state.z=z;
     const point=planToWorld(x,y);
     walkView.point=point;walkView.air=null;
-    walkView.yaw=Math.atan2(lx-x,ly-y);walkView.pitch=s[5]??.04;
+    walkView.yaw=Math.atan2(lx-x,ly-y);walkView.pitch=pitch??.04;
     walkView.ground=walkFloor(point);
     return true;
   }
@@ -1304,7 +1350,7 @@ const HouseInterior=(()=>{
   const roomNameAt=point=>{if(!data)return null;const [x,y]=worldToPlan(point);const r=roomAtLevel(levelOf(state.z??0),x,y);return r?r.names.join(' + '):null;};
 
   return {data,levels,enabled,near,canWalk,floorAt,sync,needsFrame,planToWorld,worldToPlan,roomNameAt,roomAt:(x,y)=>data?roomAt(x,y):null,
-    roomAtLevel,surfaces,houseDatum,planBlocked,spots,goTo,sheltered:()=>state.sheltered||0,
+    roomAtLevel,surfaces,houseDatum,planBlocked,spots,goTo,standAt,refreshSolids:()=>{solids=null;},sheltered:()=>state.sheltered||0,
     solidsAt:(x,y,z=0)=>{prepareCollision();return solids.filter(s=>s[4]<z+5.5&&s[5]>z+.5&&distToRect(s,x,y)<RADIUS);},
     state:()=>({built:!!state.built,active:state.active,shellHidden:state.shellHidden,level:state.level,z:state.z,room:state.area??state.room?.names?.[0]??null,
       lighting:state.lastLighting??null,triangles:state.built?.triangles??0}),

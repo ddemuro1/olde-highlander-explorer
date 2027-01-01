@@ -3,7 +3,7 @@
 // Rider and walker share a body-relative view model in both graphics modes.
 let gpuRiderDrawn=false;
 function drawFirstPersonBody(){
-  if(!walkView.active||gpuRiderDrawn||hillRide||typeof golfRound!=='undefined'&&golfRound)return;
+  if(!walkView.active||BasementDesign.overview()||gpuRiderDrawn||hillRide||typeof golfRound!=='undefined'&&golfRound)return;
   const {mode,viewYaw,stride,pedalAngle,wheelAngle,steer,walkBlend}=walkView;
   const bike=mode==='bike', pitch=camera.pitch, yaw=bike?viewYaw:0;
   const focal=cameraFocal(),sin=Math.sin(pitch),cos=Math.cos(pitch);
