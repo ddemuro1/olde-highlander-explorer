@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+/* Headless table tennis: checks the physics, then plays site/js/table-tennis.js with a scripted person and reports rally lengths,
+   how points end and who wins. Deterministic for a given seed.
+   node tools/table-tennis-sim.js [--points 300] [--seed 7] [--skill easy|normal|hard|all] [--cpu easy|normal|hard|all] [--spin top|back|left|right|read]
+   node tools/table-tennis-sim.js --check     the physics and rules tests only (exit 1 on a failure)
+   --spin forces the person to use one spin all the time (no spin should win much more than half); read answers what comes. */
+const fs=require('fs'),path=require('path'),vm=require('vm');
+const args=process.argv.slice(2),opt=(n,d)=>{const i=args.indexOf('--'+n);return i<0?d:args[i+1];};
+const file=path.join(__dirname,'..','site','js','table-tennis.js'),context={console,Math,Object,Infinity};
+vm.createContext(context);vm.runInContext(fs.readFileSync(file,'utf8')+'\n;globalThis.TT=TableTennis;',context,{filename:file});
+const TT=context.TT,rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+
+// ---------------------------------------------------------------- physics and rules
+function check(){
+  const {stepBall,solve,solveServe,spinVector,makeBall}=TT.test,{table,STEP,R}=TT;let bad=0;
+  const ok=(name,pass,info='')=>{console.log((pass?'ok   ':'FAIL ')+name+(info?'  '+info:''));if(!pass)bad++;};
+  const fly=(from,v,w,stop)=>{const b=Object.assign(makeBall(...from),{vx:v[0],vy:v[1],vz:v[2],wx:w[0],wy:w[1],wz:w[2]}),log=[];
+    for(let t=0;t<2;t+=STEP){const h=stepBall(b,STEP);if(h){log.push({h,t,...b});if(stop(log))break;}if(b.z<0)break;}return {b,log};};
+  let worst=0,shots=0,netted=0;
+  for(const kind of TT.kinds)for(const k of [.3,.7,1])for(const x of [-3,0,3])for(const tx of [-2.3,0,2.3])for(const ty of [2,4.2])for(const z of [2.9,3.6])for(const T of [.34,.5]){
+    const from=[x,-6,z],w=spinVector(kind,k,1),r=solve({x,y:-6,z},tx,ty,w,T),{log}=fly(from,r.v,w,l=>l.length);
+    shots++;if(!log[0]||log[0].h!=='table'){netted++;continue;}worst=Math.max(worst,Math.hypot(log[0].x-tx,log[0].y-ty));
+  }
+  ok('shots land where they are aimed',worst<.25&&!netted,shots+' shots, worst miss '+worst.toFixed(3)+' ft, netted '+netted);
+  let faults=0,serves=0,far=0;
+  for(const kind of TT.kinds)for(const c of [0,.5,1])for(const tx of [-2.2,0,2.2])for(const d of [1.6,3,4.2])for(const dir of [1,-1]){
+    const from=makeBall(.8*dir,-5.95*dir,3.2),w=spinVector(kind,.45+.5*c,dir),v=solveServe(from,tx,d,w,dir,c),{log}=fly([from.x,from.y,from.z],v,w,l=>l.length===2);
+    serves++;if(log.length<2||log[0].h!=='table'||log[1].h!=='table'||log[0].y*dir>0||log[1].y*dir<0)faults++;else far=Math.max(far,Math.abs(log[1].x-tx));
+  }
+  ok('serves bounce on both sides',!faults,serves+' serves, faults '+faults+', worst sideways miss '+far.toFixed(2)+' ft');
+  // the same flight with each spin: what it does in the air and off the table
+  const after=kind=>{const w=spinVector(kind,.9,1),r=solve({x:0,y:-6,z:3.3},0,3.2,w,.42),{b}=fly([0,-6,3.3],r.v,w,l=>l.length);const s={x:b.x,y:b.y,vy:b.vy,vx:b.vx};
+    let t=0;while(b.y<6.5&&t<.6&&b.z>1){stepBall(b,STEP);t+=STEP;}return {...s,x2:b.x,t,z2:b.z};};
+  const a=Object.fromEntries(TT.kinds.map(k=>[k,after(k)]));
+  ok('topspin leaves the table faster than backspin',a.top.vy>a.back.vy+3,a.top.vy.toFixed(1)+' vs '+a.back.vy.toFixed(1)+' ft/s');
+  ok('side spins curve and kick their own way',a.left.x2<-.7&&a.right.x2>.7,'at the player: '+a.left.x2.toFixed(2)+' and '+a.right.x2.toFixed(2)+' ft');
+  const mirror=dir=>{const w=spinVector('left',.9,dir),r=solve({x:0,y:-6*dir,z:3.3},0,3.2*dir,w,.42),b=Object.assign(makeBall(0,-6*dir,3.3),{vx:r.v[0],vy:r.v[1],vz:r.v[2],wx:w[0],wy:w[1],wz:w[2]});while(b.y*dir<6.5&&b.z>1)stepBall(b,STEP);return b.x;};
+  ok('left spin goes to the same side of the screen both ways',Math.abs(mirror(1)-mirror(-1))<.01);
+  ok('same seed, same game',JSON.stringify(play({points:40,seed:3}).won)===JSON.stringify(play({points:40,seed:3}).won));
+  ok('game starts at 0-0 with the person serving',TT.match(rng(1)).state.server===0);
+  const idle=TT.match(rng(5));let t=0;idle.pressSpin('top');while(idle.state.phase!=='done'&&t<900){idle.update(1/60);t+=1/60;if(idle.state.phase==='serve'&&idle.state.server===0&&!idle.state.toss){idle.releaseSpin('top');idle.pressSpin('top');}}
+  ok('holding topspin and never aiming still finishes a game',idle.state.phase==='done',idle.state.score.join('-')+' in '+Math.round(t)+' s');
+  return bad;
+}
+
+// ---------------------------------------------------------------- a scripted person
+// react: seconds to see the spin and start the stroke; read: how often they see it right; wide: how far out they aim; jitter: aim error
+const skills={easy:{react:.3,read:.4,wide:1.1,jitter:.35,away:.3},normal:{react:.2,read:.7,wide:1.8,jitter:.22,away:.65},hard:{react:.13,read:.92,wide:1.95,jitter:.12,away:.85}};
+function play({points=600,seed=7,skill='normal',cpu='normal',spin=null}){
+  const bot=rng(seed*31+5),m=TT.match(rng(seed),{level:cpu}),{state,input}=m,S=skills[skill],out={won:0,points:0,rallies:[],gaps:[],seconds:0,games:0,gamesWon:0};
+  let seen=null,goal=null,ticks=0,last=0,held=null;const let_=k=>{if(held)m.releaseSpin(held);held=null;};
+  while(out.points<points&&ticks++<points*240*60){
+    const b=state.ball;
+    if(state.phase==='serve'&&state.server===0&&!state.toss&&!held){held=spin&&spin!=='read'?spin:TT.kinds[Math.floor(bot()*4)];m.pressSpin(held);goal=[(bot()*2-1)*S.wide,3];}
+    if(state.phase==='rally'&&b&&b.hitter===1&&!b.dead){
+      if(seen!==b){seen=b;goal=null;let_();}
+      if(!goal&&state.clock-b.at>S.react){
+        held=spin&&spin!=='read'?spin:spin==='read'||bot()<S.read?b.kind:TT.kinds[Math.floor(bot()*4)];m.pressSpin(held);
+        const away=bot()<S.away,side=away?-Math.sign(state.players[1].x||1):bot()<.5?-1:1;
+        goal=[side*S.wide*(.55+.45*bot())+(bot()-.5)*2*S.jitter,2.8+bot()*1.3];
+      }
+    }
+    const aim=state.toss&&state.server===0?state.toss.aim:[state.aim.x,state.aim.y],own=held&&goal;
+    input.x=own?TT.clamp((goal[0]-aim[0])*8,-1,1):0;input.y=own?TT.clamp((goal[1]-aim[1])*8,-1,1):0;
+    if(!held&&b&&b.hitter===1&&state.players[0].plan){const p=state.players[0];if(state.clock-b.at>S.react*.6){input.x=TT.clamp((p.plan.bx-p.x)*3,-1,1);input.y=TT.clamp((p.plan.by-p.y)*3,-1,1);}}
+    m.tick(TT.STEP);
+    for(const e of state.events.splice(0)){
+      if(e.type==='hit'){if(last&&!e.serve)out.gaps.push(e.at-last);last=e.at;if(e.by===0)let_();}
+      if(e.type==='point'){out.points++;out.rallies.push(e.rally);if(e.winner===0)out.won++;let_();last=0;}
+      if(e.type==='done'){out.games++;if(e.winner===0)out.gamesWon++;m.newGame();}
+      if(e.type==='let')last=0;
+    }
+  }
+  out.seconds=ticks*TT.STEP;out.stats=state.stats;return out;
+}
+if(args.includes('--check'))process.exit(check()?1:0);
+if(!opt('cpu'))console.log(check()?'\nsome checks failed\n':'');
+const list=(v,all)=>v==='all'?all:[v],lv=['easy','normal','hard'];
+for(const cpu of list(opt('cpu','all'),lv))for(const skill of list(opt('skill',opt('cpu')?'normal':cpu),lv)){
+  const r=play({points:+opt('points',300),seed:+opt('seed',7),skill,cpu,spin:opt('spin',null)}),s=[...r.rallies].sort((a,b)=>a-b),q=f=>s[Math.floor(f*(s.length-1))],g=[...r.gaps].sort((a,b)=>a-b),gq=f=>g[Math.floor(f*(g.length-1))]?.toFixed(2);
+  console.log(`person ${skill} vs ${cpu}: won ${(100*r.won/r.points).toFixed(1)}% of ${r.points} points, games ${r.gamesWon}/${r.games}; rally hits median ${q(.5)}, mean ${(s.reduce((a,b)=>a+b,0)/s.length).toFixed(1)}, 90% ${q(.9)}, longest ${q(1)}; between hits ${gq(.1)}/${gq(.5)}/${gq(.9)} s`);
+  console.log('   ends',JSON.stringify(r.stats.endings),' matched',r.stats.matched.map((m,i)=>Math.round(100*m/r.stats.strokes[i])+'%').join(' / '),' whiffs',r.stats.whiffs.join(' / '));
+}

@@ -78,3 +78,6 @@ jobs:
       - name: Pickleball flight, rules and footwork
         if: success() || failure()
         run: node tools/pickleball-shots.js
+      - name: Table tennis flight and rules
+        if: success() || failure()
+        run: node tools/table-tennis-sim.js --check

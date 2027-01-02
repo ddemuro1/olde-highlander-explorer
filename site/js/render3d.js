@@ -132,6 +132,8 @@ function drawRouteDetails(ground,face){
   for(const args of routeDetailCache.facets)face(...args);
 }
 function draw3D(preview=moving3D){
+  // A table tennis match draws the basement itself, with the same renderer: the neighborhood rests until it ends.
+  if(typeof TableTennisGame!=='undefined'&&TableTennisGame.active())return;
   try { drawScene(preview); }
   catch(error){
     if(!gpuDevice&&!buildingGPU&&$('graphics').value==='classic')throw error;

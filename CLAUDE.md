@@ -40,7 +40,7 @@ GitHub Actions (`.github/workflows/check.yml`) runs on every push except `live` 
 commits already pushed on a branch). `tools/check-plan.js` compares the branch with `live` and picks the scenes the changed files
 can affect (everything when a shared file changed; "Run workflow" on GitHub always runs all), split across up to twelve machines
 (`CHECK_ONLY=day,use-tap`). When adding a site file, give it a rule there only if it can't affect other scenes. A `walking` job runs
-`check-traced-enter.js`, `check-traced-reach.js` (fails under 90% of any floor) and `pickleball-shots.js`. Errors and
+`check-traced-enter.js`, `check-traced-reach.js` (fails under 90% of any floor), `pickleball-shots.js` and `table-tennis-sim.js --check`. Errors and
 baseline differences fail the run; the screenshots are attached as `check-shots-<n>`.
 
 The same badge works for a person: open the artifact URL with `?check&hour=21&view=car`.
@@ -209,6 +209,23 @@ estimated items in `site/js/sources.js` when it settles them.
   draws a superman layout (both arms ahead), a longer flight with a skip on landing, speed lines, afterimages (`diveFx.trail`,
   `athlete(...,ghost)`), a dust burst with flying grit and scuff marks that fade over about 3 s (`diveFx.skids`). The crowd
   leans in during a dive and jumps up for a near-team save (`crowdMood`); replays slow down around a dive too (`replay.diveAt`).
+- Table tennis in the Lot 251 basement (prototype): `site/js/table-tennis.js` is the engine (`TableTennis.match`, feet and seconds,
+  deterministic given its `random`, no page access); `site/js/table-tennis-game.js` (`TableTennisGame`) draws it and has the
+  controls, sound and loop. F at the table opens it (not in "As built", not in Classic graphics). Modeled on the idea of Rockstar's
+  game, with original names and art: four spins on four buttons, hold to charge, the stick aims while holding, the swing meets the
+  ball by itself (no release timing, unlike pickleball), and answering a spin with the same one is the strong reply.
+  Engine: every shot is solved for a landing spot, spin and flight time (`solve()`, `solveServe()`), then flown by the same
+  integrator, so `predict()` is exact. 'left' and 'right' are as the person sees them for both players. Rallies end through `balance` (how
+  far the feet were from the spot, `stretch`), the scatter in `strike()`, and wear after 14 hits. The opponent notices a spin used too
+  often (`habit`) and reads, waits and stands for it, which is what keeps one spin from winning: recheck with `--spin` after tuning.
+  Drawing: `BasementDesign.matchRoom()` takes the furnished table away (each design's table is a batch of its own) and hides the house
+  above; the match adds one group to `gpuCache.scene` and renders it with its own camera, while `draw3D()` returns early. Moving things
+  use `movingMaterial` (the basement's lamps, lit where they stand). `pingpong.match` in a design's data is how far the table shifts
+  for a match, so both ends have about 6 ft. The camera's near plane (4.2 ft) leaves out furniture behind the person.
+  `node tools/table-tennis-sim.js` tests the physics and plays scripted people against each level (`--check` tests only, in CI; `--spin right`
+  forces one spin; run `--cpu easy|normal|hard` side by side). `node tools/table-tennis-shots.js [--design bar] [--size 390x844 --touch]`
+  plays it in the real room with real key presses and saves `shots/tt-*.png`.
+  Not built yet: focus shots, soft shots, smashes, real character animation, opponents with styles, spectators, music, replays.
 - Pool life is `site/js/pool-life.js` (`PoolLife.draw`, called from `drawNeighborhoodActivity` in `residents.js` next to the
   pool ripples, so it is in the 3D view and the pickleball scenery). It draws lap swimmers, neighbors chatting in the water,
   inner tubes, a two-player shoot-around at each pool hoop, kids under the splash-pad shower and down the slide, a cannonball

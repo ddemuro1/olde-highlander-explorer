@@ -51,7 +51,7 @@ OH_BASEMENT.designs.bar={
   couch:{x:22.1,backY:13.6,w:11,d:3.25,seat:1.45,back:2.75,chaise:[16.6,7.5,19.9]},   // a sectional: its return runs north from the west end (x0, y0, x1), 3.4 ft off the egress window's wall
   ottoman:{x:23.6,y:7.7,w:3.8,d:2.2,h:1.35},
   lamps:[[30.3,2.5],[14.2,2.6]],lampHeight:5.1,
-  pingpong:{rect:[34.8,5.6,39.8,14.6],height:2.5},      // long side north-south
+  pingpong:{rect:[34.8,5.6,39.8,14.6],height:2.5,match:[0,1.3]},      // long side north-south
   balls:[[50.6,20.6,.36,'#c08457'],[54.9,16.3,.3,'#55615d']],
   // --- the bar: counter between the posts (dry: power only), its TV side flush with the posts and paneled, the sectional right behind it; knees on the south
   island:{rect:[21.72,13.95,29.9,16.35],body:[13.97,15.4],h:3.5,stools:[[22.9,16.8],[24.9,16.8],[26.8,16.8],[28.8,16.8]]},

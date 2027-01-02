@@ -37,7 +37,7 @@ OH_BASEMENT.designs.light={
   barTable:{rect:[22.1,13.95,29.5,15.95],h:3,stools:[[23.1,16.5],[24.9,16.5],[26.7,16.5],[28.5,16.5]]},
   drinks:{fridge:[48,40.65,50.5,43.15],fridgeH:5.6},
   outlets:true,
-  pingpong:{rect:[34.8,5.6,39.8,14.6],height:2.5},
+  pingpong:{rect:[34.8,5.6,39.8,14.6],height:2.5,match:[0,1.3]},
   // --- storage: open shelves for totes behind the curtain, along the west wall, clear of the electrical panel
   shelves:[{rect:[13.1,21.3,14.7,28.9],face:'e'},{rect:[41.65,43.35,43.15,47.85],face:'w'}],shelfHeight:6,closetRod:false,
   // --- kids, in the square room by the stairs

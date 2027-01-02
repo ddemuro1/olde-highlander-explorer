@@ -85,13 +85,14 @@ const BasementDesign=(()=>{
 
   // ------------------------------------------------------------------ the lit material
   const MAX=22,ROOMS=6;
-  function litMaterial(T,uniforms){
-    const m=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false});
+  // moving: for things that move (the table tennis players): lit where they stand, colored by the material
+  function litMaterial(T,uniforms,moving=null){
+    const m=new T.MeshBasicMaterial({vertexColors:!moving,side:T.DoubleSide,fog:false,...moving});
     m.defines={ENV_EXEMPT:''};
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,uniforms);
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec3 bdO;varying vec3 bdP;varying vec3 bdN;')
-        .replace('#include <begin_vertex>','#include <begin_vertex>\nbdP=position-bdO;bdN=normal;');
+        .replace('#include <begin_vertex>',moving?'#include <begin_vertex>\nbdP=(modelMatrix*vec4(position,1.)).xyz-bdO;bdN=mat3(modelMatrix)*normal;':'#include <begin_vertex>\nbdP=position-bdO;bdN=normal;');
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${MAX}];uniform int bdCount;uniform float bdZ[${MAX}];uniform vec4 bdR[${ROOMS}];uniform int bdRooms;uniform float bdRi[${ROOMS}];varying vec3 bdP;varying vec3 bdN;`)
         .replace('#include <color_fragment>',`#include <color_fragment>
@@ -112,7 +113,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
   diffuseColor.rgb=diffuseColor.rgb/(1.+.22*diffuseColor.rgb);
 }`);
     };
-    m.customProgramCacheKey=()=>'basement-lit-3';
+    m.customProgramCacheKey=()=>'basement-lit-3'+(moving?'m':'');
     return m;
   }
 
@@ -141,7 +142,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     for(const [x,y0] of S.branches)ctx.cylBox(ctx.ceilingAsBuilt,x-.25,y0,ceil+.35,.5,20.7-y0,.5,'#b9bdc0','y',10,true);
     // ---------------------------------------------------------------- one design, in batches of its own
     function make(key){
-    const D=S.designs[key],C={...S.colors,...D.colors},part={key,D,C,ceiling:new Batch(),room:new Batch(),glass:new Batch(),doors:D.doors.map(()=>({shut:new Batch(),open:new Batch(),shutGlass:new Batch(),openGlass:new Batch()})),spots:[],
+    const D=S.designs[key],C={...S.colors,...D.colors},part={key,D,C,ceiling:new Batch(),room:new Batch(),table:new Batch(),glass:new Batch(),doors:D.doors.map(()=>({shut:new Batch(),open:new Batch(),shutGlass:new Batch(),openGlass:new Batch()})),spots:[],
       glow:{fixtures:new Batch(),bulbs:new Batch(),lamps:new Batch(),picture:new Batch()}};
     const room=part.room,b=part,glow=part.glow,finished=!!D.walls;
     const box=(x0,y0,z0,x1,y1,z1,c,t=room)=>boxAbs(t,x0,y0,baseZ+z0,x1,y1,baseZ+z1,c);
@@ -156,13 +157,13 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       for(let i=1;i<7;i++)quad(d[0],d[i],d[i+1],d[0],c,t);
     }
     // soft dark patches where things stand on the floor
-    const sh={pos:[],col:[]};
-    function shade(r,alpha=.42,s=.45,z=.085){
+    const sh={pos:[],col:[]},tableSh={pos:[],col:[]};
+    function shade(r,alpha=.42,s=.45,z=.085,sh0=sh){
       const [x0,y0,x1,y1]=r,i=.12,X=[x0-s,x0+i,x1-i,x1+s],Y=[y0-s,y0+i,y1-i,y1+s],A=(a,b2)=>a>0&&a<3&&b2>0&&b2<3?alpha:0;
       for(let a=0;a<3;a++)for(let b2=0;b2<3;b2++){
         // split each corner along the diagonal that keeps the fade round
         const q=[[a,b2],[a,b2+1],[a+1,b2+1],[a+1,b2]],k=a===b2?[0,1,2,0,2,3]:[1,2,3,1,3,0];
-        for(const n of k){const [u,v]=q[n];sh.pos.push(...P(X[u],Y[v],baseZ+z));sh.col.push(0,0,0,A(u,v));}
+        for(const n of k){const [u,v]=q[n];sh0.pos.push(...P(X[u],Y[v],baseZ+z));sh0.col.push(0,0,0,A(u,v));}
       }
     }
 
@@ -296,7 +297,9 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       for(const [x,y,c,d] of [[x0+.9,y0+1.5,'#b5352f',1],[x1-.9,y1-1.5,'#2b2b2e',-1]]){cyl(x,y,h+.005,h+.05,.25,c,14);box(Math.min(x+d*.2,x+d*.58),y-.045,h+.005,Math.max(x+d*.2,x+d*.58),y+.045,h+.06,C.wood);}
       ball(x0+1.6,y0+2.3,baseZ+h+.066,.066,'#f6f3ea');
       shade([x0+.5,y0+.4,x1-.5,y1-.4],.3,1.1);
-    })(...(turned?[(x0,y0,z0,x1,y1,z1,...q)=>box(y0,x0,z0,y1,x1,z1,...q),(x,y,...q)=>cyl(y,x,...q),(r,...q)=>flat(swap(r),...q),(r,...q)=>shade(swap(r),...q),(x,y,...q)=>ctx.ball(room,y,x,...q)]:[box,cyl,flat,shade,(x,y,...q)=>ctx.ball(room,x,y,...q)]));
+    })(...(([box,cyl,flat,shade,ball])=>turned?[(x0,y0,z0,x1,y1,z1,...q)=>box(y0,x0,z0,y1,x1,z1,...q),(x,y,...q)=>cyl(y,x,...q),(r,...q)=>flat(swap(r),...q),(r,...q)=>shade(swap(r),...q),(x,y,...q)=>ball(y,x,...q)]:[box,cyl,flat,shade,ball])(
+      // a batch of its own, so a match (js/table-tennis-game.js) can take its place
+      [(x0,y0,z0,x1,y1,z1,c)=>box(x0,y0,z0,x1,y1,z1,c,part.table),(x,y,z0,z1,r,c,seg)=>cyl(x,y,z0,z1,r,c,seg,part.table),(r,z,c)=>flat(r,z,c,part.table),(r,alpha,s)=>shade(r,alpha,s,.085,tableSh),(x,y,...q)=>ctx.ball(part.table,x,y,...q)]));
     // --- play
     {
       if(D.ballWall){
@@ -645,7 +648,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       for(let a=0;a<3;a++)for(let c=0;c<3;c++){const q=[[a,c],[a,c+1],[a+1,c+1],[a+1,c]];for(const n of a===c?[0,1,2,0,2,3]:[1,2,3,1,3,0]){const [i,j]=q[n];halo.pos.push(...P(X[i],t.wallY-s*.02,baseZ+Z[j]));halo.col.push(haloColor.r,haloColor.g,haloColor.b,i>0&&i<3&&j>0&&j<3?.5:0);}}
     }
 
-    part.sh=sh;part.halo=halo;part.screen={x:t.x,y:t.wallY,s,w:tw,h:th,z:t.bottom};
+    part.sh=sh;part.tableSh=tableSh;part.halo=halo;part.screen={x:t.x,y:t.wallY,s,w:tw,h:th,z:t.bottom};
     return part;
     }
     const parts=Object.keys(S.designs).map(make);
@@ -693,7 +696,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     add(glow0.bulbs,mats.bulbs,g.ceilingAsBuilt);
     for(const p of parts){
       const c=g[p.key+'Ceiling']=new T.Group(),r=g[p.key]=new T.Group();
-      add(p.ceiling,lit,c);add(p.room,lit,r);add(p.glow.fixtures,mats.fixtures,c);add(p.glow.bulbs,mats.bulbs,c);add(p.glow.lamps,mats.lamps,r);
+      add(p.ceiling,lit,c);add(p.room,lit,r);p.tableMeshes=[add(p.table,lit,r),alphaMesh(p.tableSh,{},r)];add(p.glow.fixtures,mats.fixtures,c);add(p.glow.bulbs,mats.bulbs,c);add(p.glow.lamps,mats.lamps,r);
       const pane=add(p.glass,ctx.glassMaterial,r);if(pane)pane.renderOrder=2;
       p.picture=add(p.glow.picture,mats.picture,r);alphaMesh(p.sh,{},r);p.haloMesh=alphaMesh(p.halo,{blending:T.AdditiveBlending},r);
       p.doorMeshes=p.doors.map(d=>{const q={shut:add(d.shut,lit,r),open:add(d.open,lit,r)};for(const k of ['shut','open']){const m=add(d[k+'Glass'],ctx.glassMaterial,q[k]);if(m)m.renderOrder=2;}return q;});
@@ -710,6 +713,12 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       const s=doorSpan(q).r;
       HI?.register({id:'basement-'+(p.key==='bar'?'bar-':'')+q.id,label:q.label,x:(s[0]+s[2])/2,y:(s[1]+s[3])/2,z:baseZ+3.6,reach:5.5,cone:32,text:()=>design()!==p.D?'':(doorOpen(q)?'Close ':'Open ')+q.label,
         use(){set('basement:door:'+q.id,!doorOpen(q));HouseInterior.refreshSolids();HI.sfx.thunk();redraw();}});
+    }
+
+    for(const p of parts){
+      const [x0,y0,x1,y1]=p.D.pingpong.rect;
+      HI?.register({id:'basement-'+p.key+'-pingpong',label:'Ping pong table',x:(x0+x1)/2,y:(y0+y1)/2,z:baseZ+2.6,reach:9,cone:30,
+        text:()=>design()===p.D&&!state.overview&&typeof TableTennisGame!=='undefined'?'Play table tennis':'',use:()=>TableTennisGame.open()});
     }
 
     const where=(x,y,z)=>[x,z,y];
@@ -731,7 +740,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       if(p){p.picture.visible=p.haloMesh.visible=mv;p.D.doors.forEach((q,i)=>{const o=doorOpen(q);p.doorMeshes[i].shut.visible=!o;p.doorMeshes[i].open.visible=o;});}
     }
     let triangles=0;for(const q of Object.values(g))q.traverse(m=>{if(m.isMesh)triangles+=m.geometry.attributes.position.count/3;});
-    state.built={group,skinGroup,g,keep:new Set([...Object.values(g),...(ctx.keep||[])]),applyLight,triangles,lampCount:()=>uniforms.bdCount.value,
+    state.built={group,skinGroup,g,parts,movingMaterial:opt=>litMaterial(T,uniforms,opt),keep:new Set([...Object.values(g),...(ctx.keep||[])]),applyLight,triangles,lampCount:()=>uniforms.bdCount.value,
       dispose(){lit.dispose();for(const m of [...Object.values(mats),...extra])m.dispose();}};
     return state.built;
   }
@@ -755,6 +764,16 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     panel(shown);labels(shown&&over&&labelsOn());
   }
   function leave(){state.overview=false;state.seated=false;if(state.hidden.size){for(const q of state.hidden)q.visible=true;state.hidden.clear();}panel(false);labels(false);}
+
+  // ------------------------------------------------------------------ for a table tennis match in the room
+  // Takes the furnished table away and hides the house above; returns what the match needs, or null where there is no table.
+  // Nothing else draws the room meanwhile (draw3D() waits), so done() is enough to put it all back.
+  function matchRoom(){
+    const B=state.built,D=design(),p=B?.parts.find(q=>q.D===D);if(!p)return null;
+    const hidden=[...p.tableMeshes,...[...B.group.children,...B.skinGroup.children].filter(q=>!B.keep.has(q))].filter(q=>q?.visible);
+    for(const q of hidden)q.visible=false;
+    return {rect:D.pingpong.rect,shift:D.pingpong.match||[0,0],colors:p.C,material:B.movingMaterial,done(){for(const q of hidden)q.visible=true;}};
+  }
 
   // ------------------------------------------------------------------ the overview camera
   const overview=()=>state.overview&&walkView.active;
@@ -842,6 +861,6 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     state.ui.querySelector('.bd-light').hidden=!design();
   }
 
-  return {config:S,mode,movie,lightsOn,fort,solids,areaAt,note,build,sync,leave,overview,aim,orbit,focal,view,setDesign,setLight,setLabels,setDoors,
+  return {config:S,matchRoom,mode,movie,lightsOn,fort,solids,areaAt,note,build,sync,leave,overview,aim,orbit,focal,view,setDesign,setLight,setLabels,setDoors,
     stats:()=>({design:mode(),light:movie()?'movie':'play',overview:state.overview,triangles:state.built?.triangles,lamps:state.built?.lampCount()})};
 })();
