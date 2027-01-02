@@ -8,7 +8,7 @@
 'use strict';
 const OH_BASEMENT={
   ductClear:8,                                        // height under the dropped ducts: the owner's estimate for the 9 ft pour. The plans don't give it (A-1.00 says "VIF").
-  modes:{asbuilt:'As built',light:'Lightly finished',full:'Fully finished',bar:'Bar + rec'},
+  modes:{asbuilt:'As built',light:'Lightly finished',bar:'Fully finished',full:'Alternate finish'},
   defaultMode:'light',
   designs:{},
   colors:{

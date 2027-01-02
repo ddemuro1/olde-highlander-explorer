@@ -1,4 +1,4 @@
-/* Olde Highlander Explorer: basement-light.js (data). The "Lightly finished" Lot 251 basement: the "Bar + rec" zones with furniture only.
+/* Olde Highlander Explorer: basement-light.js (data). The "Lightly finished" Lot 251 basement: the fully finished layout's zones with furniture only.
    No work on the walls at all: the builder's foam and studs stay as they are, nothing is built, framed or plumbed. The ceiling is sprayed
    black, the floor is one solid carpet color, and a curtain inside a low baby-gate rail hides the mechanicals and the storage shelves.
    Units and shared values: basement-shared.js. */
@@ -8,7 +8,7 @@ OH_BASEMENT.designs.light={
     wall:'#dcdad2',green:'#55675d',curtain:'#cfc6b6',curtainDark:'#bdb3a2',wallCap:'#55615d',oak:'#c79a63',oakDark:'#a87d4b',trim:'#eceae4',cabinet:'#3c4744',cabinetLight:'#dfe3d6',accent:'#55615d',counterTop:'#c79a63',grout:'#8f8b84',
     fridge:'#232427',glass:'#3a4147',porcelain:'#f6f5f1',popcorn:'#9c4a3c',cushion:'#7f9a93',mirror:'#b9c6c9',board:'#33403c',
     sofa:'#77716a',sofaLight:'#857f77',pillow:'#c9a15a',ottoman:'#6c5b4a',console:'#a87d4b',foamA:'#7f9a93',foamC:'#c9805c',table:'#2f6b57',stone:'#e9e6df',sink:'#8f9599'},
-  note:'The Bar + rec zones with furniture only, over the 12/1/2026 plans; not for construction',
+  note:'The fully finished layout with furniture only, over the 12/1/2026 plans; not for construction',
   // --- floors: foam-backed carpet tile in one solid color, a rug under the lounge, rubber mats in the workout corner
   floors:[
     ...[[13,1,43,9],[13,9,43.93,20.3],[33.52,20.3,43.93,26.77],[43.93,26.54,50.5,26.77],[33.52,26.77,50.28,34.3],[33,35.06,38.77,36.9],[38.77,35.06,51.42,43.17],[33.52,34.3,51.42,35.06],[38.77,43.17,43.17,48]].map(rect=>({rect,kind:'carpet',color:'carpetTile',thick:.05})),

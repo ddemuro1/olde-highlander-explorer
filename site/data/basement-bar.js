@@ -1,4 +1,4 @@
-/* Olde Highlander Explorer: basement-bar.js (data). "Bar + rec": the other layout for a finished Lot 251 basement.
+/* Olde Highlander Explorer: basement-bar.js (data). "Fully finished" (key `bar`, once called "Bar + rec"): the main finished design for the Lot 251 basement.
    A bar between the two posts of the front beam, flush with them on the TV side, stools looking north over a sectional to the TV; ping pong
    beside it, turned north-south; sink and a full-height fridge in a shallow recess behind the bar; the kids get the square room on the east.
    South half: a storage room whose north wall hides the two posts by the stairs (game-table booth on its other side), a cabinet with art
@@ -12,7 +12,7 @@ const F=OH_BASEMENT.designs.full,MECH_BACK=22.57;       // the recess wall stand
 OH_BASEMENT.designs.bar={
   ...F,
   colors:{...F.colors,rug:'#7c8a86',kidsRug:'#8fa9a1',kitchen:'#dfe3d6',board:'#33403c',popcorn:'#9c4a3c',glass:'#3a4147',accent:'#55615d',cabinetLight:'#dfe3d6',rubber:'#4a4d50',mat:'#7f9a93',totes:['#b9c4c9','#8fb0a0','#d8dad6','#d9b98c','#9fb3c0']},
-  note:'Alternate concept over the 12/1/2026 plans; sizes approximate, not for construction',
+  note:'Concept over the 12/1/2026 plans; sizes approximate, not for construction',
   lining:F.lining.map(q=>q[0]==='y'&&q[1]===13.17?['y',13.17,1,MECH_BACK,1]:q),
   walls:[
     {rect:[25.2,20.05,33.71,20.43]},                    // mechanical, north (insulated), beside the furnace

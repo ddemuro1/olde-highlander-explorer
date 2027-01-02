@@ -1,7 +1,7 @@
 /* Olde Highlander Explorer: basement-design.js. Loaded after data/basement-shared.js, basement-light.js, basement-finished.js, basement-bar.js and
    house-interactives.js, before house-interior.js.
    Draws the designs for the Lot 251 basement over the plan's shell, and runs the basement's switches and views:
-     As built / Lightly finished / Fully finished / Bar + rec    Play (ceiling lights) / Movie (lamps and TV backlight)
+     As built / Lightly finished / Fully finished (bar) / Alternate finish (full)    Play (ceiling lights) / Movie (lamps and TV backlight)
      Overview, Couch, Ping pong, Stairs, Snack bar (the same cameras in every mode) and the overview's room labels
    Dimensions, colors and positions are in the data files, one per design. Plan data (walls, posts, lights, ...) is passed in.
 

@@ -81,9 +81,9 @@ estimated items in `site/js/sources.js` when it settles them.
   `site/js/interior-registry.js`) bundles the generated plan data, the design layer, the site placement and everything
   hand-tuned for one plan: corrections to the trace, sloped ceilings, named areas, check-mode spots. For Birchwood that
   is `site/js/interior-model-birchwood.js`; keep plan-specific numbers there, never in the renderer.
-- The Lot 251 basement has three designs on top of the plan's shell: "As built" / "Lightly finished" (default) / "Fully finished" / "Bar + rec", "Play" / "Movie",
+- The Lot 251 basement has three designs on top of the plan's shell: "As built" / "Lightly finished" (default) / "Fully finished" (the main one, key `bar`) / "Alternate finish" (key `full`), "Play" / "Movie",
   and five views plus room labels, in a panel shown only in the basement. Each design has its own config (walls, furniture, materials, lights, labels):
-  `site/data/basement-light.js` (the bar layout's zones with furniture only, nothing on the walls; `screen.style:'rail'` is a low baby-gate rail), `basement-finished.js` and `basement-bar.js` (the alternate finished layout; it takes the bath, fort, colors and lining from
+  `site/data/basement-light.js` (the bar layout's zones with furniture only, nothing on the walls; `screen.style:'rail'` is a low baby-gate rail), `basement-finished.js` and `basement-bar.js` (the main finished layout; it takes the bath, fort, colors and lining from
   `basement-finished.js`, so a change there shows in both); its storage room, booth, cabinet niche, exercise room, gear closet and drywall ceilings are its own: `storageRoom`, `booth`, `niche`, `gym`, `gear`, `soffits`; what they share (cameras, light levels, the estimated 8 ft duct height `ductClear`, pipes)
   is in `basement-shared.js`. `site/js/basement-design.js` (`BasementDesign`) draws them, one pair of groups (room, ceiling) per design. Plan walls, columns,
   windows, ducts, mechanicals and ceiling-light positions stay in `interior-birchwood-levels.js`; plan x = basement x + 12.

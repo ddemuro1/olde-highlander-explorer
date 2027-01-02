@@ -1,4 +1,4 @@
-/* Olde Highlander Explorer: basement-finished.js (data). The "Fully finished" Lot 251 basement concept: walls, rooms, ceilings, a bath.
+/* Olde Highlander Explorer: basement-finished.js (data). "Alternate finish", the first finished concept for the Lot 251 basement (key `full`): walls, rooms, ceilings, a bath.
    Units and shared values: basement-shared.js. Warm white drywall, white oak, black accents. */
 'use strict';
 OH_BASEMENT.designs.full={
@@ -9,7 +9,7 @@ OH_BASEMENT.designs.full={
     sofa:'#8a7f72',sofaLight:'#978c7f',pillow:'#3d4946',ottoman:'#6c5b4a',console:'#b8986f',storage:'#cdb08a',storageInside:'#a98b64',bins:['#e4ddd0','#55615d','#c08457','#a9b3a5'],
     foamA:'#7f9a93',foamB:'#c9b58c',foamC:'#b9805c',table:'#2f6b57',runner:'#8f8b85',rail:'#cdb08a',wood:'#cdb08a',shelfBoard:'#cdb08a',cushion:'#7f9a93',fort:'#dfe3d6'
   },
-  note:'Concept over the 12/1/2026 plans; sizes approximate, not for construction',
+  note:'The earlier finished concept over the 12/1/2026 plans; sizes approximate, not for construction',
   fort:true,                                            // opens the space under the stair's upper flight
   // --- walls. Foundation walls get furring and drywall over the foam: `furring` ft in front of it.
   furring:.17,
