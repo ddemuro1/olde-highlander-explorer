@@ -163,9 +163,9 @@ const TableTennisGame=(()=>{
 
     const figures=[makeFigure(T,group,room.material,{shirt:'#2f7f6b',shorts:'#22303c',skin:'#c68f6a',hair:'#3b2a20',shoe:'#eef0ee',rubber:'#b5352f',fades:true}),
       makeFigure(T,group,room.material,{shirt:'#d1603f',shorts:'#2b2d31',skin:'#9a6a4c',hair:'#231a16',shoe:'#e8e4da',rubber:'#24242a'})];
-    const camZ=10.8;                                      // above the ceiling, which a match hides: high enough to see over the person's head
+    const camZ=9;                                        // above the ceiling, which a match hides: just high enough to see over the person's head (lower than 8.5 they cover the ball a lot)
     const feet=engine.state.players.map(p=>[-1,1].map(k=>({x:p.x+k*.82*p.dir,y:p.y,z:0,at:null,from:null})));
-    const camera=new T.PerspectiveCamera(42,1,4.2,120),eye=[0,-14.2,camZ],aimAt=[0,-.4,2.4];group.add(camera);
+    const camera=new T.PerspectiveCamera(42,1,4.2,120),eye=[0,-14,camZ],aimAt=[0,-.2,2.5];group.add(camera);
     let joltAt=-9,jolt=0,hidden=false;
     let shakeAt=-9,shakeX=0,fadeNow=1,last=0;
 
@@ -183,9 +183,9 @@ const TableTennisGame=(()=>{
       state.players.forEach((p,i)=>{footwork(p,feet[i],now-last,now);figures[i].set(pose(p,feet[i],engine,i===0));blobs[i].position.copy(v3(p.x,p.y+.1*p.dir,.11+i*.002));});last=now;
       // camera: behind the person and above, drifting with them but less, so the table stays readable
       // (the near plane leaves out the booth and its pendants, which stand between the camera and the person in one design)
-      const me=state.players[0],k=1-Math.exp(-dt*3.2),want=[me.x*(camera.aspect<.8?.6:.42),-14.2,camZ];
+      const me=state.players[0],k=1-Math.exp(-dt*3.2),want=[me.x*(camera.aspect<.8?.6:.42),-14,camZ];
       for(let i=0;i<3;i++)eye[i]+=(want[i]-eye[i])*k;
-      const look=[(b&&!b.dead?clamp(b.x,-4,4)*.16:0)+me.x*.16,-.5,2.4];for(let i=0;i<3;i++)aimAt[i]+=(look[i]-aimAt[i])*k;
+      const look=[(b&&!b.dead?clamp(b.x,-4,4)*.16:0)+me.x*.16,-.2,2.5];for(let i=0;i<3;i++)aimAt[i]+=(look[i]-aimAt[i])*k;
       const js=now-joltAt<.22&&!reducedMotion.matches?jolt*(1-(now-joltAt)/.22):0;
       camera.position.copy(v3(eye[0]+js*Math.sin(now*95),eye[1],eye[2]+js*Math.cos(now*80)));camera.fov=Math.min(88,2*Math.atan(Math.max(.385,.6/camera.aspect))*180/Math.PI);camera.updateProjectionMatrix();
       group.updateMatrixWorld(true);camera.lookAt(group.localToWorld(v3(...aimAt)));
