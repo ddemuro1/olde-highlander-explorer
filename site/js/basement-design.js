@@ -428,7 +428,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       }
       if(D.drinks){   // no plumbing: a stand-alone fridge, two stock cabinets under a wood top, one shelf on the slats, popcorn
         const {fridge:[a,c,b2,d],fridgeH:fh,h,popcorn:px}=D.drinks;
-        if(D.drinks.face==='s'){box(a,c,.05,b2,d-.08,fh,C.fridge);box(a+.02,d-.08,.25,b2-.02,d,fh-.03,C.glass);box(b2-.22,d,1,b2-.16,d+.07,fh-.4,C.steel);}   // compact, one glass door
+        if(D.drinks.face==='e'){box(a,c,.05,b2-.08,d,fh,C.fridge);for(const [z0,z1,h0,h1] of [[.25,fh*.68,1.9,fh*.68-.2],[fh*.7,fh-.03,fh*.7+.2,fh-.3]]){box(b2-.08,c+.02,z0,b2,d-.02,z1,C.glass);box(b2,c+.16,h0,b2+.07,c+.22,h1,C.steel);}}   // facing east: freezer over fridge
         else{box(a,c+.1,.1,b2,d,fh,C.fridge);for(const [z0,z1] of [[.2,fh*.68],[fh*.7,fh-.03]]){box(a+.02,c,z0,b2-.02,c+.09,z1,C.glass);box(b2-.3,c-.08,z0+(z0<1?1.9:.25),b2-.24,c-.01,z1-.25,C.steel);}}shade([a,c,b2,d],.4,.35);
         if(D.drinks.rect){const [x0,y0,x1,y1]=D.drinks.rect;
         box(x0,y0+.08,.35,x1,y1,h-.12,C.cabinet);box(x0,y0+.3,.04,x1,y1,.35,C.black);box(x0-.05,y0-.05,h-.12,x1+.05,y1,h,C.counterTop);
