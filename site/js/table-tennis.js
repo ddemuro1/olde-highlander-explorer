@@ -5,7 +5,10 @@
 
    How a rally plays: pick a spin and hold it as the ball comes (longer = faster and spinnier, but slower feet), push the stick to
    aim, and the swing meets the ball by itself. The skill is reading the incoming spin (answer it with the same one), getting
-   there early, and aiming wide without missing.
+   there early, and aiming wide without missing. Timing is a bonus, never a duty: letting go of the spin as the ball arrives is a
+   "Perfect" hit; holding on through it is a normal one. A serve has the same moment at the racket, and holding past it costs.
+   Soft shots drop short and pull the other player in. A weak reply floats up, and a charged shot at a high ball is a smash.
+   Good play fills the focus meter; a focus shot spends some of it on a hard, heavy, accurate ball that ignores the incoming spin.
 
    Physics: real size and weight, air drag, Magnus curve and a friction bounce (sliding or gripping) for a hollow ball. Every shot is
    solved for "land there, with this spin, after this long", then flown by the same integrator, so predictions are exact. */
@@ -123,29 +126,42 @@ const TableTennis=(()=>{
   // ------------------------------------------------------------------ players
   // Reach: where the ball is best met relative to the body (to the racket side, and ahead), and how far off still works.
   const fore=1.45,back=-.7,ahead=1.2,stretch=1.15;       // everyone is right-handed
+  const reachFor=b=>b.smash?.7:b.focus?.95:stretch;      // a smash or a focus shot has to be met nearly in place
   const depthNear=5.5,depthFar=9.8,sideMax=6,home=7.3;  // feet from the net the body may stand (the room ends at about 10.4)
   const chargeTime=.5;
   const speeds={run:5.2,assist:1.9,charging:1.3,recover:2.6};
+  // Letting go of the spin this long before the ball arrives (or just after) is perfect; the serve's moment, as parts of the toss.
+  const slowFrom=.55;                                    // seconds before contact that an armed focus shot slows time (the game's clock)
+  const perfectBefore=.13,perfectAfter=.07,serveSweet=[.76,.94];
+  const focusCost=.4,focusStart=.2,smashZ=4.2;
   // Aim: the landing spot slides while the stick is held, past the edge if held too long (keys ease off near the edge).
   const aimRate=6.2,aimWarn=2.05,aimMax=2.95;
   // react: seconds before it moves and picks a shot; read: how often it answers a spin with the same one; control: extra scatter (ft);
-  // wide: how near the edges it aims; attack: how often it plays away from the person; run: its speed (ft/s); power: most charge.
+  // wide: how near the edges it aims; attack: how often it plays away from the person; run: its speed (ft/s); power: most charge; time: how often its timing is perfect; soft, focus: how readily it uses those shots.
   const levels={
-    easy:{label:'Easy',react:.27,read:.2,control:.3,wide:1.85,attack:.55,run:2.15,power:.55},
-    normal:{label:'Normal',react:.2,read:.45,control:.2,wide:2,attack:.68,run:2.5,power:.78},
-    hard:{label:'Hard',react:.14,read:.7,control:.15,wide:2.1,attack:.72,run:2.9,power:1}
+    easy:{label:'Easy',react:.27,read:.2,control:.3,wide:1.85,attack:.55,run:2.15,power:.55,time:.1,soft:.05,focus:.25},
+    normal:{label:'Normal',react:.2,read:.45,control:.2,wide:2,attack:.68,run:2.5,power:.78,time:.25,soft:.09,focus:.5},
+    hard:{label:'Hard',react:.14,read:.7,control:.18,wide:2.1,attack:.72,run:2.7,power:1,time:.38,soft:.13,focus:.65}
   };
 
   function match(random=Math.random,options={}){
     const gauss=()=>(random()+random()+random()-1.5)*1.15;   // about a unit spread, never wild
-    const player=i=>({i,dir:i?-1:1,x:0,y:i?home:-home,vx:0,vy:0,plan:null,stroke:null,intent:null,react:null});
-    const state={phase:'serve',score:[0,0],first:0,server:0,to:11,clock:0,players:[player(0),player(1)],ball:null,rally:0,longest:0,
+    const player=i=>({i,dir:i?-1:1,x:0,y:i?home:-home,vx:0,vy:0,plan:null,stroke:null,intent:null,react:null,focus:focusStart,armed:false});
+    const state={phase:'serve',score:[0,0],first:0,server:0,to:11,games:[0,0],bestOf:options.bestOf||1,clock:0,players:[player(0),player(1)],ball:null,rally:0,longest:0,
       events:[],level:levels[options.level]?options.level:'normal',result:null,after:0,toss:null,winner:null,
-      aim:{x:0,y:3.3},held:null,message:'',stats:{strokes:[0,0],matched:[0,0],whiffs:[0,0],endings:{},spins:{}}};
-    const input={x:0,y:0,keys:false};
+      aim:{x:0,y:3.3},held:null,message:'',stats:{strokes:[0,0],matched:[0,0],whiffs:[0,0],perfect:[0,0],soft:[0,0],smash:[0,0],focus:[0,0],endings:{},spins:{}}};
+    const input={x:0,y:0,keys:false,soft:false};
     const habit={};
     const signal=(type,more)=>state.events.push({type,at:state.clock,...more});
     const person=state.players[0],cpu=state.players[1];
+
+    const earn=(p,v)=>{p.focus=clamp(p.focus+v);};
+    function spend(p){if(p.focus<focusCost)return false;p.focus-=focusCost;state.stats.focus[p.i]++;return true;}
+    // focus: arms (or disarms) the next shot; it is paid for when the racket meets the ball
+    function pressFocus(){
+      if(person.armed)person.armed=false;else if(person.focus>=focusCost)person.armed=true;else{signal('nofocus');return;}
+      signal('armed',{on:person.armed});
+    }
 
     // ---- where the incoming ball will go: every step until it is dead
     function predict(ball,hitter){
@@ -162,7 +178,7 @@ const TableTennis=(()=>{
     // Where a player should meet it: soonest comfortable point within what their feet can manage.
     function planFor(p,speed){
       const b=state.ball;if(!b||!b.path.length)return null;
-      const s=p.dir;let best=null,score=Infinity;
+      const s=p.dir,peak=b.path.reduce((m,q)=>Math.max(m,q[3]),0),want=peak>smashZ+.25?Math.min(5.1,peak):3.35;let best=null,score=Infinity;
       for(let i=0;i<b.path.length;i+=2){
         const [t,x,y,z,vz]=b.path[i],left=t-state.clock;if(left<.02)continue;
         if(z<1.7||z>6.3)continue;
@@ -174,7 +190,7 @@ const TableTennis=(()=>{
           if(Math.abs(bx)>sideMax||lean>2.6)continue;
           if(d<table.hl&&z<table.h+.18&&Math.abs(x)<table.hw)continue;
           const need=Math.hypot(bx-p.x,-by*s-p.y),over=Math.max(0,need-speed*left);
-          const c=over*6+Math.abs(z-3.35)*.5+lean*.35+Math.abs(by-home)*.3+(off===back?.25:0)+(vz>0?.15:0)+(p.plan&&p.plan.hand!==(off===fore?1:-1)?.3:0);
+          const c=over*6+Math.abs(z-want)*(want>4?.8:.5)+lean*.35+Math.abs(by-home)*.3+(off===back?.25:0)+(vz>0?.15:0)+(p.plan&&p.plan.hand!==(off===fore?1:-1)?.3:0);
           if(c<score){score=c;best={t,x,y,z,bx,by:-by*s,hand:off===fore?1:-1,need,over};}
         }
       }
@@ -196,74 +212,93 @@ const TableTennis=(()=>{
     // ---- a stroke
     // intent: {kind, charge 0..1, aim:[x, depth]}; extra: added scatter in feet
     function strike(p,intent,plan,extra=0){
-      const b=state.ball,s=p.dir,off=Math.hypot(p.x-plan.bx,p.y-plan.by),balance=clamp(1-Math.max(0,off-.08)/(stretch-.08));
-      const {kind}=intent,charge=clamp(intent.charge),matched=kind===b.kind,sp=b.serve?b.strength*.7:b.strength;
-      const power=clamp((.15+.85*charge)*(.5+.5*balance)+(matched?.16:0),0,1.1);
-      const strength=clamp(.34+.6*charge*(.5+.5*balance)+(matched?.12:0));
+      const b=state.ball,s=p.dir,off=Math.hypot(p.x-plan.bx,p.y-plan.by),balance=clamp(1-Math.max(0,off-.08)/(reachFor(b)-.08));
+      const {kind}=intent,charge=clamp(intent.charge),perfect=!!intent.perfect,soft=!!intent.soft,focus=!!intent.focus&&spend(p);
+      const matched=kind===b.kind,read=matched||focus,sp=(b.serve?b.strength*.7:b.strength)*(b.focus?1.25:1);
+      const smash=!soft&&plan.z>smashZ&&charge>.3&&balance>.35;
+      let power=clamp((.15+.85*charge)*(.5+.5*balance)+(matched?.16:0)+(perfect?.1:0),0,1.1),strength=clamp(.34+.6*charge*(.5+.5*balance)+(matched?.12:0)+(perfect?.08:0));
+      if(focus){power=1.22;strength=1;}
+      if(smash){power=focus?1.45:1.3;strength=Math.min(strength,.7);}
+      if(soft){power=.1;strength=Math.min(strength,.62);}
       const opposite=spins[kind].side&&spins[b.kind].side&&!matched;
       // what goes wrong: reaching, a misread spin, and hitting hard
-      const pace=clamp((b.power-.35)/.65),rushed=pace*(matched?.25:1)*(.35+(1-balance));
-      const scatter=.2+(1-balance)*1.15+(matched?0:sp*.42)+charge*.12+rushed*.6+extra+clamp((state.rally-14)/40)*.55;   // long rallies wear on both
-      let x=intent.aim[0]+gauss()*scatter,y=intent.aim[1]+gauss()*scatter*.85,T=mix(.68,.41,power),sink=0,note='';
-      if(!matched){
-        if(spins[b.kind].side){x+=spins[b.kind].side*sp*(opposite?.75:.42);note='drift';}           // the spin takes it its own way
-        else if(b.kind==='back'){sink=sp*(kind==='top'?Math.max(0,.75-charge)*3.1:1.1);note='low';}   // digs toward the net unless lifted hard
+      const pace=clamp((b.power-.35)/.65),rushed=pace*(b.smash?2:b.focus?1.35:1)*(read?.25:perfect?.6:1)*(.35+(1-balance));
+      let scatter=.2+(1-balance)*1.15+(read?0:sp*.42)+charge*.12+rushed*.6+extra+clamp((state.rally-9)/30)*.6;   // long rallies wear on both
+      if(perfect)scatter*=.62;if(focus)scatter*=.4;if(soft)scatter*=.75;if(smash)scatter*=.8;
+      const depth=soft?clamp(.55+intent.aim[1]*.22,.9,1.6):intent.aim[1];
+      let x=clamp(intent.aim[0],soft?-2.1:-9,soft?2.1:9)+gauss()*scatter,y=depth+gauss()*scatter*(soft?.35:.85),T=soft?.6:mix(.68,.41,power),sink=0,note='';
+      if(!read&&!smash){
+        if(spins[b.kind].side){x+=spins[b.kind].side*sp*(opposite?.75:.42)*(perfect?.6:1);note='drift';}           // the spin takes it its own way
+        else if(b.kind==='back'){sink=sp*(kind==='top'?Math.max(0,.75-charge)*3.1:1.1)*(perfect?.5:1);note='low';}   // digs toward the net unless lifted hard
         else if(kind==='back'){T+=.1*sp;y+=.3*sp;note='high';}                                       // topspin climbs off an open racket
       }
+      // a ball that beats the racket floats up, and the other player gets to smash it
+      const beaten=(1-balance)*.9+(read||perfect?0:sp*.35)+(b.smash?.3:b.focus&&!read?.25:0)+(soft&&!read?pace*.4:0);
+      const floats=!focus&&!smash&&beaten>.5&&random()<.35+beaten*.5;
+      if(floats){T=Math.max(T,.66)+.16+.14*random();sink=0;y=Math.min(y,3.7);note='high';}
       const from={x:plan.x,y:plan.y,z:plan.z},w=spinVector(kind,strength,s),r=solve(from,x,y*s,w,T,.07);
       const nb=Object.assign(makeBall(from.x,from.y,from.z),{vx:r.v[0],vy:r.v[1],vz:r.v[2]-sink,wx:w[0],wy:w[1],wz:w[2]});
-      const grade=balance<.45?'Stretched':matched?'Countered':note==='drift'?'Spun away':note==='low'?'Dug out':note==='high'?'Floated':charge>.85?'Full power':'';
-      release(p,nb,{kind,strength,power,grade,target:[x,y*s]});
-      p.stroke={at:state.clock,contact:[from.x,from.y,from.z],hand:plan.hand,kind,power,balance};
-      state.stats.strokes[p.i]++;if(matched)state.stats.matched[p.i]++;
+      const grade=smash?'Smash!':focus?'Focus shot':floats?'Floated':balance<.45?'Stretched':perfect?'Perfect':matched?'Countered':note==='drift'?'Spun away':note==='low'?'Dug out':note==='high'?'Floated':charge>.85?'Full power':'';
+      // good play fills the meter: reading, timing, smashing, and daring near the lines
+      earn(p,(focus?0:(matched?.04:0)+(perfect?.05:0)+(smash?.04:0))+(Math.abs(intent.aim[0])>1.8&&!soft?.02:0));
+      release(p,nb,{kind,strength,power,grade,smash,focus,soft,high:floats,target:[x,y*s]});
+      p.stroke={at:state.clock,contact:[from.x,from.y,from.z],hand:plan.hand,kind,power:soft?.25:power,balance,smash,focus,soft};
+      const st=state.stats;st.strokes[p.i]++;if(matched)st.matched[p.i]++;if(perfect)st.perfect[p.i]++;if(soft)st.soft[p.i]++;if(smash)st.smash[p.i]++;
       if(p.i===0){for(const k of kinds)habit[k]=(habit[k]??.25)*.9+(k===kind?.1:0);}
-      if(p.i===0)state.stats.spins[kind]=(state.stats.spins[kind]||0)+1;
-      signal('hit',{by:p.i,kind,power,matched,balance,grade,x:from.x,y:from.y,z:from.z});
+      if(p.i===0)st.spins[kind]=(st.spins[kind]||0)+1;
+      signal('hit',{by:p.i,kind,power,matched,balance,grade,smash,focus,soft,perfect,x:from.x,y:from.y,z:from.z});
     }
     function release(p,nb,info){
       state.ball=Object.assign(nb,{hitter:p.i,bounces:0,dead:false,at:state.clock,serve:false},info);
       state.ball.path=predict(state.ball,p.i);
       state.rally++;state.longest=Math.max(state.longest,state.rally);
       for(const q of state.players){q.plan=null;q.intent=null;q.react=null;}
-      if(p.i===0){state.aim={x:0,y:3.3};if(state.held)state.held.since=null;}
+      if(p.i===0){state.aim={x:0,y:3.3};if(state.held)state.held.since=null;person.armed=false;}
       state.phase='rally';
     }
 
-    // ---- serving: hold a spin to toss and build pace, aim while it is in the air
-    const tossTime=.62;
+    // ---- serving: hold a spin to toss, aim while the ball is in the air, let go as it comes down to the racket.
+    // Early is safe but soft; on the moment is full pace and spin; never letting go is late: loose and not very fast.
+    const tossTime=.9;
     function startServe(p,kind){
       if(state.phase!=='serve'||state.toss||state.server!==p.i)return;
-      state.toss={at:state.clock,kind,charge:0,aim:[0,2.9],held:true};signal('toss',{by:p.i});
+      state.toss={at:state.clock,kind,charge:0,aim:[0,2.9],held:true,u:0,quality:'late'};signal('toss',{by:p.i});
     }
+    function letGoServe(t){if(!t.held)return;t.held=false;t.quality=t.u<serveSweet[0]?'early':t.u<=serveSweet[1]?'perfect':'late';signal('served',{by:state.server,quality:t.quality});}
     const servePoint=p=>[p.x+.8*p.dir,p.y+1.35*p.dir,3.2];
     function hitServe(p){
-      const t=state.toss,s=p.dir,[fx,fy,fz]=servePoint(p),k=p.i?levels[state.level].control*.5:.1;
-      const strength=.45+.5*t.charge,w=spinVector(t.kind,strength,s);
-      const x=clamp(t.aim[0],-2.3,2.3)+gauss()*k,d=clamp(t.aim[1]+gauss()*k,1.3,4.25),from=makeBall(fx,fy,fz),v=solveServe(from,x,d,w,s,t.charge);
-      const nb=Object.assign(from,{vx:v[0],vy:v[1],vz:v[2],wx:w[0],wy:w[1],wz:w[2],serve:true});
+      const t=state.toss,s=p.dir,[fx,fy,fz]=servePoint(p),perfect=t.quality==='perfect',late=t.quality==='late',focus=!!(p.i?t.focus:person.armed)&&spend(p),soft=!!t.soft;
+      const c=focus?1:perfect?1:late?.45:t.charge*.8,k=(p.i?levels[state.level].control*.5:.1)+(focus||perfect?0:late?.4:.08);
+      const strength=.45+.55*c,w=spinVector(t.kind,strength,s);
+      const x=clamp(t.aim[0],-2.3,2.3)+gauss()*k,d=clamp((soft?1.5:t.aim[1])+gauss()*k,1.3,4.25),from=makeBall(fx,fy,fz),v=solveServe(from,x,d,w,s,soft?0:c);
+      const nb=Object.assign(from,{vx:v[0],vy:v[1],vz:v[2],wx:w[0],wy:w[1],wz:w[2],serve:true}),power=.3+.42*c+(focus?.25:0),grade=focus?'Focus serve':perfect?'Perfect serve':'';
+      if(perfect)earn(p,.05);
       state.toss=null;state.ball=nb;state.rally=0;
-      release(p,nb,{kind:t.kind,strength,power:.3+.4*t.charge,grade:'',serve:true,target:[x,d*s]});
-      p.stroke={at:state.clock,contact:[fx,fy,fz],hand:1,kind:t.kind,power:.4+.4*t.charge,balance:1,serve:true};
-      signal('hit',{by:p.i,kind:t.kind,power:.3+.3*t.charge,matched:false,balance:1,grade:'',x:fx,y:fy,z:fz,serve:true});
+      release(p,nb,{kind:t.kind,strength,power,grade,serve:true,focus,target:[x,d*s]});
+      p.stroke={at:state.clock,contact:[fx,fy,fz],hand:1,kind:t.kind,power:.4+.4*c,balance:1,serve:true,focus};
+      signal('hit',{by:p.i,kind:t.kind,power,matched:false,balance:1,grade,focus,perfect,x:fx,y:fy,z:fz,serve:true});
     }
 
-    // ---- scoring: first to 11, by two; two serves each, then one each from 10-10
+    // ---- scoring: first to 11, by two; two serves each, then one each from 10-10; a match is one game or the best of three
     function point(winner,reason){
       if(state.phase!=='rally')return;
       state.ball.dead=true;state.score[winner]++;state.phase='point';state.after=1.5;state.result={winner,reason,rally:state.rally};
       state.stats.endings[reason]=(state.stats.endings[reason]||0)+1;
       const [a,b]=state.score,total=a+b;
-      if(Math.max(a,b)>=state.to&&Math.abs(a-b)>=2){state.winner=a>b?0:1;state.after=2.4;}
+      if(Math.max(a,b)>=state.to&&Math.abs(a-b)>=2){state.winner=a>b?0:1;state.games[state.winner]++;state.after=2.4;}
       else state.server=(state.first+(a>=state.to-1&&b>=state.to-1?total:Math.floor(total/2)))%2;
+      earn(state.players[1-winner],.06);                  // whoever lost it gets a little back
       signal('point',{winner,reason,rally:state.rally,game:state.winner!==null});
     }
     function nextPoint(){
-      if(state.winner!==null){state.phase='done';signal('done',{winner:state.winner});return;}
+      if(state.winner!==null){state.phase='done';state.over=state.games[state.winner]>state.bestOf/2;signal('done',{winner:state.winner,over:state.over});return;}
       state.phase='serve';state.ball=null;state.toss=null;state.rally=0;state.result=null;state.aim={x:0,y:3.3};
-      for(const p of state.players){p.plan=p.intent=p.react=null;}
+      for(const p of state.players){p.plan=p.intent=p.react=null;p.armed=false;}
       cpu.wait=.9+random()*.5;
     }
-    function newGame(){state.first=1-state.first;state.server=state.first;state.score=[0,0];state.winner=null;state.longest=0;nextPoint();}
+    function newGame(fresh){
+      if(fresh||state.over||state.winner===null){state.games=[0,0];state.over=false;for(const p of state.players)p.focus=focusStart;}
+      state.first=1-state.first;state.server=state.first;state.score=[0,0];state.winner=null;state.longest=0;nextPoint();}
     cpu.wait=1.2;
 
     // ---- the ball: bounces, the net, the floor
@@ -300,16 +335,18 @@ const TableTennis=(()=>{
     // ---- the person
     function pressSpin(kind){
       if(!spins[kind])return;
-      if(state.phase==='serve'&&state.server===0){startServe(person,kind);state.held={kind,since:null,charge:0};return;}
+      if(state.phase==='serve'&&state.server===0){startServe(person,kind);state.held={kind,since:null,charge:0,down:true};return;}
       const h=state.held;
       // changing your mind mid-swing costs half the charge
       if(h&&h.kind!==kind&&h.charge)state.held={kind,since:state.clock,charge:h.charge*.5,down:true};
       else state.held={kind,since:null,charge:0,down:true};
     }
     function releaseSpin(kind){
-      if(state.toss&&state.server===0&&state.toss.kind===kind)state.toss.held=false;
+      if(state.toss&&state.server===0&&state.toss.kind===kind)letGoServe(state.toss);
+      const last=person.stroke;                          // just after the hit still counts as well timed, for the meter and the word
+      if(last&&last.ours===kind&&!last.serve&&!last.perfect&&state.clock-last.at<=perfectAfter){last.perfect=true;last.ours=null;earn(person,.06);state.stats.perfect[0]++;signal('timed');}
       if(!state.held||state.held.kind!==kind)return;
-      if(incoming(person))state.held.down=false;          // a tap still swings, with the charge it had
+      if(incoming(person)){if(state.held.down!==false)state.held.off=state.clock;state.held.down=false;}   // a tap still swings, with the charge it had
       else state.held=null;
     }
     function aimStep(aim,dt){
@@ -325,6 +362,9 @@ const TableTennis=(()=>{
       if(!incoming(p)){
         if(h)h.since=null;
         // between shots: the stick moves you, otherwise drift back to the middle
+        if(state.phase==='serve'&&state.server===0){       // before the toss the stick picks where to serve from
+          if(!state.toss&&Math.abs(input.x)>.2)move(p,clamp(p.x+input.x*2,-2.6,1),-home,3,dt);else move(p,clamp(p.x,-2.6,1),-home,state.toss?.1:3,dt);return;
+        }
         if(speed>.2&&state.phase!=='serve')move(p,p.x+input.x*3,p.y+input.y*3,speeds.run*Math.min(1,speed),dt);
         else move(p,0,-home,state.phase==='rally'?speeds.recover*.6:speeds.recover,dt);
         return;
@@ -343,19 +383,20 @@ const TableTennis=(()=>{
         if(speed>.2&&toward<.15&&d>.5)move(p,p.x+input.x*3,p.y+input.y*3,speeds.run*Math.min(1,speed),dt);
         else move(p,plan.bx,plan.by,speed>.2?speeds.run:speeds.assist,dt);
       }
-      contact(p,h&&{kind:h.kind,charge:h.charge,aim:[state.aim.x,state.aim.y]},0);
+      contact(p,h&&{kind:h.kind,charge:h.charge,aim:[state.aim.x,state.aim.y],soft:input.soft,focus:p.armed,perfect:h.off&&h.charge>.2&&state.clock-h.off<=perfectBefore},0);
     }
     // the swing meets the ball when it reaches the planned spot, if a shot was chosen and it is within reach
     function contact(p,intent,extra){
       const plan=p.plan;if(!plan||state.clock+STEP*.5<plan.t||p.missed===state.ball)return;
       const off=Math.hypot(p.x-plan.bx,p.y-plan.by);
-      if(!intent||off>stretch){
+      if(!intent||off>reachFor(state.ball)){
         p.missed=state.ball;state.stats.whiffs[p.i]++;
         if(intent)p.stroke={at:state.clock,contact:[plan.x,plan.y,plan.z],hand:plan.hand,kind:intent.kind,power:.6,balance:0,whiff:true};
         signal('whiff',{by:p.i,late:!intent});return;
       }
       // the ball itself, not the plan, in case the last step fell between two samples
       strike(p,intent,{...plan,x:state.ball.x,y:state.ball.y,z:state.ball.z},extra);
+      if(p.i===0&&state.held?.down)p.stroke.ours=state.held.kind;
       if(p.i===0&&state.held&&state.held.down===false)state.held=null;
       else if(p.i===0&&state.held)Object.assign(state.held,{since:null,charge:0});
     }
@@ -365,7 +406,7 @@ const TableTennis=(()=>{
       const p=cpu,L=levels[state.level];
       if(state.phase==='serve'&&state.server===1&&!state.toss){
         move(p,0,home,speeds.recover,dt);p.wait-=dt;
-        if(p.wait<=0){startServe(p,kinds[Math.floor(random()*4)]);state.toss.aim=[(random()*2-1)*L.wide,2.2+random()*1.9];state.toss.goal=L.power*(.4+.6*random());}
+        if(p.wait<=0){startServe(p,kinds[Math.floor(random()*4)]);state.toss.aim=[(random()*2-1)*L.wide,2.2+random()*1.9];Object.assign(state.toss,{end:random()<L.time+.15?.85:.35+.35*random(),soft:random()<L.soft*1.5,focus:random()<L.focus*.35});}
         return;
       }
       if(!incoming(p)){                                  // back to the middle, shaded toward a side spin it has learned to expect
@@ -373,7 +414,7 @@ const TableTennis=(()=>{
         move(p,shade('right')-shade('left'),home,L.run*.66,dt);return;
       }
       const b=state.ball;
-      if(state.clock-b.at<L.react*(1-.55*clamp(((habit[b.kind]||0)-.34)/.5)))return void move(p,p.x,p.y,1,dt);
+      if(state.clock-b.at<(b.smash?.09:0)+L.react*(1-.55*clamp(((habit[b.kind]||0)-.34)/.5)))return void move(p,p.x,p.y,1,dt);
       if(!(p.plan&&p.plan.t-state.clock<.13))replan(p,L.run);
       const plan=p.plan;if(!plan)return;
       if(!p.intent){
@@ -382,7 +423,8 @@ const TableTennis=(()=>{
         p.sharp=lean;
         const kind=random()<L.read+(1-L.read)*.9*lean?b.kind:kinds[Math.floor(random()*4)];
         const away=random()<L.attack,side=away?-Math.sign(person.x||random()-.5):random()<.5?-1:1;
-        p.intent={kind,charge:0,goal:L.power*(.55+.45*random()),aim:[side*L.wide*(away?.6+.4*random():.8*random()),2.6+random()*1.5]};
+        const d=-person.y,high=plan.z>smashZ,soft=!high&&random()<L.soft*(d>7.6?1.8:.5);
+        p.intent={kind,charge:0,soft,perfect:random()<L.time,focus:!soft&&p.focus>=focusCost&&random()<L.focus*(high||p.focus>.8?1:.45),goal:L.power*(.55+.45*random()),aim:[side*L.wide*(away?.6+.4*random():.8*random()),2.6+random()*1.5]};
       }
       p.intent.charge=Math.min(p.intent.goal,p.intent.charge+dt/chargeTime);
       move(p,plan.bx,plan.by,L.run,dt);
@@ -394,8 +436,8 @@ const TableTennis=(()=>{
       if(state.phase==='done')return;
       if(state.toss){
         const t=state.toss,p=state.players[state.server];
-        if(p.i===0){if(t.held)t.charge=clamp(t.charge+dt/chargeTime);t.aim=aimStep(t.aim,dt);}
-        else t.charge=Math.min(t.goal??.5,t.charge+dt/chargeTime);
+        t.u=(state.clock-t.at)/tossTime;if(t.held)t.charge=clamp(t.u/serveSweet[0]);
+        if(p.i===0){t.aim=aimStep(t.aim,dt);t.soft=input.soft;}else if(t.u>=(t.end??.5))letGoServe(t);
         if(state.clock-t.at>=tossTime){hitServe(p);if(p.i===0)state.held=state.held&&t.held?{...state.held,since:null,charge:0,down:true}:null;}
       }
       advanceBall(dt);
@@ -412,9 +454,9 @@ const TableTennis=(()=>{
       const u=(state.clock-t.at)/tossTime;
       return [mix(p.x-.35*p.dir,x,u),mix(p.y+1.1*p.dir,y,u),mix(3.3,z,u)+4*1.7*u*(1-u)];
     }
-    return {state,input,update,tick,pressSpin,releaseSpin,newGame,tossBall,tossTime,setLevel:v=>{if(levels[v])state.level=v;},
-      dropHeld:()=>{state.held=null;if(state.toss&&state.server===0)state.toss.held=false;}};
+    return {state,input,update,tick,pressSpin,releaseSpin,newGame,tossBall,tossTime,pressFocus,setLevel:v=>{if(levels[v])state.level=v;},
+      dropHeld:()=>{state.held=null;if(state.toss&&state.server===0)letGoServe(state.toss);}};
   }
-  return {match,table,spins,kinds,levels,STEP,R,chargeTime,aimWarn,clamp,mix,
+  return {match,table,spins,kinds,levels,STEP,R,chargeTime,aimWarn,focusCost,serveSweet,smashZ,perfectBefore,slowFrom,clamp,mix,
     test:{stepBall,solve,solveServe,spinVector,makeBall}};
 })();

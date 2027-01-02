@@ -215,11 +215,16 @@ estimated items in `site/js/sources.js` when it settles them.
   Games menu (`startTableTennis()` in `activities.js`: goes to the basement, switches "As built" to the default design);
   `node tools/table-tennis-menu.js` clicks through that. Modeled on the idea of Rockstar's
   game, with original names and art: four spins on four buttons, hold to charge, the stick aims while holding, the swing meets the
-  ball by itself (no release timing, unlike pickleball), and answering a spin with the same one is the strong reply.
+  ball by itself, and answering a spin with the same one is the strong reply. Timing is a bonus only: letting go of the spin within
+  `perfectBefore` of contact is "Perfect" (`perfectAfter`: just late still fills the meter); serves are let go in `serveSweet`.
+  Shift/Q/LT with a spin is a soft shot (short), a charged shot at a ball above `smashZ` is a smash (weak replies float: `beaten` in
+  `strike()`), and Space/RT arms a focus shot, paid from `p.focus` (`focusCost`) when it is hit; the game slows its clock for it, the
+  engine doesn't know. One game or best of three (`bestOf`). The opponent uses all of it (`time`, `soft`, `focus` in `levels`).
   Engine: every shot is solved for a landing spot, spin and flight time (`solve()`, `solveServe()`), then flown by the same
   integrator, so `predict()` is exact. 'left' and 'right' are as the person sees them for both players. Rallies end through `balance` (how
   far the feet were from the spot, `stretch`), the scatter in `strike()`, and wear after 14 hits. The opponent notices a spin used too
-  often (`habit`) and reads, waits and stands for it, which is what keeps one spin from winning: recheck with `--spin` after tuning.
+  often (`habit`) and reads, waits and stands for it, which is what keeps one spin from winning: recheck with `--spin` after tuning,
+  and `--time 0`/`--time 1`/`--style soft|plain` (never timed wins about 45%, always about 60%; only soft shots must lose).
   Drawing: `BasementDesign.matchRoom()` takes the furnished table away (each design's table is a batch of its own) and hides the house
   above; the match adds one group to `gpuCache.scene` and renders it with its own camera, while `draw3D()` returns early. Moving things
   use `movingMaterial` (the basement's lamps, lit where they stand). `pingpong.match` in a design's data is how far the table shifts
@@ -227,7 +232,9 @@ estimated items in `site/js/sources.js` when it settles them.
   `node tools/table-tennis-sim.js` tests the physics and plays scripted people against each level (`--check` tests only, in CI; `--spin right`
   forces one spin; run `--cpu easy|normal|hard` side by side). `node tools/table-tennis-shots.js [--design bar] [--size 390x844 --touch]`
   plays it in the real room with real key presses and saves `shots/tt-*.png`.
-  Not built yet: focus shots, soft shots, smashes, real character animation, opponents with styles, spectators, music, replays.
+  The match camera stands above the ceiling (`camZ`; `matchRoom()` hides it), so the person rarely covers the ball; when they do they turn
+  see-through and a `ghost` ball is drawn over them.
+  Not built yet: real character animation, opponents with styles, spectators, music, replays.
 - Pool life is `site/js/pool-life.js` (`PoolLife.draw`, called from `drawNeighborhoodActivity` in `residents.js` next to the
   pool ripples, so it is in the 3D view and the pickleball scenery). It draws lap swimmers, neighbors chatting in the water,
   inner tubes, a two-player shoot-around at each pool hoop, kids under the splash-pad shower and down the slide, a cannonball

@@ -766,11 +766,11 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
   function leave(){state.overview=false;state.seated=false;if(state.hidden.size){for(const q of state.hidden)q.visible=true;state.hidden.clear();}panel(false);labels(false);}
 
   // ------------------------------------------------------------------ for a table tennis match in the room
-  // Takes the furnished table away and hides the house above; returns what the match needs, or null where there is no table.
+  // Takes the furnished table, the ceiling (the camera looks down from above it) and the house above away; returns what the match needs, or null where there is no table.
   // Nothing else draws the room meanwhile (draw3D() waits), so done() is enough to put it all back.
   function matchRoom(){
     const B=state.built,D=design(),p=B?.parts.find(q=>q.D===D);if(!p)return null;
-    const hidden=[...p.tableMeshes,...[...B.group.children,...B.skinGroup.children].filter(q=>!B.keep.has(q))].filter(q=>q?.visible);
+    const hidden=[...p.tableMeshes,p.meshes[0],...[...B.group.children,...B.skinGroup.children].filter(q=>!B.keep.has(q))].filter(q=>q?.visible);
     for(const q of hidden)q.visible=false;
     return {rect:D.pingpong.rect,shift:D.pingpong.match||[0,0],colors:p.C,material:B.movingMaterial,done(){for(const q of hidden)q.visible=true;}};
   }

@@ -3,6 +3,7 @@
    how points end and who wins. Deterministic for a given seed.
    node tools/table-tennis-sim.js [--points 300] [--seed 7] [--skill easy|normal|hard|all] [--cpu easy|normal|hard|all] [--spin top|back|left|right|read]
    node tools/table-tennis-sim.js --check     the physics and rules tests only (exit 1 on a failure)
+   --style soft|power|plain: only soft shots, never any, or no timing, soft shots or focus at all. --time 0..1: how often its timing is perfect.
    --spin forces the person to use one spin all the time (no spin should win much more than half); read answers what comes. */
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const args=process.argv.slice(2),opt=(n,d)=>{const i=args.indexOf('--'+n);return i<0?d:args[i+1];};
@@ -40,33 +41,69 @@ function check(){
   ok('game starts at 0-0 with the person serving',TT.match(rng(1)).state.server===0);
   const idle=TT.match(rng(5));let t=0;idle.pressSpin('top');while(idle.state.phase!=='done'&&t<900){idle.update(1/60);t+=1/60;if(idle.state.phase==='serve'&&idle.state.server===0&&!idle.state.toss){idle.releaseSpin('top');idle.pressSpin('top');}}
   ok('holding topspin and never aiming still finishes a game',idle.state.phase==='done',idle.state.score.join('-')+' in '+Math.round(t)+' s');
+  // the new shots, each from the same quiet rally: what the person's next stroke does
+  const shot=({soft=false,focus=0,off=null,high=false,kind='top'})=>{
+    const m=TT.match(rng(11),{level:'easy'}),s=m.state,out={events:[]};m.pressSpin(kind);
+    for(let i=0;i<240*60;i++){
+      const b=s.ball,p=s.players[0];
+      if(s.toss&&s.server===0&&s.toss.u>.85)m.releaseSpin(s.toss.kind);
+      if(s.phase==='rally'&&b.hitter===1&&!b.dead){
+        if(!out.set){out.set=b;if(focus){p.focus=focus;m.pressFocus();}m.input.soft=soft;
+          if(high){const r=TT.test.solve(b,0,-3.3,[0,0,0],1);Object.assign(b,{vx:r.v[0],vy:r.v[1],vz:r.v[2],wx:0,wy:0,wz:0,serve:false,strength:.2,power:.1,at:s.clock});b.path=[];
+            const c={...b};let n=0;for(let t=TT.STEP;t<2;t+=TT.STEP){if(TT.test.stepBall(c,TT.STEP)==='table'&&++n>1)break;if(n)b.path.push([s.clock+t,c.x,c.y,c.z,c.vz]);}}
+          m.pressSpin(kind);}
+        p.x=p.plan?p.plan.bx:p.x;p.y=p.plan?p.plan.by:p.y;
+        if(off!==null&&p.plan&&p.plan.t-s.clock<off&&s.held)m.releaseSpin(kind);
+      }
+      m.tick(STEP);
+      for(const e of s.events.splice(0)){if(e.type==='hit'&&e.by===0&&!e.serve&&!out.hit){out.hit=e;out.ball=s.ball;out.focus=p.focus;}
+        else if(out.hit&&e.type==='table'){out.land=e;return out;}else if(out.hit&&e.type==='point')return out;}
+    }
+    return out;};
+  const held=shot({}),timed=shot({off:.06}),early=shot({off:.3}),soft=shot({soft:true}),foc=shot({focus:.9}),poor=shot({focus:.1}),smash=shot({high:true});
+  ok('letting go as the ball arrives is perfect, holding or letting go early is not',timed.hit.perfect&&!held.hit.perfect&&!early.hit.perfect);
+  ok('a soft shot lands short',soft.hit.soft&&soft.land?.y>0&&soft.land.y<2.4&&held.land.y>soft.land.y,soft.land?.y.toFixed(2)+' vs '+held.land?.y.toFixed(2)+' ft past the net');
+  ok('a focus shot costs meter and flies faster',foc.hit.focus&&foc.focus<.9-TT.focusCost+.1&&Math.abs(foc.ball.vy)>Math.abs(held.ball.vy),'');
+  ok('no focus shot without enough meter',!poor.hit.focus);
+  ok('a charged shot at a high ball is a smash',smash.hit.smash&&smash.hit.z>TT.smashZ,'met at '+smash.hit.z.toFixed(1)+' ft');
+  const serve=u=>{const m=TT.match(rng(4));let n=0;m.pressSpin('top');while(!m.state.ball&&n++<999){if(m.state.toss&&m.state.toss.u>=u)m.releaseSpin('top');m.tick(STEP);}return m.state.ball;};
+  const [a1,a2,a3]=[serve(.4),serve(.85),serve(2)];
+  ok('a serve let go on the moment is the strongest',a2.power>a1.power&&a2.power>a3.power,[a1,a2,a3].map(b=>b.power.toFixed(2)).join(' / ')+' early / perfect / late');
+  const three=TT.match(rng(6),{bestOf:3,level:'hard'});let overs=0,games=0;for(let i=0;i<240*6000&&!overs;i++){if(three.state.phase==='serve'&&three.state.server===0&&!three.state.toss)three.pressSpin('top');three.tick(STEP);for(const e of three.state.events.splice(0))if(e.type==='done'){games++;if(e.over)overs=1;else three.newGame();}}
+  ok('best of three ends when someone has two games',overs===1&&Math.max(...three.state.games)===2&&games<=3,three.state.games.join('-'));
   return bad;
 }
 
 // ---------------------------------------------------------------- a scripted person
 // react: seconds to see the spin and start the stroke; read: how often they see it right; wide: how far out they aim; jitter: aim error
-const skills={easy:{react:.3,read:.4,wide:1.1,jitter:.35,away:.3},normal:{react:.2,read:.7,wide:1.8,jitter:.22,away:.65},hard:{react:.13,read:.92,wide:1.95,jitter:.12,away:.85}};
-function play({points=600,seed=7,skill='normal',cpu='normal',spin=null}){
-  const bot=rng(seed*31+5),m=TT.match(rng(seed),{level:cpu}),{state,input}=m,S=skills[skill],out={won:0,points:0,rallies:[],gaps:[],seconds:0,games:0,gamesWon:0};
-  let seen=null,goal=null,ticks=0,last=0,held=null;const let_=k=>{if(held)m.releaseSpin(held);held=null;};
+const skills={easy:{react:.3,read:.4,wide:1.1,jitter:.35,away:.3,time:.1},normal:{react:.2,read:.7,wide:1.8,jitter:.22,away:.65,time:.35},hard:{react:.13,read:.92,wide:1.95,jitter:.12,away:.85,time:.65}};
+function play({points=600,seed=7,skill='normal',cpu='normal',spin=null,style='',time=null}){
+  const bot=rng(seed*31+5),m=TT.match(rng(seed),{level:cpu}),{state,input}=m,S={...skills[skill],...(time!==null?{time:+time}:style==='plain'?{time:0}:{})},out={won:0,points:0,rallies:[],gaps:[],seconds:0,games:0,gamesWon:0,kills:{}};
+  let lastHit=null,dropAt=0,exact=false,letAt=0,seen=null,goal=null,ticks=0,last=0,held=null;const let_=k=>{if(held)m.releaseSpin(held);held=null;};
   while(out.points<points&&ticks++<points*240*60){
     const b=state.ball;
-    if(state.phase==='serve'&&state.server===0&&!state.toss&&!held){held=spin&&spin!=='read'?spin:TT.kinds[Math.floor(bot()*4)];m.pressSpin(held);goal=[(bot()*2-1)*S.wide,3];}
+    if(state.phase==='serve'&&state.server===0&&!state.toss&&!held){held=spin&&spin!=='read'?spin:TT.kinds[Math.floor(bot()*4)];input.soft=false;m.pressSpin(held);goal=[(bot()*2-1)*S.wide,3];letAt=bot()<S.time+.2?.85:.4+.3*bot();}
+    if(state.toss&&state.server===0&&held&&state.toss.u>=letAt)let_(held);
     if(state.phase==='rally'&&b&&b.hitter===1&&!b.dead){
       if(seen!==b){seen=b;goal=null;let_();}
       if(!goal&&state.clock-b.at>S.react){
         held=spin&&spin!=='read'?spin:spin==='read'||bot()<S.read?b.kind:TT.kinds[Math.floor(bot()*4)];m.pressSpin(held);
         const away=bot()<S.away,side=away?-Math.sign(state.players[1].x||1):bot()<.5?-1:1;
-        goal=[side*S.wide*(.55+.45*bot())+(bot()-.5)*2*S.jitter,2.8+bot()*1.3];
+        goal=[side*S.wide*(.55+.45*bot())+(bot()-.5)*2*S.jitter,2.8+bot()*1.3];exact=bot()<S.time;
+        const far=state.players[1].y>7.6;input.soft=style==='soft'||!style&&bot()<(far?.12:.04);
+        if(!style&&!input.soft&&state.players[0].focus>=TT.focusCost&&!state.players[0].armed&&bot()<.5)m.pressFocus();
       }
     }
+    if(dropAt&&state.clock>dropAt){dropAt=0;if(state.ball?.hitter===0)let_();}
+    if(held&&exact&&b&&b.hitter===1&&state.players[0].plan&&state.players[0].plan.t-state.clock<.06)let_();
     const aim=state.toss&&state.server===0?state.toss.aim:[state.aim.x,state.aim.y],own=held&&goal;
     input.x=own?TT.clamp((goal[0]-aim[0])*8,-1,1):0;input.y=own?TT.clamp((goal[1]-aim[1])*8,-1,1):0;
     if(!held&&b&&b.hitter===1&&state.players[0].plan){const p=state.players[0];if(state.clock-b.at>S.react*.6){input.x=TT.clamp((p.plan.bx-p.x)*3,-1,1);input.y=TT.clamp((p.plan.by-p.y)*3,-1,1);}}
     m.tick(TT.STEP);
     for(const e of state.events.splice(0)){
-      if(e.type==='hit'){if(last&&!e.serve)out.gaps.push(e.at-last);last=e.at;if(e.by===0)let_();}
-      if(e.type==='point'){out.points++;out.rallies.push(e.rally);if(e.winner===0)out.won++;let_();last=0;}
+      if(e.type==='hit'){if(last&&!e.serve)out.gaps.push(e.at-last);last=e.at;lastHit=e;if(e.by===0)dropAt=e.at+.12;}
+      if(e.type==='point'){out.points++;out.rallies.push(e.rally);if(e.winner===0)out.won++;let_();last=0;dropAt=0;
+        if(lastHit&&lastHit.by===e.winner)for(const k of ['smash','focus','soft','perfect'])if(lastHit[k])out.kills[k]=(out.kills[k]||0)+1;}
       if(e.type==='done'){out.games++;if(e.winner===0)out.gamesWon++;m.newGame();}
       if(e.type==='let')last=0;
     }
@@ -77,7 +114,7 @@ if(args.includes('--check'))process.exit(check()?1:0);
 if(!opt('cpu'))console.log(check()?'\nsome checks failed\n':'');
 const list=(v,all)=>v==='all'?all:[v],lv=['easy','normal','hard'];
 for(const cpu of list(opt('cpu','all'),lv))for(const skill of list(opt('skill',opt('cpu')?'normal':cpu),lv)){
-  const r=play({points:+opt('points',300),seed:+opt('seed',7),skill,cpu,spin:opt('spin',null)}),s=[...r.rallies].sort((a,b)=>a-b),q=f=>s[Math.floor(f*(s.length-1))],g=[...r.gaps].sort((a,b)=>a-b),gq=f=>g[Math.floor(f*(g.length-1))]?.toFixed(2);
+  const r=play({points:+opt('points',300),seed:+opt('seed',7),skill,cpu,spin:opt('spin',null),style:opt('style',''),time:opt('time',null)}),s=[...r.rallies].sort((a,b)=>a-b),q=f=>s[Math.floor(f*(s.length-1))],g=[...r.gaps].sort((a,b)=>a-b),gq=f=>g[Math.floor(f*(g.length-1))]?.toFixed(2);
   console.log(`person ${skill} vs ${cpu}: won ${(100*r.won/r.points).toFixed(1)}% of ${r.points} points, games ${r.gamesWon}/${r.games}; rally hits median ${q(.5)}, mean ${(s.reduce((a,b)=>a+b,0)/s.length).toFixed(1)}, 90% ${q(.9)}, longest ${q(1)}; between hits ${gq(.1)}/${gq(.5)}/${gq(.9)} s`);
-  console.log('   ends',JSON.stringify(r.stats.endings),' matched',r.stats.matched.map((m,i)=>Math.round(100*m/r.stats.strokes[i])+'%').join(' / '),' whiffs',r.stats.whiffs.join(' / '));
+  console.log('   ends',JSON.stringify(r.stats.endings),' matched',r.stats.matched.map((m,i)=>Math.round(100*m/r.stats.strokes[i])+'%').join(' / '),' whiffs',r.stats.whiffs.join(' / '),' perfect',r.stats.perfect.join(' / '),' soft',r.stats.soft.join(' / '),' smash',r.stats.smash.join(' / '),' focus',r.stats.focus.join(' / '),' unreturned',JSON.stringify(r.kills));
 }
