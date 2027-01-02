@@ -69,6 +69,15 @@ function check(){
   const serve=u=>{const m=TT.match(rng(4));let n=0;m.pressSpin('top');while(!m.state.ball&&n++<999){if(m.state.toss&&m.state.toss.u>=u)m.releaseSpin('top');m.tick(STEP);}return m.state.ball;};
   const [a1,a2,a3]=[serve(.4),serve(.85),serve(2)];
   ok('a serve let go on the moment is the strongest',a2.power>a1.power&&a2.power>a3.power,[a1,a2,a3].map(b=>b.power.toFixed(2)).join(' / ')+' early / perfect / late');
+  // lunges: park the person off the spot by a given distance just before the ball comes
+  const reachOut=(far,pips=3)=>{const m=TT.match(rng(11),{level:'easy'}),s=m.state,p=s.players[0];m.pressSpin('top');p.lunges=pips;
+    for(let i=0;i<240*30;i++){const b=s.ball;if(s.toss&&s.server===0&&s.toss.u>.85)m.releaseSpin('top');
+      if(s.phase==='rally'&&b.hitter===1&&!b.dead){if(!s.held)m.pressSpin('top');if(p.plan&&!p.lunge&&p.plan.t-s.clock>.25){p.x=p.plan.bx+far;p.y=p.plan.by;}}
+      m.tick(STEP);for(const e of s.events.splice(0)){if(e.by===0&&e.type==='whiff')return {miss:true,left:p.lunges};if(e.type==='hit'&&e.by===0&&!e.serve)return {...e,left:p.lunges,balance:e.balance};}}
+    return {};};
+  const near=reachOut(.9),out=reachOut(2),none=reachOut(2,0),gone=reachOut(3.4);
+  ok('a ball just out of reach is saved with a lunge, which costs one',out.lunge&&out.left===2&&!near.lunge&&near.left===3);
+  ok('no lunge without one left, or for a ball too far away',none.miss&&gone.miss&&gone.left===3);
   const three=TT.match(rng(6),{bestOf:3,level:'hard'});let overs=0,games=0;for(let i=0;i<240*6000&&!overs;i++){if(three.state.phase==='serve'&&three.state.server===0&&!three.state.toss)three.pressSpin('top');three.tick(STEP);for(const e of three.state.events.splice(0))if(e.type==='done'){games++;if(e.over)overs=1;else three.newGame();}}
   ok('best of three ends when someone has two games',overs===1&&Math.max(...three.state.games)===2&&games<=3,three.state.games.join('-'));
   return bad;
@@ -116,5 +125,5 @@ const list=(v,all)=>v==='all'?all:[v],lv=['easy','normal','hard'];
 for(const cpu of list(opt('cpu','all'),lv))for(const skill of list(opt('skill',opt('cpu')?'normal':cpu),lv)){
   const r=play({points:+opt('points',300),seed:+opt('seed',7),skill,cpu,spin:opt('spin',null),style:opt('style',''),time:opt('time',null)}),s=[...r.rallies].sort((a,b)=>a-b),q=f=>s[Math.floor(f*(s.length-1))],g=[...r.gaps].sort((a,b)=>a-b),gq=f=>g[Math.floor(f*(g.length-1))]?.toFixed(2);
   console.log(`person ${skill} vs ${cpu}: won ${(100*r.won/r.points).toFixed(1)}% of ${r.points} points, games ${r.gamesWon}/${r.games}; rally hits median ${q(.5)}, mean ${(s.reduce((a,b)=>a+b,0)/s.length).toFixed(1)}, 90% ${q(.9)}, longest ${q(1)}; between hits ${gq(.1)}/${gq(.5)}/${gq(.9)} s`);
-  console.log('   ends',JSON.stringify(r.stats.endings),' matched',r.stats.matched.map((m,i)=>Math.round(100*m/r.stats.strokes[i])+'%').join(' / '),' whiffs',r.stats.whiffs.join(' / '),' perfect',r.stats.perfect.join(' / '),' soft',r.stats.soft.join(' / '),' smash',r.stats.smash.join(' / '),' focus',r.stats.focus.join(' / '),' unreturned',JSON.stringify(r.kills));
+  console.log('   ends',JSON.stringify(r.stats.endings),' matched',r.stats.matched.map((m,i)=>Math.round(100*m/r.stats.strokes[i])+'%').join(' / '),' whiffs',r.stats.whiffs.join(' / '),' perfect',r.stats.perfect.join(' / '),' soft',r.stats.soft.join(' / '),' smash',r.stats.smash.join(' / '),' focus',r.stats.focus.join(' / '),' lunges',r.stats.lunge.join(' / '),' unreturned',JSON.stringify(r.kills));
 }

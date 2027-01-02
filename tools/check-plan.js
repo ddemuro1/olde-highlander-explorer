@@ -17,7 +17,7 @@ const rules=[
   [/^site\/(js\/traced-interiors|data\/traced-plans)\.js$/,/^inside-(traced|town)/],
   [/^site\/(js\/region-traffic|data\/traffic-network)\.js$/,/^(region-|parkway-|night-overview|late-night)/],
   [/^site\/js\/neighbors\.js$|^site\/data\/(neighbors|neighbor-traits|local-calendar)\.js$/,/^talk-/],
-  [/^site\/js\/(pickleball|minigolf|sources|plan-export|table-tennis|table-tennis-game)\.js$/,none],     // the pickleball and table tennis rules run in the `walking` job
+  [/^site\/js\/(pickleball|minigolf|sources|plan-export|table-tennis(-game|-figure)?)\.js$/,none],     // the pickleball and table tennis rules run in the `walking` job
   [/^(.*\.md|\.gitignore|plans\/.*|tools\/pickleball-.*|tools\/table-tennis-.*|tools\/check-traced-.*|tools\/release\.js)$/,none]
 ];
 function pick(){

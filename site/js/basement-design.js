@@ -92,7 +92,13 @@ const BasementDesign=(()=>{
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,uniforms);
       s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec3 bdO;varying vec3 bdP;varying vec3 bdN;')
-        .replace('#include <begin_vertex>',moving?'#include <begin_vertex>\nbdP=(modelMatrix*vec4(position,1.)).xyz-bdO;bdN=mat3(modelMatrix)*normal;':'#include <begin_vertex>\nbdP=position-bdO;bdN=normal;');
+        .replace('#include <'+(moving?'skinning':'begin')+'_vertex>',moving?`#include <skinning_vertex>
+bdP=(modelMatrix*vec4(transformed,1.)).xyz-bdO;
+#ifdef USE_SKINNING
+bdN=mat3(modelMatrix)*objectNormal;
+#else
+bdN=mat3(modelMatrix)*normal;
+#endif`:'#include <begin_vertex>\nbdP=position-bdO;bdN=normal;');
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
 uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${MAX}];uniform int bdCount;uniform float bdZ[${MAX}];uniform vec4 bdR[${ROOMS}];uniform int bdRooms;uniform float bdRi[${ROOMS}];varying vec3 bdP;varying vec3 bdN;`)
         .replace('#include <color_fragment>',`#include <color_fragment>

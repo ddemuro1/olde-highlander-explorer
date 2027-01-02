@@ -3,7 +3,7 @@
    It draws the real room (gpuCache.scene, which the basement already trims to itself) with a camera of its own, and while it is open
    draw3D() does nothing, so the neighborhood costs nothing. Everything it adds hangs on one group, laid over the
    table: group x = game x, group y = game z (up), group -z = game y (away from the person).
-   PROTOTYPE: the players are plain jointed figures. TableTennisGame.step(seconds) advances by hand (screenshots, tests). */
+   The players are drawn by table-tennis-figure.js. TableTennisGame.step(seconds) advances by hand (screenshots, tests). */
 'use strict';
 const TableTennisGame=(()=>{
   const TT=TableTennis,{clamp,mix,spins,table}=TT,ease=v=>{v=clamp(v);return v*v*(3-2*v);};
@@ -15,106 +15,6 @@ const TableTennisGame=(()=>{
   const add=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],sub=(a,b)=>add(a,b,-1),len=a=>Math.hypot(...a);
   const unit=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];},lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-  // the middle joint of a two-part limb, bent toward `bias`
-  function joint(a,b,upper,lower,bias){
-    const d=sub(b,a),l=clamp(len(d),.05,upper+lower-.002),n=unit(d),along=(upper*upper+l*l-lower*lower)/(2*l);
-    return add(add(a,n,along),unit(add(bias,n,-dot(n,bias))),Math.sqrt(Math.max(0,upper*upper-along*along)));
-  }
-
-  // ------------------------------------------------------------------ a player: pose (numbers only), then the meshes
-  // In the player's own frame: u to their right, v ahead, z up. Loads are for a forehand; a backhand mirrors u about the body.
-  const strokes={
-    top:{load:[1.55,-.35,2.35],finish:[-.55,1.35,4.75],face:[.15,.9,-.35]},
-    back:{load:[1.15,.15,4.35],finish:[.75,1.85,2.75],face:[0,.85,.5]},
-    left:{load:[1.75,.1,3.3],finish:[-.75,1.6,3.5],face:[-.35,.9,.05]},
-    right:{load:[.75,.05,3.2],finish:[1.75,1.55,3.5],face:[.45,.85,.05]},
-    smash:{load:[.95,-.55,5.5],finish:[-.45,1.5,2.5],face:[.05,.9,-.45]},
-    soft:{load:[.85,.55,3.5],finish:[.6,1.75,3.35],face:[0,.9,.4]}
-  };
-  const readyHand=[.5,1.15,3.3],readyShaft=[-.1,.8,.6];
-  function pose(p,feet,engine,person){
-    const {state}=engine,s=p.dir,clock=state.clock,toOwn=q=>[(q[0]-p.x)*s,(q[1]-p.y)*s,q[2]],toGame=q=>[p.x+q[0]*s,p.y+q[1]*s,q[2]];
-    const st=p.stroke,age=st?clock-st.at:9,hitting=age<.42;
-    const chosen=person?state.held&&{kind:state.held.kind,charge:state.held.charge}:p.intent,plan=p.plan;
-    const serving=state.toss&&state.server===p.i,tossed=serving?(clock-state.toss.at)/engine.tossTime:0;
-    let hand=readyHand,shaft=readyShaft,face=[0,1,0],twist=0,lean=[0,0],drop=0;
-    const flip=(q,side)=>side>0?q:[-.15-q[0]*.72,q[1]+.25,q[2]];
-    const meet=(c,side)=>{                               // the grip that puts the blade on the ball
-      const f=unit([side*.86,.42,c[2]>3.2?.2:-.18]);return {palm:add(c,f,-.52),shaft:f};};
-    if(hitting){
-      const K=strokes[st.smash?'smash':st.soft?'soft':st.kind],c=meet(toOwn(st.contact),st.hand),size=.55+.45*st.power;
-      const a=ease(age/.15),b=ease((age-.17)/.25),end=lerp(c.palm,flip(K.finish,st.hand),size);
-      hand=lerp(lerp(c.palm,end,a),readyHand,b);shaft=unit(lerp(lerp(c.shaft,[-st.hand*.5,.75,.55],a*size),readyShaft,b));face=K.face;
-      twist=st.hand*mix(mix(.1,.75*size,a),0,b);lean=[0,.25*(1-b)];drop=.12*(1-b);
-    }else if(serving){
-      const k=ease((tossed-.72)/.28)**1.3,K=strokes[state.toss.kind],[bx,by,bz]=engine.tossBall(),c=meet(toOwn([bx,by,bz]),1),w=ease(tossed/.5);
-      hand=lerp(lerp(readyHand,K.load,w),c.palm,k);shaft=unit(lerp(lerp(readyShaft,[.85,-.1,.4],w),c.shaft,k));face=K.face;twist=mix(-.55*w,.1,k);
-    }else if(plan&&(chosen||plan.t-clock<.4)){
-      const left=plan.t-clock,K=strokes[chosen&&plan.z>TT.smashZ?'smash':chosen&&(person?engine.input.soft:p.intent?.soft)?'soft':chosen?.kind||'top'],load=flip(K.load,plan.hand),c=meet(toOwn([plan.x,plan.y,plan.z]),plan.hand);
-      const w=chosen?ease(.35+chosen.charge):.3,k=chosen?clamp(1-left/.13)**1.7:0;
-      hand=lerp(lerp(readyHand,load,w),c.palm,k);shaft=unit(lerp(lerp(readyShaft,[plan.hand*.85,-.15,.35],w),c.shaft,k));face=K.face;
-      twist=plan.hand*mix(-.75*w,.1,k);drop=.15*w;lean=[0,.1*w];
-    }
-    const won=state.phase==='point'&&state.result?.winner===p.i?ease((1.5-Math.min(1.5,state.after))*3):0;
-    if(won&&!hitting){hand=lerp(hand,[.6,.5,4.9],won);shaft=unit(lerp(shaft,[0,.2,1],won));}
-    const speed=Math.hypot(p.vx,p.vy),breathe=speed<.5&&!hitting?.025*Math.sin(clock*4.5):0;
-    const hipZ=2.5-drop-breathe-.03*Math.min(4,speed)+won*.18;
-    // the body leans into the run and toward a ball that is far away
-    let hip=[lean[0]*.5,-.18+lean[1]*.5,hipZ],chest=[lean[0]+p.vx*s*.025,.34+lean[1]+p.vy*s*.02-won*.25,hipZ+1.5];
-    const shoulders=c=>[-1,1].map(k=>[c[0]+k*.6*Math.cos(twist),c[1]+k*.6*Math.sin(twist),c[2]]);
-    let sh=shoulders(chest);const far=len(sub(hand,sh[1]))-1.98;
-    if(far>0){const d=unit(sub(hand,sh[1])),m=Math.min(far,.95);chest=add(chest,[d[0]*m,d[1]*m,d[2]*m*.5]);hip=add(hip,[d[0]*m*.45,d[1]*m*.45,-m*.15]);sh=shoulders(chest);}
-    const reach=sub(hand,sh[1]),l=len(reach);if(l>2.02)hand=add(sh[1],reach,2.02/l);
-    let off=serving?lerp([-.35,1.05,3.2],[-.5,.9,4.6],ease(tossed*2)*(1-ease((tossed-.6)/.3))):state.phase==='serve'&&state.server===p.i?[-.35,1.05,3.18]:hitting?[-.95,.3,3.5]:[-.75,.95,3.35];
-    if(won)off=lerp(off,[-.75,.5,3.3],won);
-    const ol=len(sub(off,sh[0]));if(ol>1.95)off=add(sh[0],sub(off,sh[0]),1.95/ol);
-    const hips=[-1,1].map(k=>[hip[0]+k*.3*Math.cos(twist*.5),hip[1]+k*.3*Math.sin(twist*.5),hip[2]]);
-    const legs=[0,1].map(i=>{const k=i?1:-1;let f=toOwn([feet[i].x,feet[i].y,feet[i].z+.2]);
-      const d=sub(f,hips[i]),q=len(d);if(q>2.86)f=add(hips[i],d,2.86/q);return [hips[i],joint(hips[i],f,1.44,1.44,[k*.35,1,0]),f];});
-    const arms=[[sh[0],joint(sh[0],off,1,1,[-.5,-.45,-1]),off],[sh[1],joint(sh[1],hand,1,1,[.6,-.5,-1]),hand]];
-    // the head follows the ball
-    const head=add(chest,[0,.2,.95]),b=state.ball&&!state.ball.dead?[state.ball.x,state.ball.y,state.ball.z]:[0,0,3.4],g=unit(sub(toOwn(b),head));
-    const look=unit([clamp(g[0],-.75,.75),Math.max(.35,g[1]),clamp(g[2],-.6,.5)]);
-    const G=toGame,dir=q=>[q[0]*s,q[1]*s,q[2]];
-    return {hip:G(hip),chest:G(chest),hips:hips.map(G),sh:sh.map(G),head:G(head),look:dir(look),legs:legs.map(a=>a.map(G)),arms:arms.map(a=>a.map(G)),
-      shaft:dir(shaft),face:dir(face),across:dir([Math.cos(twist),Math.sin(twist),0])};
-  }
-  // Feet stay planted and step when the body has moved off them.
-  function footwork(p,feet,dt,clock){
-    for(const [i,f] of feet.entries()){
-      const k=i?1:-1,tx=p.x+k*.82*p.dir+p.vx*.11,ty=p.y+(i?-.12:.12)*p.dir+p.vy*.11,far=Math.hypot(tx-f.x,ty-f.y),other=feet[1-i];
-      if(f.at===null&&far>.34&&(other.at===null||clock-other.at>.11)){f.at=clock;f.from=[f.x,f.y];}
-      if(f.at!==null){const u=clamp((clock-f.at)/.17),e=ease(u);f.x=mix(f.from[0],tx,e);f.y=mix(f.from[1],ty,e);f.z=.24*Math.sin(Math.PI*u)*Math.min(1,far+.4);if(u>=1){f.at=null;f.z=0;}}
-    }
-  }
-  function makeFigure(T,group,material,look){
-    const mats={},mat=c=>mats[c]??=material({color:c,transparent:!!look.fades}),meshes=[],M=new T.Matrix4(),vec=q=>new T.Vector3(q[0],q[2],-q[1]);
-    const depth=look.fades?new T.MeshBasicMaterial({colorWrite:false,transparent:true}):null;      // drawn first, so a see-through body doesn't show its insides
-    const mesh=(geo,c)=>{const m=new T.Mesh(geo,mat(c));m.matrixAutoUpdate=false;m.frustumCulled=false;group.add(m);meshes.push(m);
-      if(depth){m.renderOrder=11;const d=new T.Mesh(geo,depth);d.renderOrder=10;d.frustumCulled=false;m.add(d);}return m;};
-    const limb=(r0,r1,c)=>mesh(new T.CylinderGeometry(r1,r0,1,14),c),knob=(r,c)=>mesh(new T.SphereGeometry(r,16,12),c);
-    // a mesh whose own y runs from a to b; x lies along `side`
-    const span=(m,a,b,side=[1,0,0],sx=1,sz=1)=>{const y=sub(b,a),l=len(y)||.001,n=unit(y),x=unit(add(side,n,-dot(n,side))),z=cross(x,n),c=lerp(a,b,.5);
-      M.makeBasis(vec(x).multiplyScalar(sx),vec(n).multiplyScalar(l),vec(z).multiplyScalar(sz));M.setPosition(vec(c));m.matrix.copy(M);};
-    const at=(m,q,y=[0,0,1],x=[1,0,0],s=[1,1,1])=>{const n=unit(y),a=unit(add(x,n,-dot(n,x))),z=cross(a,n);M.makeBasis(vec(a).multiplyScalar(s[0]),vec(n).multiplyScalar(s[1]),vec(z).multiplyScalar(s[2]));M.setPosition(vec(q));m.matrix.copy(M);};
-    const {shirt,shorts,skin,hair,shoe,rubber}=look;
-    const torso=mesh(new T.CylinderGeometry(.62,.46,1,20),shirt),yoke=knob(1,shirt),pelvis=knob(1,shorts),neck=limb(.17,.16,skin),head=knob(1,skin),cap=mesh(new T.SphereGeometry(1,18,10,0,Math.PI*2,0,Math.PI*.56),hair),nose=knob(.07,skin);
-    const legs=[0,1].map(()=>({thigh:limb(.25,.34,shorts),knee:knob(.215,skin),shin:limb(.13,.21,skin),sock:limb(.145,.15,'#f2f2ee'),shoe:knob(1,shoe)}));
-    const arms=[0,1].map(()=>({cap:knob(.23,shirt),sleeve:limb(.19,.23,shirt),upper:limb(.14,.16,skin),elbow:knob(.14,skin),fore:limb(.095,.14,skin),hand:knob(.15,skin)}));
-    const blade=mesh(new T.CylinderGeometry(.27,.27,.035,24),rubber),rim=mesh(new T.CylinderGeometry(.285,.285,.02,24),'#caa26a'),grip=limb(.055,.05,'#b98a55');
-    return {mats,set(q){
-      const up=unit(sub(q.chest,q.hip));
-      span(torso,add(q.hip,up,.1),add(q.chest,up,.05),q.across,1,.62);at(yoke,add(q.chest,up,.05),up,q.across,[.63,.24,.38]);at(pelvis,q.hip,up,q.across,[.5,.36,.38]);
-      span(neck,add(q.chest,up,.1),add(q.head,[0,0,-.15]));
-      const side=unit(cross(q.look,[0,0,1]));at(head,q.head,[0,0,1],side,[.34,.43,.38]);
-      at(cap,add(add(q.head,q.look,-.05),[0,0,.05]),unit(add([0,0,1],q.look,-.5)),side,[.375,.43,.42]);at(nose,add(add(q.head,q.look,.38),[0,0,-.03]));
-      q.legs.forEach(([h,k,f],i)=>{const g=legs[i],low=lerp(h,k,.74);span(g.thigh,add(h,[0,0,.1]),low);at(g.knee,lerp(h,k,.97));span(g.shin,f,lerp(h,k,.75));span(g.sock,f,lerp(f,k,.28));
-        at(g.shoe,add(f,[q.look[0]*.12,Math.sign(q.look[1])*.16,-.06]),[0,0,1],[1,0,0],[.17,.14,.44]);});
-      q.arms.forEach(([a,e,h],i)=>{const g=arms[i],m=lerp(a,e,.55);at(g.cap,a);span(g.sleeve,m,a);span(g.upper,e,m);at(g.elbow,e);span(g.fore,h,e);at(g.hand,h);});
-      const h=q.arms[1][2],c=add(h,q.shaft,.5);span(grip,add(h,q.shaft,-.14),add(h,q.shaft,.3));at(blade,c,unit(add(q.face,q.shaft,-dot(q.face,q.shaft))),q.shaft);at(rim,c,unit(add(q.face,q.shaft,-dot(q.face,q.shaft))),q.shaft);
-    },dispose(){for(const m of meshes)m.geometry.dispose();for(const m of Object.values(mats))m.dispose();depth?.dispose();}};
-  }
-
   // ------------------------------------------------------------------ the stage: table, players, ball, camera
   function makeStage(T,scene,room,engine){
     const [x0,y0,x1,y1]=room.rect,eastWest=x1-x0>y1-y0,cx=(x0+x1)/2+room.shift[0],cy=(y0+y1)/2+room.shift[1],[wx,wy]=HouseInterior.planToWorld(cx,cy);
@@ -161,10 +61,10 @@ const TableTennisGame=(()=>{
     const rc=document.createElement('canvas');rc.width=rc.height=128;const rg=rc.getContext('2d');rg.strokeStyle='#fff';rg.lineWidth=7;rg.beginPath();rg.arc(64,64,58,0,7);rg.stroke();
     const cue=new T.Sprite(keep(Object.assign(new T.SpriteMaterial({map:keep(new T.CanvasTexture(rc)),transparent:true,depthWrite:false,depthTest:false,fog:false}),{defines:{ENV_EXEMPT:''}})));cue.renderOrder=21;cue.visible=false;group.add(cue);
 
-    const figures=[makeFigure(T,group,room.material,{shirt:'#2f7f6b',shorts:'#22303c',skin:'#c68f6a',hair:'#3b2a20',shoe:'#eef0ee',rubber:'#b5352f',fades:true}),
-      makeFigure(T,group,room.material,{shirt:'#d1603f',shorts:'#2b2d31',skin:'#9a6a4c',hair:'#231a16',shoe:'#e8e4da',rubber:'#24242a'})];
+    const figures=[TableTennisFigure.make(T,group,room.material,{shirt:'#2f8f78',trim:'#16343a',shorts:'#22303c',skin:'#cf9873',hair:'#4a3122',shoe:'#3a6ea5',style:'short',fades:true}),
+      TableTennisFigure.make(T,group,room.material,{shirt:'#d1603f',trim:'#2b2d31',shorts:'#2b2d31',skin:'#8f5f43',hair:'#1d1613',shoe:'#d94f3a',band:'#f1f0ea',style:'curly',build:1.06})],mems=[{},{}];
     const camZ=9;                                        // above the ceiling, which a match hides: just high enough to see over the person's head (lower than 8.5 they cover the ball a lot)
-    const feet=engine.state.players.map(p=>[-1,1].map(k=>({x:p.x+k*.82*p.dir,y:p.y,z:0,at:null,from:null})));
+    const feet=engine.state.players.map(TableTennisFigure.newFeet);
     const camera=new T.PerspectiveCamera(42,1,4.2,120),eye=[0,-14,camZ],aimAt=[0,-.2,2.5];group.add(camera);
     let joltAt=-9,jolt=0,hidden=false;
     let shakeAt=-9,shakeX=0,fadeNow=1,last=0;
@@ -180,7 +80,7 @@ const TableTennisGame=(()=>{
     }
     function update(dt,showAim){
       const {state}=engine,now=state.clock,b=state.ball;
-      state.players.forEach((p,i)=>{footwork(p,feet[i],now-last,now);figures[i].set(pose(p,feet[i],engine,i===0));blobs[i].position.copy(v3(p.x,p.y+.1*p.dir,.11+i*.002));});last=now;
+      state.players.forEach((p,i)=>{TableTennisFigure.footwork(p,feet[i],now-last,now,state);figures[i].set(TableTennisFigure.pose(p,feet[i],engine,i===0,mems[i]));blobs[i].position.copy(v3(p.x,p.y+.1*p.dir,.11+i*.002));});last=now;
       // camera: behind the person and above, drifting with them but less, so the table stays readable
       // (the near plane leaves out the booth and its pendants, which stand between the camera and the person in one design)
       const me=state.players[0],k=1-Math.exp(-dt*3.2),want=[me.x*(camera.aspect<.8?.6:.42),-14,camZ];
@@ -223,7 +123,7 @@ const TableTennisGame=(()=>{
       let hide=false;
       if(at&&at[1]>me.y-.3){const f=(me.y-eye[1])/(at[1]-eye[1]),x=mix(eye[0],at[0],f),z=mix(eye[2],at[2],f);hide=f>0&&Math.abs(x-me.x)<1&&z<5.75;}
       hidden=hide;ghost.visible=hide;if(hide){ghost.position.copy(ball.position);ghost.scale.setScalar(.34);ghost.material.color.copy(aura.material.color).lerp(new T.Color('#fff'),.55);}
-      fadeNow+=((hide?.3:1)-fadeNow)*(1-Math.exp(-dt*14));for(const m of Object.values(figures[0].mats))m.opacity=fadeNow;
+      fadeNow+=((hide?.3:1)-fadeNow)*(1-Math.exp(-dt*14));figures[0].opacity(fadeNow);
     }
     return {group,camera,update,event,hidden:()=>hidden,dispose(){scene.remove(group);for(const f of figures)f.dispose();for(const o of extras)o.dispose();}};
   }
@@ -249,6 +149,7 @@ const TableTennisGame=(()=>{
       else if(e.type==='table')knock(1500,clamp(e.speed/14)*.34*far,.05,.6,pan,.94);
       else if(e.type==='net'||e.type==='cord')knock(190,.16,.1,1.6,pan);
       else if(e.type==='floor')knock(1050,clamp(e.speed/14)*.16,.045,.5,pan);
+      else if(e.type==='lunge'){knock(120,.3*(e.by?.6:1),.12,1.2,pan,.6);knock(2600,.03,.16,4,pan,.5);}   // shoes and a push off the floor
       else if(e.type==='whiff')knock(420,.05,.14,3,pan);
       else if(e.type==='point'){const up=e.winner===0;knock(up?660:392,.11,.16,0,0,1);setTimeout(()=>knock(up?880:330,.11,.24,0,0,1),110);}
     },stop(){ctx?.suspend?.();}};
@@ -263,6 +164,7 @@ const TableTennisGame=(()=>{
 .tt-rally{position:absolute;top:calc(18px + env(safe-area-inset-top));left:18px;font-size:20px;font-weight:800;opacity:.9;text-shadow:0 1px 4px #000}
 .tt-top{z-index:2;position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;display:flex;gap:6px}.tt-top button,.tt-card button{margin:0;min-height:40px;padding:6px 13px;border:0;border-radius:10px;background:rgba(12,16,18,.72)}
 .tt-call{position:absolute;top:24%;left:50%;transform:translateX(-50%);font-size:26px;font-weight:800;text-align:center;text-shadow:0 2px 10px #000;white-space:nowrap}.tt-call small{display:block;color:#fff;font-size:15px;font-weight:600;opacity:.9}
+.tt-lunges{grid-column:span 2;display:flex;gap:4px;justify-content:flex-end;margin:2px 0}.tt-lunges+.tt-lunges{justify-content:flex-start}.tt-lunges i{width:14px;height:5px;border-radius:3px;background:#30393e;transition:background .3s}.tt-lunges i.on{background:#ffc857}
 /* focus */.tt-focus{grid-column:span 2;position:relative;height:7px;border-radius:4px;background:#30393e;overflow:hidden;margin:2px 0 3px}.tt-focus i{position:absolute;inset:0;transform:scaleX(0);transform-origin:right;background:#8fa3ad}.tt-focus+.tt-focus i{transform-origin:left}.tt-focus.ready i{background:#7be0ff}.tt-focus.armed{box-shadow:0 0 0 2px #fff,0 0 14px 3px #7be0ff}
 #ttDialog::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .15s;box-shadow:inset 0 0 160px 50px rgba(70,190,255,.6)}#ttDialog.slow::after{opacity:1}
 .tt-serve{position:absolute;bottom:160px;left:50%;transform:translateX(-50%);width:230px;height:14px;border-radius:8px;background:rgba(12,16,18,.85);overflow:hidden}.tt-serve b{position:absolute;top:0;bottom:0;background:#37c871}.tt-serve i{position:absolute;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff}
@@ -290,7 +192,7 @@ const TableTennisGame=(()=>{
     if(!document.getElementById('ttStyle'))document.head.appendChild(Object.assign(document.createElement('style'),{id:'ttStyle',textContent:css}));
     const el=document.createElement('dialog');el.id='ttDialog';el.setAttribute('aria-label','Table tennis');
     const spinButton=(k,key)=>`<button type="button" class="tt-spin" data-spin="${k}" style="--c:${spins[k].color}" tabindex="-1"><i></i><kbd>${key}</kbd><span>${spins[k].label.replace(' spin','')}</span></button>`;
-    el.innerHTML=`<canvas aria-hidden="true"></canvas><div class="tt-score" role="status"><span>You</span><b>0</b><b>0</b><span>Opponent</span><div class="tt-focus" title="Your focus"><i></i></div><div class="tt-focus" title="Opponent’s focus"><i></i></div></div><div class="tt-rally"></div><div class="tt-call" role="status"></div><div class="tt-grade"></div>
+    el.innerHTML=`<canvas aria-hidden="true"></canvas><div class="tt-score" role="status"><span>You</span><b>0</b><b>0</b><span>Opponent</span><div class="tt-focus" title="Your focus"><i></i></div><div class="tt-focus" title="Opponent’s focus"><i></i></div><div class="tt-lunges" title="Your lunges left"></div><div class="tt-lunges" title="Opponent’s lunges left"></div></div><div class="tt-rally"></div><div class="tt-call" role="status"></div><div class="tt-grade"></div>
 <div class="tt-serve" hidden><b></b><i></i></div>
 <div class="tt-stick"><i hidden></i></div><div class="tt-bar"><button type="button" class="tt-mod" data-mod="soft" tabindex="-1"><b>Shift</b>Soft</button>${spinButton('left','J')}${spinButton('top','K')}${spinButton('right','L')}${spinButton('back','I')}<button type="button" class="tt-mod" data-mod="focus" tabindex="-1"><b>Space</b>Focus</button></div>
 <div class="tt-top"><button type="button" data-do="sound"></button><button type="button" data-do="pause">Pause</button><button type="button" data-do="exit">Leave</button></div>
@@ -302,6 +204,7 @@ const TableTennisGame=(()=>{
 <li><b>Soft shot:</b> Shift (or Q) with a spin drops it short. Use it when they stand back.</li>
 <li><b>Smash:</b> charge up on a ball that floats high.</li>
 <li><b>Focus:</b> good hits fill your blue meter. Space turns the next shot into a hard one that ignores their spin.</li>
+<li><b>Lunge:</b> hold a spin and you dive for a ball just out of reach. You have three a game (the gold bars); winning a rally of ${TT.lungeRally} hits earns one back.</li>
 <li><b>Don’t aim too wide:</b> the marker turns orange near the edge and red past it.</li><li><b>Controller:</b> X, A, B, Y are the spins, LT is soft, RT is focus.</li></ul>
 <div class="tt-row" role="group" aria-label="Opponent level">${Object.entries(TT.levels).map(([k,v])=>`<button type="button" data-level="${k}">${v.label}</button>`).join('')}<button type="button" data-do="length"></button></div>
 <div class="tt-row"><button type="button" class="tt-go" data-do="play">Play</button><button type="button" data-do="aim"></button><button type="button" data-do="new" hidden>New game</button></div></div></div>`;
@@ -312,7 +215,7 @@ const TableTennisGame=(()=>{
     const g=game={engine,stage,el};
 
     let softKey=false,softPad=false,softTap=false,slow=1;
-    const serveEl=q('.tt-serve'),focusEls=el.querySelectorAll('.tt-focus'),softEl=q('[data-mod=soft]'),focusEl=q('[data-mod=focus]');
+    const serveEl=q('.tt-serve'),focusEls=el.querySelectorAll('.tt-focus'),lungeEls=[...el.querySelectorAll('.tt-lunges')].map(d=>{d.innerHTML='<i></i>'.repeat(TT.lunges);return [...d.children];}),softEl=q('[data-mod=soft]'),focusEl=q('[data-mod=focus]');
     serveEl.firstElementChild.style.cssText=`left:${TT.serveSweet[0]*100}%;width:${(TT.serveSweet[1]-TT.serveSweet[0])*100}%`;
     const showAim=()=>store.get('aim','on')!=='off';
     function labels(){q('[data-do=sound]').textContent=store.get('sound','on')==='off'?'Sound off':'Sound on';q('[data-do=aim]').textContent='Aim marker: '+(showAim()?'on':'off');q('[data-do=length]').textContent=state.bestOf===3?'Best of 3':'One game';
@@ -373,12 +276,13 @@ const TableTennisGame=(()=>{
         sound.play(e);stage.event(e);
         if(e.type==='hit'&&e.by===0||e.type==='point')softTap=false;
         const say=(text,color,ms=850)=>{q('.tt-grade').textContent=text;q('.tt-grade').style.color=color;gradeUntil=now+ms;};
-        if(e.type==='hit'&&e.by===0&&e.grade){say(e.grade,e.grade==='Countered'?spins[e.kind].color:/^Focus/.test(e.grade)?'#7be0ff':/^Perfect|Smash/.test(e.grade)?'#ffe14d':e.grade==='Full power'?'#fff':'#ffb9a8');}
+        if(e.type==='hit'&&e.by===0&&e.grade){say(e.grade,e.grade==='Countered'?spins[e.kind].color:/^Focus/.test(e.grade)?'#7be0ff':/^Perfect|^Great|Smash/.test(e.grade)?'#ffe14d':e.grade==='Full power'?'#fff':'#ffb9a8');}
         if(e.type==='hit'&&e.by===1&&(e.smash||e.focus))say(e.smash?'They smash!':'Their focus shot','#ffb9a8');
+        if(e.type==='regain'&&e.by===0)say('Lunge earned back','#ffc857',1300);
         if(e.type==='timed')say('Perfect','#ffe14d');
         if(e.type==='nofocus')say('Focus not ready','#cfd8dc');
         if(e.type==='served'&&e.by===0&&e.quality!=='perfect')say(e.quality==='early'?'Early':'Held too long','#ffb9a8');
-        if(e.type==='whiff'&&e.by===0){q('.tt-grade').textContent=e.late?'Hold a spin to swing':'Out of reach';q('.tt-grade').style.color='#ffb9a8';gradeUntil=now+1100;}
+        if(e.type==='whiff'&&e.by===0){q('.tt-grade').textContent=e.late?'Hold a spin to swing':state.players[0].lunges?'Out of reach':'Out of reach, no lunges left';q('.tt-grade').style.color='#ffb9a8';gradeUntil=now+1100;}
         if(e.type==='point'&&!e.game)call(e.winner===0?'Your point':'Opponent’s point',e.reason+(e.rally>5?' · '+e.rally+' hits':''));
         if(e.type==='let')call('Let','The serve clipped the net. Serve again.');
         if(e.type==='done')call(e.winner===0?'You win '+state.score.join('–'):'Opponent wins '+[...state.score].reverse().join('–'),(state.bestOf===3?'Games '+state.games.join('–')+(e.over?' · Match '+(e.winner===0?'won':'lost'):'')+' · ':'')+'Longest rally '+state.longest+' hits · press any spin for '+(state.bestOf===3?e.over?'another match':'the next game':'another game'),Infinity);
@@ -394,7 +298,7 @@ const TableTennisGame=(()=>{
       if(now>gradeUntil)q('.tt-grade').textContent='';
       const inKind=state.phase==='rally'&&state.ball&&!state.ball.dead&&state.ball.hitter===1?state.ball.kind:null,held=state.toss&&state.server===0?state.toss:state.held;
       const toss=state.toss&&state.server===0?state.toss:null;serveEl.hidden=!toss;if(toss)serveEl.lastElementChild.style.left=clamp(toss.u)*100+'%';
-      state.players.forEach((p,i)=>{const m=focusEls[i];m.firstElementChild.style.transform='scaleX('+p.focus.toFixed(3)+')';m.classList.toggle('ready',p.focus>=TT.focusCost);m.classList.toggle('armed',p.armed||!!p.intent?.focus&&p.focus>=TT.focusCost);});
+      state.players.forEach((p,i)=>{const m=focusEls[i];m.firstElementChild.style.transform='scaleX('+p.focus.toFixed(3)+')';lungeEls[i].forEach((d,n)=>d.classList.toggle('on',i?n<p.lunges:n>=TT.lunges-p.lunges));m.classList.toggle('ready',p.focus>=TT.focusCost);m.classList.toggle('armed',p.armed||!!p.intent?.focus&&p.focus>=TT.focusCost);});
       softEl.classList.toggle('held',input.soft);focusEl.classList.toggle('ready',state.players[0].focus>=TT.focusCost);focusEl.classList.toggle('held',state.players[0].armed);el.classList.toggle('slow',slow<.95);
       for(const [k,b] of Object.entries(spinEls)){b.classList.toggle('in',k===inKind);b.classList.toggle('held',held?.kind===k);b.firstElementChild.style.transform='scaleX('+(held?.kind===k?held.charge:0).toFixed(3)+')';}
     }

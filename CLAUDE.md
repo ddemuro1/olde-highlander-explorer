@@ -209,7 +209,7 @@ estimated items in `site/js/sources.js` when it settles them.
   draws a superman layout (both arms ahead), a longer flight with a skip on landing, speed lines, afterimages (`diveFx.trail`,
   `athlete(...,ghost)`), a dust burst with flying grit and scuff marks that fade over about 3 s (`diveFx.skids`). The crowd
   leans in during a dive and jumps up for a near-team save (`crowdMood`); replays slow down around a dive too (`replay.diveAt`).
-- Table tennis in the Lot 251 basement (prototype): `site/js/table-tennis.js` is the engine (`TableTennis.match`, feet and seconds,
+- Table tennis in the Lot 251 basement: `site/js/table-tennis.js` is the engine (`TableTennis.match`, feet and seconds,
   deterministic given its `random`, no page access); `site/js/table-tennis-game.js` (`TableTennisGame`) draws it and has the
   controls, sound and loop. F at the table opens it (not in "As built", not in Classic graphics), or the
   Games menu (`startTableTennis()` in `activities.js`: goes to the basement, switches "As built" to the default design);
@@ -224,7 +224,7 @@ estimated items in `site/js/sources.js` when it settles them.
   integrator, so `predict()` is exact. 'left' and 'right' are as the person sees them for both players. Rallies end through `balance` (how
   far the feet were from the spot, `stretch`), the scatter in `strike()`, and wear after 14 hits. The opponent notices a spin used too
   often (`habit`) and reads, waits and stands for it, which is what keeps one spin from winning: recheck with `--spin` after tuning,
-  and `--time 0`/`--time 1`/`--style soft|plain` (never timed wins about 45%, always about 60%; only soft shots must lose).
+  and `--time 0`/`--time 1`/`--style soft|plain` (never timed wins about 47%, always about 75%; only soft shots must lose).
   Drawing: `BasementDesign.matchRoom()` takes the furnished table away (each design's table is a batch of its own) and hides the house
   above; the match adds one group to `gpuCache.scene` and renders it with its own camera, while `draw3D()` returns early. Moving things
   use `movingMaterial` (the basement's lamps, lit where they stand). `pingpong.match` in a design's data is how far the table shifts
@@ -234,7 +234,16 @@ estimated items in `site/js/sources.js` when it settles them.
   plays it in the real room with real key presses and saves `shots/tt-*.png`.
   The match camera stands above the ceiling (`camZ`; `matchRoom()` hides it), so the person rarely covers the ball; when they do they turn
   see-through and a `ghost` ball is drawn over them.
-  Not built yet: real character animation, opponents with styles, spectators, music, replays.
+  Lunges: `tryLunge()` throws a player who holds a shot at a ball just out of reach (`lungeExtra`, less for a smash or focus shot); `lunges` (3) a
+  game each, one back for winning a rally of `lungeRally` hits; the reply is weak and getting up takes `lungeUp`. The gold bars under the
+  focus meters count them. Soft shot after soft shot is read and attacked (`habit.soft`), or lunges would make soft-only play win.
+  The players are `site/js/table-tennis-figure.js` (`TableTennisFigure`): `pose()` (joints from the engine's state, drawing only), `footwork()`
+  (planted feet, crossing over, split step, lunge), and `make()`: one skinned body per player (16 bones), sculpted from distance functions
+  when the match opens and colored per vertex (no image files). `strokes` holds the load, path and finish of each stroke, the racket always
+  meets the ball exactly; reactions after points, the towel after a long rally. `movingMaterial` supports skinning. Look at
+  `node tools/table-tennis-frames.js [--only top,lunge] [--view back|front|side|both]` (shots/table-tennis-frames.png, about 5 s) after any change; it
+  also prints the racket's distance from the ball at contact (must be 0).
+  Not built yet: opponents with styles, spectators, music, replays.
 - Pool life is `site/js/pool-life.js` (`PoolLife.draw`, called from `drawNeighborhoodActivity` in `residents.js` next to the
   pool ripples, so it is in the 3D view and the pickleball scenery). It draws lap swimmers, neighbors chatting in the water,
   inner tubes, a two-player shoot-around at each pool hoop, kids under the splash-pad shower and down the slide, a cannonball
