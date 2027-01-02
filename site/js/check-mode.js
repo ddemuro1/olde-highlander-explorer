@@ -29,7 +29,7 @@
      &yaw=90                 on foot: compass heading to face, degrees (0 north, 90 east)
      &pitch=-25              on foot: look down (+) or up (-), degrees
      &graphics=high          balanced | high | light | classic
-     &basement=full,movie    the Lot 251 basement: asbuilt | light | full, then movie for lamps and TV only and nolabels
+     &basement=full,movie    the Lot 251 basement: asbuilt | light | full | bar, then movie for lamps and TV only and nolabels
                              to hide the overview's room labels (default: light, ceiling lights on)
      &freeze                 hold people and cars still a few seconds in (view=car always does)
      &t=120                  pin the neighborhood clock (seconds of activity) from the start, so people
@@ -108,7 +108,7 @@
     const [kind,target]=view.split(':');
     const basement=q.get('basement')?.split(',');
     if(basement){
-      BasementDesign.setDesign(['asbuilt','light','full'].find(k=>basement.includes(k))||'light');
+      BasementDesign.setDesign(['asbuilt','light','full','bar'].find(k=>basement.includes(k))||'light');
       BasementDesign.setLight(basement.includes('movie')?'movie':'play');BasementDesign.setLabels(!basement.includes('nolabels'));
     }
     try{

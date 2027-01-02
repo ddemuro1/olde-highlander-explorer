@@ -1,6 +1,6 @@
 /* Olde Highlander Explorer: basement-shared.js (data). Loaded before basement-light.js, basement-finished.js and js/basement-design.js.
    What every Lot 251 basement design shares: the camera views, the lighting modes, base colors and the duct-height placeholder.
-   Each design has a file of its own (basement-light.js, basement-finished.js) and registers itself in OH_BASEMENT.designs.
+   Each design has a file of its own (basement-light.js, basement-finished.js, basement-bar.js) and registers itself in OH_BASEMENT.designs.
 
    Units: feet. x runs east and y runs south from the plan's north-west corner, which is 12 ft west of the basement's own corner
    (basement x + 12 = plan x; y is the same). z is height above the basement floor. Walls, posts, stairs, windows, beams, duct runs,
@@ -8,7 +8,7 @@
 'use strict';
 const OH_BASEMENT={
   ductClear:8,                                        // height under the dropped ducts: the owner's estimate for the 9 ft pour. The plans don't give it (A-1.00 says "VIF").
-  modes:{asbuilt:'As built',light:'Lightly finished',full:'Fully finished'},
+  modes:{asbuilt:'As built',light:'Lightly finished',full:'Fully finished',bar:'Bar + rec'},
   defaultMode:'light',
   designs:{},
   colors:{

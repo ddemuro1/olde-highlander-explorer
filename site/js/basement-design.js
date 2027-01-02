@@ -1,7 +1,7 @@
-/* Olde Highlander Explorer: basement-design.js. Loaded after data/basement-shared.js, basement-light.js, basement-finished.js and
+/* Olde Highlander Explorer: basement-design.js. Loaded after data/basement-shared.js, basement-light.js, basement-finished.js, basement-bar.js and
    house-interactives.js, before house-interior.js.
    Draws the designs for the Lot 251 basement over the plan's shell, and runs the basement's switches and views:
-     As built / Lightly finished / Fully finished    Play (ceiling lights) / Movie (lamps and TV backlight)
+     As built / Lightly finished / Fully finished / Bar + rec    Play (ceiling lights) / Movie (lamps and TV backlight)
      Overview, Couch, Ping pong, Stairs, Snack bar (the same cameras in every mode) and the overview's room labels
    Dimensions, colors and positions are in the data files, one per design. Plan data (walls, posts, lights, ...) is passed in.
 
@@ -33,9 +33,10 @@ const BasementDesign=(()=>{
   // ------------------------------------------------------------------ layout helpers (plain numbers, no 3D)
   const has=(r,x,y)=>x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3];
   const centered=(x,y,w,d)=>[x-w/2,y-d/2,x+w/2,y+d/2];
-  const couchRect=D=>{const c=D.couch;return [c.x-c.w/2,c.backY,c.x+c.w/2,c.backY+c.d];};
+  const north=D=>D.tv.side==='n';                        // TV on the north wall: the couch faces north, back to the south
+  const couchRect=D=>{const c=D.couch,y=north(D)?c.backY-c.d:c.backY;return [c.x-c.w/2,y,c.x+c.w/2,y+c.d];};
   const storageRects=D=>{const s=D.storage;return [[s.x-s.d,s.y-s.w/2,s.x,s.y+s.w/2],[s.x,s.y-s.w/2,s.x+s.d,s.y+s.w/2]];};
-  const consoleRect=D=>{const c=D.console;return [c.x-c.w/2,D.tv.wallY-c.d,c.x+c.w/2,D.tv.wallY];};
+  const consoleRect=D=>{const c=D.console,y=north(D)?D.tv.wallY:D.tv.wallY-c.d;return [c.x-c.w/2,y,c.x+c.w/2,y+c.d];};
   // a door leaf lying along direction d from its hinge, t thick each side
   const leaf=(q,d,t=.07)=>{const [x,y]=q.hinge,a=x+d[0]*q.w,b=y+d[1]*q.w;return d[0]?[Math.min(x,a),y-t,Math.max(x,a),y+t]:[x-t,Math.min(y,b),x+t,Math.max(y,b)];};
   const doorSpan=q=>{const r=leaf(q,q.shut,.05);return {r,alongX:!!q.shut[0],a:q.shut[0]?r[0]:r[1],b:q.shut[0]?r[2]:r[3]};};
@@ -61,8 +62,10 @@ const BasementDesign=(()=>{
       const piece=(a,b)=>{if(b-a>.01)add(alongX?[a,y0,b,y1]:[x0,a,x1,b],w.top||8.8);};
       for(const h of holes){piece(u,h.a);u=h.b;}piece(u,alongX?x1:y1);
     }
-    for(const k of ['bench','snackBar','bar'])if(D[k])add(D[k].rect,D[k].h);
-    for(const [x,y] of D.bar?.stools||[])add([x-.4,y-.4,x+.4,y+.4],2);
+    for(const k of ['bench','snackBar','bar','island','backBar'])if(D[k])add(D[k].rect,D[k].h);
+    if(D.kids)add(D.kids.kitchen,3);
+    if(D.gameTable){const g=D.gameTable;add(centered(g.x,g.y,g.r*1.7,g.r*1.7),g.h);for(const [x,y] of g.chairs)add(centered(x,y,1.3,1.3),2.8);}
+    for(const [x,y] of [...D.bar?.stools||[],...D.island?.stools||[]])add([x-.4,y-.4,x+.4,y+.4],2);
     if(D.nook){add(D.nook.table,D.nook.h);add(D.nook.shelf,D.nook.shelfH);for(const [x,y] of D.nook.stools)add([x-.5,y-.5,x+.5,y+.5],1.1);}
     if(D.bath){add(D.bath.vanity,2.9);const [x,y]=D.bath.toilet;add([x-.7,y-.65,39,y+.65],2.5);}
     if(D.study){add(D.study.desk,2.5);add(D.study.bookcase,6);add(D.study.loveseat,2.6);const [x,y]=D.study.chair;add([x-.6,y-.6,x+.6,y+.6],3);}
@@ -231,9 +234,10 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       }
     });
 
-    // --- TV zone
-    {
-      const t=D.tv,w=t.inches*.8716/12,h=t.inches*.4903/12,x0=t.x-w/2,x1=t.x+w/2,y=t.wallY,z0=t.bottom,z1=z0+h;
+    // --- TV zone. Drawn as if the TV were on a south wall; for a north wall everything here is mirrored (y -> -y).
+    const s=north(D)?-1:1,flip=r=>s>0?r:[r[0],-r[3],r[2],-r[1]];
+    ((box,cyl,soft,shade,couchRect,consoleRect)=>{
+      const t=D.tv,w=t.inches*.8716/12,h=t.inches*.4903/12,x0=t.x-w/2,x1=t.x+w/2,y=s*t.wallY,z0=t.bottom,z1=z0+h;
       box(t.x-1.2,y-.16,z0+h*.3,t.x+1.2,y,z0+h*.7,C.black);                          // wall mount, across the studs
       box(x0,y-.32,z0,x1,y-.16,z1,C.tv);
       const c=D.console,[a0,b0,a1,b1]=consoleRect(D);
@@ -248,9 +252,9 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       for(let i=0;i<n;i++){const u=x+arm+i*iw;soft(u+.02,yb+.5,k.seat-.5,u+iw-.02,yf-.02,k.seat,C.sofaLight,.13);soft(u+.04,yb+.4,k.seat-.04,u+iw-.04,yb+1.05,k.back+.1,C.sofaLight,.18);}
       soft(x+arm+.05,yb+1.0,k.seat-.02,x+arm+1.25,yb+1.4,k.seat+1.05,C.pillow,.18);soft(xe-arm-1.25,yb+1.0,k.seat-.02,xe-arm-.05,yb+1.4,k.seat+1.05,C.pillow,.18);
       shade(couchRect(D),.5,.5);
-      const q=D.ottoman,r=centered(q.x,q.y,q.w,q.d);soft(r[0],r[1],.07,r[2],r[3],q.h,C.ottoman,.2);shade(r,.45,.4);
-      for(const [lx,ly] of D.lamps){cyl(lx,ly,.07,.14,.46,C.black,18);cyl(lx,ly,.14,D.lampHeight-.5,.035,C.black,8);shade([lx-.4,ly-.4,lx+.4,ly+.4],.35,.3);}
-    }
+      const q=D.ottoman,r=centered(q.x,s*q.y,q.w,q.d);soft(r[0],r[1],.07,r[2],r[3],q.h,C.ottoman,.2);shade(r,.45,.4);
+      for(const [lx,y1] of D.lamps){const ly=s*y1;cyl(lx,ly,.07,.14,.46,C.black,18);cyl(lx,ly,.14,D.lampHeight-.5,.035,C.black,8);shade([lx-.4,ly-.4,lx+.4,ly+.4],.35,.3);}
+    })(...(s>0?[box,cyl,soft,shade]:[(x0,y0,z0,x1,y1,z1,...q)=>box(x0,-y1,z0,x1,-y0,z1,...q),(x,y,...q)=>cyl(x,-y,...q),(x0,y0,z0,x1,y1,z1,...q)=>soft(x0,-y1,z0,x1,-y0,z1,...q),(r,...q)=>shade(flip(r),...q)]),D=>flip(couchRect(D)),D=>flip(consoleRect(D)));
     // --- ping pong
     {
       const p=D.pingpong,[x0,y0,x1,y1]=p.rect,h=p.height,m=(x0+x1)/2,my=(y0+y1)/2,z=h+.004;
@@ -336,7 +340,12 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     // --- the finished rooms' own things
     if(finished){
       const {snackBar:sb,bar,bath,study}=D,shelfLine=(r,z,c)=>box(r[0],r[1],z,r[2],r[3],z+.1,c);
-      {   // snack bar: cabinets with black pulls, sink, under-counter fridge, two oak shelves
+      // a stool or chair: oak seat on black legs, `back` to one side (dx,dy) when given
+      const stool=(x,y,z,back)=>{soft(x-.55,y-.55,z-.2,x+.55,y+.55,z,C.oak,.08);for(const u of [-.42,.34])for(const v of [-.42,.34])box(x+u,y+v,.05,x+u+.08,y+v+.08,z-.18,C.black);
+        for(const v of [-.42,.34]){box(x-.4,y+v,z*.33,x+.4,y+v+.06,z*.33+.06,C.black);box(x+v,y-.4,z*.33,x+v+.06,y+.4,z*.33+.06,C.black);}
+        if(back){const [dx,dy]=back,a=x+dx*.5,b2=y+dy*.5,w=dx?.06:.5,d=dx?.5:.06;box(a-w,b2-d,z+.55,a+w,b2+d,z+1.15,C.oak);for(const e of [-1,1]){const px=dx?a:a+e*.4,py=dx?b2+e*.4:b2;box(px-.04,py-.04,z-.1,px+.04,py+.04,z+.6,C.black);}}
+        shade(centered(x,y,.9,.9),.3,.3);};
+      if(sb){   // snack bar: cabinets with black pulls, sink, under-counter fridge, two oak shelves
         const [x0,y0,x1,y1]=sb.rect,f=x1;
         box(x0,y0,.35,f-.08,y1,sb.h-.12,C.cabinet);box(x0,y0,.04,f-.3,y1,.35,C.black);box(x0,y0-.06,sb.h-.12,f+.06,y1+.06,sb.h,C.counterTop);
         box(x0,y0-.06,sb.h,x0+.06,y1+.06,sb.h+.5,C.stone);
@@ -349,13 +358,48 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         for(let i=0;i<5;i++)cyl(x0+.42,y0+.45+i*.5,4.8,4.8+(i%2?.35:.5),.13,i%3?C.porcelain:C.cushion,10);for(let i=0;i<4;i++)cyl(x0+.42,y0+.5+i*.72,6,6.18+(i%2)*.25,.24,i%2?C.cabinet:C.porcelain,12);
         shade(sb.rect,.4,.35);
       }
-      {   // the bar's other leg: from the wall to the first oak-wrapped post, stools on the play side
+      if(bar){   // the bar's other leg: from the wall to the first oak-wrapped post, stools on the play side
         const [x0,y0,x1,y1]=bar.rect,h=D.wraps.size/2+.04,a=x0,b2=D.wraps.list[0][0]-h;
         box(a,y0+.75,.05,b2,y1-.1,bar.h-.14,C.counter);for(let x=a+.35;x<b2-.1;x+=.5)box(x,y0+.735,.2,x+.03,y0+.75,bar.h-.3,C.grout);
         box(x0,y0,bar.h-.14,x1,y1,bar.h,C.counterTop);box(b2,y0+.3,.05,x1-.08,y1-.1,bar.h-.14,C.oakDark);
         shade([x0,y0+.5,x1,y1],.4,.35);
-        for(const [x,y] of bar.stools){soft(x-.55,y-.55,1.95,x+.55,y+.55,2.15,C.oak,.08);for(const u of [-.42,.34])for(const v of [-.42,.34])box(x+u,y+v,.05,x+u+.08,y+v+.08,1.97,C.black);
-          for(const v of [-.42,.34]){box(x-.4,y+v,.7,x+.4,y+v+.06,.76,C.black);box(x+v,y-.4,.7,x+v+.06,y+.4,.76,C.black);}shade(centered(x,y,.9,.9),.3,.3);}
+        for(const [x,y] of bar.stools)stool(x,y,2.15);
+      }
+      if(D.island){   // the bar between the two posts: cabinets to the north, knee space and stools to the south
+        const {rect:[x0,y0,x1,y1],body:[b0,b1],h,stools}=D.island;
+        box(x0,b0,.3,x1,b1,h-.16,C.cabinet);box(x0,b0+.2,.04,x1,b1-.05,.3,C.black);box(x0,y0,h-.16,x1,y1,h,C.counterTop);
+        for(let x=x0+.1;x<x1-.15;x+=.42)box(x,b1,.1,x+.34,b1+.05,h-.2,C.oakDark);                                     // slatted front under the overhang
+        box(x0,b1+.35,.62,x1,b1+.42,.69,C.steel);for(const x of [x0+.5,(x0+x1)/2,x1-.5])box(x-.03,b1+.05,.62,x+.03,b1+.42,.69,C.steel);   // foot rail
+        for(const x of [x0+.9,(x0+x1)/2,x1-.9])box(x-.05,b1+.05,h-.5,x+.05,y1-.2,h-.16,C.black);
+        const n=4,w=(x1-x0-.1)/n;for(let i=0;i<n;i++){const a=x0+.05+i*w;box(a+.03,b0-.05,.36,a+w-.03,b0,h-.22,C.cabinet);box(a+w/2-.35,b0-.11,h-.62,a+w/2+.35,b0-.05,h-.56,C.black);box(a+.05,b0-.055,h-.95,a+w-.05,b0-.045,h-.93,C.black);}
+        shade([x0,b0,x1,b1],.45,.4);for(const [x,y] of stools)stool(x,y,2.55,[0,1]);
+        for(const [x,y,c] of [[22.6,13.6,'porcelain'],[23,13.8,'porcelain'],[29.1,13.6,'popcorn']])cyl(x,y,h,h+.42,.13,C[c],10);
+      }
+      if(D.backBar){  // sink, glass-front fridge and popcorn machine along the recess, oak shelves over them
+        const {rect:[x0,y0,x1,y1],h,sink,fridge:[f0,f1],popcorn:px}=D.backBar;
+        box(x0,y0+.08,.35,x1,y1,h-.12,C.cabinet);box(x0,y0+.3,.04,x1,y1,.35,C.black);box(x0,y0-.05,h-.12,x1,y1,h,C.counter);box(x0,y1-.05,h,x1,y1,h+1.5,C.stone);
+        const ds=[x0+.05,x0+2.05,x0+4.05,x0+6.05,f0-.02];for(let i=0;i<ds.length-1;i++){const a=ds[i],b2=ds[i+1];if(b2-a>.5){box(a+.03,y0+.02,.42,b2-.03,y0+.08,h-.2,C.cabinet);box(b2-.22,y0-.04,1.7,b2-.16,y0+.02,2.4,C.black);}}
+        box(f1+.05,y0+.02,.42,x1-.05,y0+.08,h-.2,C.cabinet);box(x1-.3,y0-.04,1.7,x1-.24,y0+.02,2.4,C.black);
+        box(f0,y0,.4,f1,y0+.08,h-.2,C.fridge);box(f0+.13,y0-.01,.55,f1-.13,y0,h-.45,C.glass);box(f0+.1,y0-.08,h-.38,f1-.1,y0-.02,h-.32,C.steel);
+        box(sink-.75,y0+.45,h-.01,sink+.75,y1-.5,h+.012,C.sink);box(sink-.65,y0+.55,h+.012,sink+.65,y1-.6,h+.016,'#62676b');cyl(sink,y1-.3,h,h+1.1,.045,C.black,8);box(sink-.04,y1-.95,h+1.04,sink+.04,y1-.26,h+1.12,C.black);
+        for(const z of [4.9,6.1]){shelfLine([x0+.8,y1-.85,x1-2.6,y1],z,C.oak);for(const x of [x0+1.4,(x0+x1)/2-.9,x1-3.2])box(x,y1-.06,z-.3,x+.06,y1,z,C.black);}
+        for(let i=0;i<13;i++){const x=x0+1.2+i*.62;cyl(x,y1-.42,5,5+(i%3?.38:.52),.13,i%4?C.porcelain:C.cushion,10);if(i%2)cyl(x,y1-.42,6.2,6.42+(i%3)*.18,.22,i%3?C.cabinet:C.porcelain,12);}
+        box(px-.6,y0+.5,h,px+.6,y1-.5,h+.35,C.popcorn);box(px-.55,y0+.55,h+.35,px+.55,y1-.55,h+1.3,'#e9dfc0');box(px-.62,y0+.48,h+1.3,px+.62,y1-.48,h+1.6,C.popcorn);for(const u of [-.58,.52])for(const v of [y0+.52,y1-.58])box(px+u,v,h+.3,px+u+.06,v+.06,h+1.35,C.steel);
+        shade(D.backBar.rect,.4,.35);
+      }
+      if(D.gameTable){
+        const {x,y,r,h,chairs}=D.gameTable;cyl(x,y,h-.14,h,r,C.oak,28);cyl(x,y,.1,h-.14,.16,C.black,10);cyl(x,y,.05,.12,.85,C.black,20);shade(centered(x,y,r*1.6,r*1.6),.35,.6);
+        for(const [a,b2] of chairs)stool(a,b2,1.5,[Math.sign(Math.round(a-x)),Math.sign(Math.round(b2-y))]);
+        for(const [u,v,c] of [[-.6,-.2,0],[-.25,.3,2],[.35,-.35,0],[.6,.35,3],[.1,.05,1]])box(x+u-.13,y+v-.18,h,x+u+.13,y+v+.18,h+.03,C.bins[c]);
+      }
+      if(D.kids){     // play kitchen against the short wall, chalkboard on the stair wall
+        const [a,c0,b2,c1]=D.kids.kitchen,m=(c0+c1)/2;
+        box(a,c0,.06,b2,c1,1.75,C.kitchen);box(a,c0-.03,1.75,b2+.05,c1+.03,1.85,C.oak);box(a,c0,1.85,a+.35,c1,3,C.kitchen);box(a+.35,c0+.1,2.45,a+.65,c1-.1,2.52,C.oak);
+        box(b2,c0+.15,.35,b2+.02,m-.1,1.5,C.fridge);box(b2+.02,c0+.3,1.3,b2+.07,m-.25,1.35,C.steel);for(const y of [m+.1,c1-.85])box(b2,y,.3,b2+.03,y+.72,1.55,C.cushion);
+        for(const [u,v] of [[.6,.45],[.6,1.15]])cyl(a+u+.15,c0+v,1.85,1.87,.25,C.black,14);box(a+.55,m+.35,1.84,b2-.15,c1-.45,1.865,C.sink);shade(D.kids.kitchen,.35,.3);
+        const [u0,u1,z0,z1]=D.kids.board,w=26.42;box(u0-.12,w-.06,z0-.12,u1+.12,w,z1+.12,C.oak);box(u0,w-.08,z0,u1,w-.06,z1,C.board);box(u0,w-.3,z0-.14,u1,w-.06,z0-.06,C.oak);
+        const line=(x0,z,x1,z2,c)=>box(Math.min(x0,x1),w-.09,Math.min(z,z2),Math.max(x0,x1),w-.08,Math.max(z,z2),c);      // a chalk house, sun and grass
+        line(u0+1,z0+.5,u0+1.06,z0+1.8,'#f0ead8');line(u0+2.8,z0+.5,u0+2.86,z0+1.8,'#f0ead8');line(u0+1,z0+1.75,u0+2.86,z0+1.81,'#f0ead8');line(u0+1.7,z0+.5,u0+2.1,z0+1.2,'#c08457');line(u0+4.6,z0+2.4,u0+5.3,z0+3.05,'#e0c46a');line(u0+.5,z0+.42,u1-.5,z0+.5,'#7f9a93');
       }
       if(D.nook){   // building table with a studded board and blocks, poufs, toy cubbies on the return wall
         const {table:[a,c,b2,d],h,stools,shelf,shelfH}=D.nook;
@@ -446,28 +490,28 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     }
     for(const [x,y] of D.lamps)cylAbs(glow.lamps,x,y,baseZ+D.lampHeight-.95,baseZ+D.lampHeight,.5,C.lampShade,18);
     // TV picture (a plain landscape) and the halo of the backlight on the wall behind
-    const t=D.tv,tw=t.inches*.8716/12,th=t.inches*.4903/12,ty=t.wallY-.325,tx0=t.x-tw/2+.05,tx1=t.x+tw/2-.05,tz0=t.bottom+.05,tz1=t.bottom+th-.05;
-    box(tx0,ty-.002,tz0,tx1,ty,tz1,C.screenOff);
+    const t=D.tv,tw=t.inches*.8716/12,th=t.inches*.4903/12,ty=t.wallY-s*.325,tx0=t.x-tw/2+.05,tx1=t.x+tw/2-.05,tz0=t.bottom+.05,tz1=t.bottom+th-.05;
+    box(tx0,ty-.001,tz0,tx1,ty+.001,tz1,C.screenOff);
     {
-      const u=f=>tx1-(tx1-tx0)*f,v=f=>tz0+(tz1-tz0)*f,yy=ty-.01,p=glow.picture,poly=(pts,c)=>{for(let i=1;i<pts.length-1;i++)quad([u(pts[0][0]),yy,v(pts[0][1])],[u(pts[i][0]),yy,v(pts[i][1])],[u(pts[i+1][0]),yy,v(pts[i+1][1])],[u(pts[0][0]),yy,v(pts[0][1])],c,p);};
+      const u=f=>s>0?tx1-(tx1-tx0)*f:tx0+(tx1-tx0)*f,v=f=>tz0+(tz1-tz0)*f,yy=ty-s*.01,p=glow.picture,poly=(pts,c)=>{for(let i=1;i<pts.length-1;i++)quad([u(pts[0][0]),yy,v(pts[0][1])],[u(pts[i][0]),yy,v(pts[i][1])],[u(pts[i+1][0]),yy,v(pts[i+1][1])],[u(pts[0][0]),yy,v(pts[0][1])],c,p);};
       const bands=['#2c3f73','#4a568c','#8a6d9a','#d08f86','#f0b67c'];
       bands.forEach((c,i)=>poly([[0,1-i*.13],[1,1-i*.13],[1,1-(i+1)*.13],[0,1-(i+1)*.13]],c));
       poly([[0,0],[1,0],[1,.36],[0,.36]],'#26344f');
-      const yd=.004,hill=(pts,c,k)=>{for(let i=1;i<pts.length-1;i++)quad([u(pts[0][0]),yy-yd*k,v(pts[0][1])],[u(pts[i][0]),yy-yd*k,v(pts[i][1])],[u(pts[i+1][0]),yy-yd*k,v(pts[i+1][1])],[u(pts[0][0]),yy-yd*k,v(pts[0][1])],c,p);};
+      const yd=s*.004,hill=(pts,c,k)=>{for(let i=1;i<pts.length-1;i++)quad([u(pts[0][0]),yy-yd*k,v(pts[0][1])],[u(pts[i][0]),yy-yd*k,v(pts[i][1])],[u(pts[i+1][0]),yy-yd*k,v(pts[i+1][1])],[u(pts[0][0]),yy-yd*k,v(pts[0][1])],c,p);};
       hill([[.02,.34],[.3,.72],[.58,.34]],'#5a4f78',1);hill([[.4,.34],[.7,.64],[.99,.34]],'#47426b',2);hill([[0,.3],[1,.34],[1,.24],[0,.2]],'#1c2a3d',3);
     }
     const halo={pos:[],col:[]},haloColor=new T.Color(S.light.back.color);
     {
       const e=1.25,X=[t.x-tw/2-e,t.x-tw/2+.1,t.x+tw/2-.1,t.x+tw/2+e],Z=[t.bottom-e*.8,t.bottom+.1,t.bottom+th-.1,t.bottom+th+e*.9];
-      for(let a=0;a<3;a++)for(let c=0;c<3;c++){const q=[[a,c],[a,c+1],[a+1,c+1],[a+1,c]];for(const n of a===c?[0,1,2,0,2,3]:[1,2,3,1,3,0]){const [i,j]=q[n];halo.pos.push(...P(X[i],t.wallY-.02,baseZ+Z[j]));halo.col.push(haloColor.r,haloColor.g,haloColor.b,i>0&&i<3&&j>0&&j<3?.5:0);}}
+      for(let a=0;a<3;a++)for(let c=0;c<3;c++){const q=[[a,c],[a,c+1],[a+1,c+1],[a+1,c]];for(const n of a===c?[0,1,2,0,2,3]:[1,2,3,1,3,0]){const [i,j]=q[n];halo.pos.push(...P(X[i],t.wallY-s*.02,baseZ+Z[j]));halo.col.push(haloColor.r,haloColor.g,haloColor.b,i>0&&i<3&&j>0&&j<3?.5:0);}}
     }
 
-    part.sh=sh;part.halo=halo;part.screen={x:t.x,y:t.wallY,w:tw,h:th,z:t.bottom};
+    part.sh=sh;part.halo=halo;part.screen={x:t.x,y:t.wallY,s,w:tw,h:th,z:t.bottom};
     return part;
     }
-    const light=make('light'),full=make('full');
-    // the flat black joists, ducts and beams are the same in both designs
-    for(const q of [light,full])for(const k of ['pos','nor','col'])for(const v of ctx.batches.ceiling[k])q.ceiling[k].push(v);
+    const parts=Object.keys(S.designs).map(make);
+    // the flat black joists, ducts and beams are the same in every design
+    for(const q of parts)for(const k of ['pos','nor','col'])for(const v of ctx.batches.ceiling[k])q.ceiling[k].push(v);
 
     // --- walls: foil-faced foam between the floor and the top of the foundation, 4 ft panels with taped seams.
     // The plan's 2 in foam is on the wall either way, so it is part of the shared shell ("As built" shows it too).
@@ -494,7 +538,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       if(f.e[0]*g.e[1]-f.e[1]*g.e[0]>0)return;
       const t=plan.wallT+plan.foamT,[x,y]=f.b,x2=x+(f.inward[0]+g.inward[0])*t,y2=y+(f.inward[1]+g.inward[1])*t,r=[Math.min(x,x2),Math.min(y,y2),Math.max(x,x2),Math.max(y,y2)];
       boxAbs(shared,r[0],r[1],baseZ,r[2],r[3],ceil,{all:C.foil,t:C.concrete});
-      for(const [q,c] of [[ctx.ceilingAsBuilt,'joist'],[light.ceiling,C.ceiling],[full.ceiling,C.ceiling]])boxAbs(q,r[0],r[1],ceil,r[2],r[3],-.06,c);
+      for(const [q,c] of [[ctx.ceilingAsBuilt,'joist'],...parts.map(p=>[p.ceiling,C.ceiling])])boxAbs(q,r[0],r[1],ceil,r[2],r[3],-.06,c);
       const h=S.foam.tape,q=.012;   // a tape wrapped round the edge
       const ex=x2,ey=y2,sx=Math.sign(x-x2),sy=Math.sign(y-y2);
       boxAbs(shared,Math.min(ex-sx*q,ex+sx*h),Math.min(ey-sy*q,ey+sy*h),baseZ,Math.max(ex-sx*q,ex+sx*h),Math.max(ey-sy*q,ey+sy*h),ceil,C.tape);
@@ -508,7 +552,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     const mats={fixtures:newLampMaterial(),bulbs:newLampMaterial(),lamps:newLampMaterial(),picture:newLampMaterial()};
     add(ctx.batches.shell,lit,g.shell);add(ctx.batches.ceilingAsBuilt,lit,g.ceilingAsBuilt);add(ctx.batches.roomAsBuilt,lit,g.roomAsBuilt);add(ctx.batches.unfinished,lit,g.unfinished);
     add(glow0.bulbs,mats.bulbs,g.ceilingAsBuilt);
-    for(const p of [light,full]){
+    for(const p of parts){
       const c=g[p.key+'Ceiling']=new T.Group(),r=g[p.key]=new T.Group();
       add(p.ceiling,lit,c);add(p.room,lit,r);add(p.glow.fixtures,mats.fixtures,c);add(p.glow.bulbs,mats.bulbs,c);add(p.glow.lamps,mats.lamps,r);
       const pane=add(p.glass,ctx.glassMaterial,r);if(pane)pane.renderOrder=2;
@@ -521,23 +565,23 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     const flip=()=>{if(design())set('basement:light',movie()?'play':'movie');else set('basement:bulbs',!lightsOn());HI.sfx.click();redraw();};
     fixtures.forEach((f,i)=>HI?.register({id:'basement-light:'+(i+1),label:'Basement lights',x:f.x,y:f.y,z:baseZ+f.z-.1,reach:9,cone:30,
       text:()=>lightsOn()?(design()?'Movie mode: lights off':'Turn off basement lights'):'Turn on basement lights',use:flip}));
-    HI?.register({id:'basement-tv',label:'TV',x:light.screen.x,y:light.screen.y-.3,z:baseZ+light.screen.z+light.screen.h/2,reach:16,cone:16,text:()=>!design()?'':movie()?'Turn off TV, lights on':'Movie mode: turn on TV',use:flip});
-    for(const p of [light,full])for(const q of p.D.doors){
+    for(const p of parts)HI?.register({id:'basement-tv'+(p.key==='light'?'':'-'+p.key),label:'TV',x:p.screen.x,y:p.screen.y-.3*p.screen.s,z:baseZ+p.screen.z+p.screen.h/2,reach:16,cone:16,text:()=>design()!==p.D?'':movie()?'Turn off TV, lights on':'Movie mode: turn on TV',use:flip});
+    for(const p of parts)for(const q of p.D.doors){
       const s=doorSpan(q).r;
-      HI?.register({id:'basement-'+q.id,label:q.label,x:(s[0]+s[2])/2,y:(s[1]+s[3])/2,z:baseZ+3.6,reach:5.5,cone:32,text:()=>design()!==p.D?'':(doorOpen(q)?'Close ':'Open ')+q.label,
+      HI?.register({id:'basement-'+(p.key==='bar'?'bar-':'')+q.id,label:q.label,x:(s[0]+s[2])/2,y:(s[1]+s[3])/2,z:baseZ+3.6,reach:5.5,cone:32,text:()=>design()!==p.D?'':(doorOpen(q)?'Close ':'Open ')+q.label,
         use(){set('basement:door:'+q.id,!doorOpen(q));HouseInterior.refreshSolids();HI.sfx.thunk();redraw();}});
     }
 
     const where=(x,y,z)=>[x,z,y];
     function applyLight(daylight){
-      const L=S.light,play=lightsOn(),mv=movie(),D=design(),p=D?(D===light.D?light:full):null,list=[],c=(hex,k)=>new T.Color(hex).multiplyScalar(k);
+      const L=S.light,play=lightsOn(),mv=movie(),D=design(),p=parts.find(q=>q.D===D)||null,list=[],c=(hex,k)=>new T.Color(hex).multiplyScalar(k);
       const rooms=D?.rooms||[];uniforms.bdRooms.value=rooms.length;rooms.forEach((r,i)=>{uniforms.bdR.value[i].set(r[0],r[1],r[2],r[3]);uniforms.bdRi.value[i]=(r[4]??i)+1;});
       if(play)for(const s of p?p.spots:fixtures.map(f=>({x:f.x,y:f.y,z:f.z-.45,k:1,zone:0})))list.push([where(s.x,s.y,s.z),L.play.reach,c(D?.lights.color||L.play.color,(D?.lights.power||L.play.power)*s.k),s.zone]);
       if(mv){
         const t=p.screen;
-        for(const [x,y] of D.lamps)list.push([where(x,y+.1,D.lampHeight-.4),L.lamp.reach,c(L.lamp.color,L.lamp.power),0]);
-        for(const f of [-.42,0,.42])list.push([where(t.x+t.w*f,t.y-.45,t.z+t.h*.9),L.back.reach,c(L.back.color,L.back.power),0]);
-        list.push([where(t.x,t.y-2.2,t.z+t.h/2),L.screen.reach,c(L.screen.color,L.screen.power),0]);
+        for(const [x,y] of D.lamps)list.push([where(x,y+.1*t.s,D.lampHeight-.4),L.lamp.reach,c(L.lamp.color,L.lamp.power),0]);
+        for(const f of [-.42,0,.42])list.push([where(t.x+t.w*f,t.y-.45*t.s,t.z+t.h*.9),L.back.reach,c(L.back.color,L.back.power),0]);
+        list.push([where(t.x,t.y-2.2*t.s,t.z+t.h/2),L.screen.reach,c(L.screen.color,L.screen.power),0]);
       }
       if(daylight>.02)for(const w of plan.windows){const inw=w[0]<30?1.6:-1.6;list.push([where(w[0]+inw,(w[1]+w[3])/2,(w[4]+w[5])/2-baseZ),4.5,c('#dfeaf5',L.daylight*daylight*(mv?.45:1)),0]);}
       uniforms.bdCount.value=Math.min(MAX,list.length);
@@ -559,7 +603,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     if(!shown&&state.overview)state.overview=false;
     const m=mode(),over=state.overview,g=B.g;
     g.roomAsBuilt.visible=m==='asbuilt';g.ceilingAsBuilt.visible=m==='asbuilt'&&!over;g.unfinished.visible=!fort();
-    for(const k of ['light','full']){g[k].visible=m===k;g[k+'Ceiling'].visible=m===k&&!over;}
+    for(const k of Object.keys(S.designs)){g[k].visible=m===k;g[k+'Ceiling'].visible=m===k&&!over;}
     // the overview looks down through where the house would be
     if(over)for(const q of [...B.group.children,...B.skinGroup.children])if(!B.keep.has(q)&&q.visible){q.visible=false;state.hidden.add(q);}
     if(!over&&state.hidden.size){for(const q of state.hidden)q.visible=true;state.hidden.clear();}
@@ -575,7 +619,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
   // ------------------------------------------------------------------ the overview camera
   const overview=()=>state.overview&&walkView.active;
   function aim(camera){
-    const tall=H>W,wide=Math.max((tall?62:55)/(W*.94),(47*Math.sin(state.pitch)+9)/(H*.86)),d=wide*focal(),[x,y]=HouseInterior.planToWorld(37.6,tall?8:24.5);
+    const tall=H>W,wide=Math.max((tall?62:55)/(W*.94),(47*Math.sin(state.pitch)+9)/(H*.86)),d=wide*focal(),[x,y]=HouseInterior.planToWorld(37.6,tall?3:24.5);
     const datum=HouseInterior.houseDatum(),z=datum+HouseInterior.levels.basement.z+2;
     const ex=x-d*Math.cos(state.pitch)*Math.sin(Math.PI+state.yaw),ey=y-d*Math.cos(state.pitch)*Math.cos(Math.PI+state.yaw);
     aimed=[ex,ey,z+d*Math.sin(state.pitch)];
@@ -628,7 +672,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         '.bd-panel button[aria-pressed=true]{background:#1f4a3a;color:#fff}.bd-panel .bd-head{display:flex;justify-content:space-between;align-items:center;gap:12px;background:transparent;text-align:left;min-height:26px;padding:0 4px}.bd-views{display:grid;grid-template-columns:1fr 1fr;gap:4px}'+
         '.bd-panel.shut{width:auto}.bd-panel.shut>:not(.bd-head){display:none}.bd-panel [hidden]{display:none}'+
         'body.bd-over #walkCrosshair,body.bd-over #walkStick,body.bd-over #walkActions,body.bd-over #gameCallBike{visibility:hidden}'+
-        '.bd-design button{padding:4px 3px;font-size:12px;min-height:40px}.bd-labels{position:absolute;inset:0;z-index:11;pointer-events:none;overflow:hidden}.bd-labels[hidden]{display:none}'+
+        '.bd-design{display:grid;grid-template-columns:1fr 1fr}.bd-design button{padding:4px 3px;font-size:12px}.bd-labels{position:absolute;inset:0;z-index:11;pointer-events:none;overflow:hidden}.bd-labels[hidden]{display:none}'+
         '.bd-labels div{position:absolute;left:0;top:0;padding:3px 7px;border-radius:8px;background:rgba(255,255,255,.88);color:#1d2a26;font:600 12px/1.2 system-ui,sans-serif;text-align:center;white-space:nowrap}.bd-labels b{display:block;font-weight:700}.bd-labels span{font-weight:500;font-size:11px}'+
         '@media(max-width:520px){.bd-labels div{padding:1px 4px;border-radius:5px;font-size:9px}.bd-labels span{font-size:8.5px}}'+
         '@media(max-width:520px){.bd-panel{left:8px;top:94px;width:196px;padding:6px;font-size:12px}}';

@@ -64,7 +64,7 @@ else
   run inside-great    "hour=13&view=inside:great&graphics=high&t=150"
   run inside-loft     "hour=21&view=inside:loft&graphics=high&t=150"
   run inside-basement "hour=13&view=inside:basement&graphics=high&t=150"
-  # The basement designs (basement-design.js): overview with the ceiling off, views in all three modes, both lighting modes.
+  # The basement designs (basement-design.js): overview with the ceiling off, views in all four modes, both lighting modes.
   run basement-overview "hour=13&view=inside:basement-overview&graphics=high&t=150"
   run basement-movie    "hour=20&view=inside:basement-couch&basement=light,movie&graphics=high&t=150"
   run basement-pingpong "hour=13&view=inside:basement-pingpong&graphics=high&t=150"
@@ -73,6 +73,9 @@ else
   run finished-movie    "hour=20&view=inside:basement-couch&basement=full,movie&graphics=high&t=150"
   run finished-snackbar "hour=13&view=inside:basement-snackbar&basement=full&graphics=high&t=150"
   run finished-stairs   "hour=13&view=inside:basement-stairs&basement=full&graphics=high&t=150"
+  run finished-bar-overview "hour=13&view=inside:basement-overview&basement=bar&graphics=high&t=150"
+  run finished-bar-lounge   "hour=13&view=inside:basement-pingpong&basement=bar&graphics=high&t=150"
+  run finished-bar-movie    "hour=20&view=inside:basement-snackbar&basement=bar,movie&graphics=high&t=150"
   run inside-club-entry "hour=13&view=inside:club-entry&graphics=high&t=150"
   run inside-club-fire  "hour=20&view=inside:club-fire&graphics=high&t=150"
   run inside-traced     "hour=13&view=inside:lot-157@great&graphics=high&t=150"
