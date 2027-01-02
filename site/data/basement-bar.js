@@ -69,7 +69,7 @@ OH_BASEMENT.designs.bar={
   nook:{table:[53.5,18.4,57.3,21],h:1.6,stools:[[52.7,19.7],[58,19.7],[55.4,17.6]],shelf:[59.58,17.4,60.83,25.6],shelfH:2.4},
   kids:{kitchen:[44.12,10.3,45.4,13.9],board:[51.8,58,1.4,5]},
   snackBar:null,bar:null,
-  views:{couch:{at:[23.4,12,22.8,1.2,0.03],seated:true},pingpong:{at:[42.2,17.6,25,5.5,0.1]},stairs:{at:[50.2,29.4,38,27.4,0.05]},snackbar:{at:[28.6,18.5,19.4,20.6,0.1]}},
+  views:{couch:{at:[23.4,12,22.8,1.2,0.03],seated:true},pingpong:{at:[42.2,17.6,25,5.5,0.1]},stairs:{at:[50.2,29.4,38,27.4,0.05]},snackbar:{at:[14.4,15.9,23.6,19.9,0.1]}},
   areas:[[44,9,61,26.54,'Kids\' room'],[13,17.6,25.3,22.6,'Back bar'],[20.5,13.9,31.5,18.3,'Bar'],[13,1,31.5,13.9,'TV lounge'],[31.5,1,43.93,18.5,'Ping pong'],[33.52,20.1,41.2,26.8,'Game table'],[33.52,26.8,42.19,32.8,'Storage room'],[33.52,32.8,42.38,36.85,'Hall'],[13,1,43.93,20.24,'Rec room'],[13,20.24,33.52,36,'Mechanical + storage'],
     [50.28,30.6,61.1,34.3,'Under-stair fort'],[32,36.85,39.17,49,'Full bath'],[39.17,36.85,42.94,49,'Gear wall'],[51.42,34.5,64,49,'Exercise room'],[33.52,20,62,43.2,'Landing zone']],
   notes:{...F.notes,'Kids\' room':'Open to the landing and in view of the bar · egress window kept clear','Bar':'Built between the two posts · flush with them on the TV side · four stools look over the sectional to the TV','Back bar':'Sink, full-height fridge and shelves in a 2½ ft recess · the mechanical room is right behind it',
