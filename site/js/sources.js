@@ -36,7 +36,7 @@ const SRC_FEATURES=[
   ['Lot 251 interior: recessed lights, basement joists, branch ducts and pipes','est','Recessed cans placed as builder standard; basement joist spacing and the small ducts and pipes are typical, not drawn'],
   ['Lot 251 basement, "Lightly finished": zones, flooring, furniture, pads, screen, lamps','illus','A proposed design, not builder scope'],
   ['Lot 251 basement, "Fully finished": partitions, doors, ceilings, bath, snack bar, lights, furniture','illus','A concept, not builder scope and not for construction; room positions from the owner\'s sketch over A-1.00, bath fixtures at the plan\'s rough-in'],
-  ['Lot 251 basement, "Bar + rec": bar, TV lounge, ping pong, kids\' room, back bar, lights, furniture','illus','An alternate concept on the owner\'s idea, not builder scope and not for construction; the south rooms are those of "Fully finished"'],
+  ['Lot 251 basement, "Bar + rec": bar, TV lounge, ping pong, kids\' room, back bar, storage room, exercise room, gear wall, lights, furniture','illus','An alternate concept on the owner\'s idea, not builder scope and not for construction; the bath and the under-stair fort are those of "Fully finished"'],
   ['Lot 251 basement: clear height under the dropped ducts','est','About 8 ft, the owner\'s estimate for the 9 ft pour; the plans leave it to be checked on site'],
   ['Lot 251 interior: furniture, rugs, art and plants','illus','A proposed furnishing plan, not builder scope'],
   ['Traffic and walker volumes and speeds','est','Not counts'],

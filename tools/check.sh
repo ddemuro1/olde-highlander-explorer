@@ -75,6 +75,7 @@ else
   run finished-stairs   "hour=13&view=inside:basement-stairs&basement=full&graphics=high&t=150"
   run finished-bar-overview "hour=13&view=inside:basement-overview&basement=bar&graphics=high&t=150"
   run finished-bar-lounge   "hour=13&view=inside:basement-pingpong&basement=bar&graphics=high&t=150"
+  run finished-bar-stairs   "hour=13&view=inside:basement-stairs&basement=bar&graphics=high&t=150"
   run finished-bar-movie    "hour=20&view=inside:basement-snackbar&basement=bar,movie&graphics=high&t=150"
   run inside-club-entry "hour=13&view=inside:club-entry&graphics=high&t=150"
   run inside-club-fire  "hour=20&view=inside:club-fire&graphics=high&t=150"
