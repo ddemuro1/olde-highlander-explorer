@@ -66,14 +66,15 @@ const BasementDesign=(()=>{
     for(const k of ['bench','snackBar','bar','island','backBar'])if(D[k])add(D[k].rect,D[k].h);
     if(D.backBar?.tall){const q=D.backBar;add([q.tall[0],q.tallY,q.tall[1],q.rect[3]],q.tallH);}
     if(D.booth){const q=D.booth;add(q.seat,q.back);add(q.table,q.tableH);for(const [x,y] of q.chairs)add(centered(x,y,1.3,1.3),2.8);}
-    if(D.drinks){add(D.drinks.fridge,D.drinks.fridgeH);add(D.drinks.rect,D.drinks.h);}
+    if(D.drinks){add(D.drinks.fridge,D.drinks.fridgeH);if(D.drinks.rect)add(D.drinks.rect,D.drinks.h);}
+    if(D.barTable)add(D.barTable.rect,D.barTable.h);
     if(D.storageRoom)add(D.storageRoom.shelves,D.storageRoom.h);
     if(D.niche)add(D.niche.rect,D.niche.h);
     if(D.gym){const q=D.gym;if(q.treadmill)add(q.treadmill,4.5);if(q.bike)add(q.bike,4);add(q.weights,3);add(q.bench,1.5);if(q.ball){const [x,y,r]=q.ball;add([x-r*.8,y-r*.8,x+r*.8,y+r*.8],r*2);}}
     if(D.gear){add(D.gear.wall,D.gear.h);add(D.gear.far,D.gear.h);}
     if(D.kids?.kitchen)add(D.kids.kitchen,3);
     if(D.gameTable){const g=D.gameTable;add(centered(g.x,g.y,g.r*1.7,g.r*1.7),g.h);for(const [x,y] of g.chairs)add(centered(x,y,1.3,1.3),2.8);}
-    for(const [x,y] of [...D.bar?.stools||[],...D.island?.stools||[]])add([x-.4,y-.4,x+.4,y+.4],2);
+    for(const [x,y] of [...D.bar?.stools||[],...D.island?.stools||[],...D.barTable?.stools||[]])add([x-.4,y-.4,x+.4,y+.4],2);
     if(D.nook){add(D.nook.table,D.nook.h);add(D.nook.shelf,D.nook.shelfH);for(const [x,y] of D.nook.stools)add([x-.5,y-.5,x+.5,y+.5],1.1);}
     if(D.bath){add(D.bath.vanity,2.9);const [x,y]=D.bath.toilet;add([x-.7,y-.65,39,y+.65],2.5);}
     if(D.study){add(D.study.desk,2.5);add(D.study.bookcase,6);add(D.study.loveseat,2.6);const [x,y]=D.study.chair;add([x-.6,y-.6,x+.6,y+.6],3);}
@@ -255,7 +256,8 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     const s=north(D)?-1:1,flip=r=>s>0?r:[r[0],-r[3],r[2],-r[1]];
     ((box,cyl,soft,shade,couchRect,consoleRect)=>{
       const t=D.tv,w=t.inches*.8716/12,h=t.inches*.4903/12,x0=t.x-w/2,x1=t.x+w/2,y=s*t.wallY,z0=t.bottom,z1=z0+h;
-      box(t.x-1.2,y-.16,z0+h*.3,t.x+1.2,y,z0+h*.7,C.black);                          // wall mount, across the studs
+      if(t.stand)for(const u of [-1,1])box(t.x+u*w*.32-.06,y-.62,z0-.12,t.x+u*w*.32+.06,y,z0+.03,C.black);       // on its own feet, on the console
+      else box(t.x-1.2,y-.16,z0+h*.3,t.x+1.2,y,z0+h*.7,C.black);                     // wall mount, across the studs
       box(x0,y-.32,z0,x1,y-.16,z1,C.tv);
       const c=D.console,[a0,b0,a1,b1]=consoleRect(D);
       box(a0,b0+.05,.3,a1,b1-.02,c.h,C.console);for(const x of [a0+.15,a1-.3])for(const yy of [b0+.1,b1-.25])box(x,yy,.07,x+.15,yy+.15,.3,C.black);
@@ -425,13 +427,20 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         }
       }
       if(D.drinks){   // no plumbing: a stand-alone fridge, two stock cabinets under a wood top, one shelf on the slats, popcorn
-        const {fridge:[a,c,b2,d],fridgeH:fh,rect:[x0,y0,x1,y1],h,popcorn:px}=D.drinks;
+        const {fridge:[a,c,b2,d],fridgeH:fh,h,popcorn:px}=D.drinks;
         box(a,c+.1,.1,b2,d,fh,C.fridge);for(const [z0,z1] of [[.2,fh*.68],[fh*.7,fh-.03]]){box(a+.02,c,z0,b2-.02,c+.09,z1,C.glass);box(b2-.3,c-.08,z0+(z0<1?1.9:.25),b2-.24,c-.01,z1-.25,C.steel);}shade([a,c,b2,d],.4,.35);
+        if(D.drinks.rect){const [x0,y0,x1,y1]=D.drinks.rect;
         box(x0,y0+.08,.35,x1,y1,h-.12,C.cabinet);box(x0,y0+.3,.04,x1,y1,.35,C.black);box(x0-.05,y0-.05,h-.12,x1+.05,y1,h,C.counterTop);
         const n=4,dw=(x1-x0)/n;for(let i=0;i<n;i++){const u=x0+i*dw;box(u+.03,y0+.02,.42,u+dw-.03,y0+.08,h-.2,C.cabinet);box(u+dw-.01,y0+.01,.42,u+dw+.01,y0+.08,h-.2,C.black);box(u+(i%2?.15:dw-.21),y0-.04,1.7,u+(i%2?.21:dw-.15),y0+.02,2.4,C.black);}
         shelfLine([x0+.1,y1-.8,x1-.1,y1-.05],4.9,C.oak);for(let i=0;i<8;i++)cyl(x0+.6+i*.72,y1-.42,5,5+(i%3?.38:.52),.13,i%4?C.porcelain:C.cushion,10);
         box(px-.6,y0+.4,h,px+.6,y1-.4,h+.35,C.popcorn);box(px-.55,y0+.45,h+.35,px+.55,y1-.45,h+1.2,'#e9dfc0');box(px-.62,y0+.38,h+1.2,px+.62,y1-.38,h+1.5,C.popcorn);
-        shade([x0,y0,x1,y1],.4,.35);
+        shade([x0,y0,x1,y1],.4,.35);}
+      }
+      if(D.barTable){   // a counter-height table behind the couch: wood top on a black frame, stools on the far side
+        const {rect:[x0,y0,x1,y1],h,stools}=D.barTable;box(x0,y0,h-.14,x1,y1,h,C.counterTop);
+        for(const x of [x0+.1,x1-.25]){for(const y of [y0+.1,y1-.25])box(x,y,.05,x+.15,y+.15,h-.14,C.black);box(x,y0+.2,.3,x+.15,y1-.2,.42,C.black);}box(x0+.2,(y0+y1)/2-.06,.3,x1-.2,(y0+y1)/2+.06,.42,C.black);
+        shade([x0,y0,x1,y1],.35,.4);for(const [x,y] of stools)stool(x,y,2.15,[0,1]);
+        for(const [x,y,c] of [[x0+1,y0+.6,'porcelain'],[x0+1.4,y0+.8,'porcelain']])cyl(x,y,h,h+.4,.13,C[c],10);
       }
       if(D.gameTable){
         const {x,y,r,h,chairs}=D.gameTable;cyl(x,y,h-.14,h,r,C.oak,28);cyl(x,y,.1,h-.14,.16,C.black,10);cyl(x,y,.05,.12,.85,C.black,20);shade(centered(x,y,r*1.6,r*1.6),.35,.6);
@@ -537,7 +546,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         box(x0+.55,y0+.25,3.6,x0+.85,y1-.25,4.5,C.fridge);box(x0+.85,y0+.7,3.75,x0+.87,y1-.7,4.35,C.glass);shade([x0,y0,x1,y1],.45,.4);
         }
         if(tv)box(51.61,tv[0],4.3,51.72,tv[1],5.75,C.tv);if(tv)box(51.72,tv[0]+.05,4.35,51.725,tv[1]-.05,5.7,C.screenOff);
-        box(62.1,mirror[0],.9,62.17,mirror[1],7.1,C.black);box(62.09,mirror[0]+.05,.95,62.1,mirror[1]-.05,7.05,C.mirror);
+        if(mirror)box(62.1,mirror[0],.9,62.17,mirror[1],7.1,C.black);if(mirror)box(62.09,mirror[0]+.05,.95,62.1,mirror[1]-.05,7.05,C.mirror);
         for(const y of [c,(c+d)/2-.05,d-.1]){box(a+.1,y,.05,b2-.1,y+.1,.15,C.black);box(b2-.3,y,.05,b2-.15,y+.1,2.7,C.black);}
         for(const [z,u] of [[1,a+.15],[2.1,a+.45]]){box(u,c,z-.08,b2-.15,d,z,C.black);
           for(let i=0;i<Math.floor((d-c-.14)/.57+.01);i++){const y=c+.14+i*.57,r2=(z>2?.13:.17)+i*.012,xm=(u+b2-.15)/2;for(const v of [u+.02,b2-.45])box(v,y,z,v+.26,y+r2*2,z+r2*2,C.iron);box(u+.25,y+r2-.04,z+r2-.04,b2-.4,y+r2+.04,z+r2+.04,C.steel);}}
