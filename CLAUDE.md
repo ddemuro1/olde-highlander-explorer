@@ -211,7 +211,9 @@ estimated items in `site/js/sources.js` when it settles them.
   leans in during a dive and jumps up for a near-team save (`crowdMood`); replays slow down around a dive too (`replay.diveAt`).
 - Table tennis in the Lot 251 basement (prototype): `site/js/table-tennis.js` is the engine (`TableTennis.match`, feet and seconds,
   deterministic given its `random`, no page access); `site/js/table-tennis-game.js` (`TableTennisGame`) draws it and has the
-  controls, sound and loop. F at the table opens it (not in "As built", not in Classic graphics). Modeled on the idea of Rockstar's
+  controls, sound and loop. F at the table opens it (not in "As built", not in Classic graphics), or the
+  Games menu (`startTableTennis()` in `activities.js`: goes to the basement, switches "As built" to the default design);
+  `node tools/table-tennis-menu.js` clicks through that. Modeled on the idea of Rockstar's
   game, with original names and art: four spins on four buttons, hold to charge, the stick aims while holding, the swing meets the
   ball by itself (no release timing, unlike pickleball), and answering a spin with the same one is the strong reply.
   Engine: every shot is solved for a landing spot, spin and flight time (`solve()`, `solveServe()`), then flown by the same

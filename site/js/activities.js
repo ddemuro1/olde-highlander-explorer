@@ -1,7 +1,7 @@
 /* Olde Highlander Explorer: activities.js. Loaded in order by index.html; classic script sharing global scope. */
 // Mini golf lives in minigolf.js; the slide ride rules and looks in slide-ride.js and slide-scene.js.
 let activeActivity=null,activityFrame=0,hillRide=null;
-const activityNames={rally:'Pickleball',putting:'Mini golf',slide:'Blue slide ride'};
+const activityNames={rally:'Pickleball',table:'Table tennis',putting:'Mini golf',slide:'Blue slide ride'};
 const activitySaveKey='fieldplan-activity-bests-v1';
 const savedActivityBests=readActivityBests();
 function readActivityBests(){
@@ -111,6 +111,7 @@ function activityMenu(){
   modal('<div class="game-modal"><h2>Play</h2><button id="passportOpen" class="passport-open"><small>Today\'s challenge'+(daily.done?' · done ✓':'')+
     '</small><strong>'+daily.name+'</strong><span>Open your neighborhood passport</span></button><div class="play-list">'+
     [['rally','Clubhouse courts','Play a singles match or practice drives, dinks, lobs, and slices.'],
+      ['table','Lot 251 basement','Rally at the ping pong table with four spins. Answer a spin with the same one.'],
       ['putting','The Social hillside · Planned','Play nine holes in 3D on the course planned beside the slides.'],
       ['slide','The Social hillside · Planned','Ride the blue slides, jump between lanes, grab thistle tokens and take the carpet back up.']]
       .map(([kind,location,description])=>'<button data-activity="'+kind+'"><small>'+location+'</small><strong>'+
@@ -123,7 +124,32 @@ function activityMenu(){
     if(kind)startActivity(kind,true);
   };
 }
+// Table tennis is played in the Lot 251 basement: go there, give it a table if it has none ("As built"), and open the match.
+function startTableTennis(){
+  if($('graphics').value==='classic'||gpuFailed){
+    $('dialog').close();
+    gameToast('Table tennis needs 3D graphics. Pick Light or higher under Graphics.');
+    return;
+  }
+  stopActivity();
+  $('dialog').close();
+  if(!walkView.active||game.screen!=='explore')gameView('explore');
+  if(walkView.mode==='bike')gameParkBike();
+  game.seat=null;
+  clearWalkInput();
+  if(!layers.house){layers.house=true;walkView.layerSignature=null;}
+  if(BasementDesign.mode()==='asbuilt')BasementDesign.setDesign(BasementDesign.config.defaultMode);
+  HouseInterior.goTo('basement-pingpong');gameHud();
+  // The house is built by the first frame that shows it, which can take a moment on a slow device.
+  const since=performance.now(),from=[...walkView.point];
+  (function tryOpen(){
+    if(game.screen!=='explore'||$('dialog').open||dist(walkView.point,from)>3||TableTennisGame.open())return;
+    if(performance.now()-since>12000){gameToast('The match could not open. Walk up to the table and press F.');return;}
+    draw();setTimeout(tryOpen,120);
+  })();
+}
 function startActivity(kind,travel=false){
+  if(kind==='table'){startTableTennis();return;}
   const spot=playSpots()[kind];
   if(!spot)return;
   passportPlayed(kind);

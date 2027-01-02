@@ -244,7 +244,7 @@ function gameMenu(){
   const sound=explorerAudio.isEnabled()?'On':'Muted';
   modal('<div class="game-modal game-main-menu"><h2>Menu</h2>'+(here?'<p class="menu-where">You’re at '+esc(here)+'</p>':'')+
     '<div class="menu-feature">'+
-      gameMenuItem('gamePlay','games','Play games','Pickleball, mini golf, slides'+(daily?' · '+esc(daily):''),'menu-primary')+
+      gameMenuItem('gamePlay','games','Play games','Pickleball, table tennis, mini golf, slides'+(daily?' · '+esc(daily):''),'menu-primary')+
       gameMenuItem('gameLots','search','Find a lot &amp; tour','Look up any homesite and visit it')+
     '</div>'+
     '<h3>Go somewhere</h3><div class="game-menu-list">'+spots+'</div>'+
