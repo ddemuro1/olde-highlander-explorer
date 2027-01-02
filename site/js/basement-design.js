@@ -43,7 +43,7 @@ const BasementDesign=(()=>{
   // the openings in a partition: doors that lie in it, and its own hole
   function openings(D,w){
     const r=w.rect,alongX=r[2]-r[0]>r[3]-r[1],out=w.hole?[w.hole]:[];
-    for(const q of D.doors||[]){const s=doorSpan(q);if(q.kind!=='gate'&&s.alongX===alongX&&has(r,(s.r[0]+s.r[2])/2,(s.r[1]+s.r[3])/2))out.push({a:s.a,b:s.b,z0:0,z1:q.h});}
+    for(const q of D.doors||[]){const s=doorSpan(q);if(q.kind!=='gate'&&!q.inHole&&s.alongX===alongX&&has(r,(s.r[0]+s.r[2])/2,(s.r[1]+s.r[3])/2))out.push({a:s.a,b:s.b,z0:0,z1:q.h});}
     return {alongX,holes:out.sort((p,q)=>p.a-q.a)};
   }
   // Things that stop a visitor: [x0,y0,x1,y1,z0,z1], z above the basement floor. Empty for "As built".
@@ -139,7 +139,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
     for(const [x,y0] of S.branches)ctx.cylBox(ctx.ceilingAsBuilt,x-.25,y0,ceil+.35,.5,20.7-y0,.5,'#b9bdc0','y',10,true);
     // ---------------------------------------------------------------- one design, in batches of its own
     function make(key){
-    const D=S.designs[key],C={...S.colors,...D.colors},part={key,D,C,ceiling:new Batch(),room:new Batch(),glass:new Batch(),doors:D.doors.map(()=>({shut:new Batch(),open:new Batch()})),spots:[],
+    const D=S.designs[key],C={...S.colors,...D.colors},part={key,D,C,ceiling:new Batch(),room:new Batch(),glass:new Batch(),doors:D.doors.map(()=>({shut:new Batch(),open:new Batch(),shutGlass:new Batch(),openGlass:new Batch()})),spots:[],
       glow:{fixtures:new Batch(),bulbs:new Batch(),lamps:new Batch(),picture:new Batch()}};
     const room=part.room,b=part,glow=part.glow,finished=!!D.walls;
     const box=(x0,y0,z0,x1,y1,z1,c,t=room)=>boxAbs(t,x0,y0,baseZ+z0,x1,y1,baseZ+z1,c);
@@ -164,7 +164,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       }
     }
 
-    for(const p of S.pipes)rodAbs(part.ceiling,[p.from[0],p.from[1],baseZ+p.from[2]],[p.to[0],p.to[1],baseZ+p.to[2]],p.th,C.ceiling);
+    if(!D.hidePipes)for(const p of S.pipes)rodAbs(part.ceiling,[p.from[0],p.from[1],baseZ+p.from[2]],[p.to[0],p.to[1],baseZ+p.to[2]],p.th,C.ceiling);
     for(const [x,y0] of S.branches)ctx.cylBox(part.ceiling,x-.25,y0,ceil+.35,.5,20.7-y0,.5,C.ceiling,'y',10,true);
 
     // --- posts: pads, oak wraps, the rest painted black
@@ -227,14 +227,23 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       }
       const cz=H-.09;                                  // just under the framing
       for(const r of D.ceilings)box(r[0],r[1],cz,r[2],r[3],H,C.drywallCeiling,part.ceiling);
-      const f=D.soffit,z=S.ductClear-f.drop;box(...f.rect.slice(0,2),z,...f.rect.slice(2),H,C.drywallCeiling,part.ceiling);
-      box(f.rect[0]-.05,14.5,cz-.02,f.rect[0],f.rect[3],H+1.1,C.trim,part.ceiling);                 // the drywall's edge where the TV room is open
-      box(f.rect[0]-.05,f.rect[1],z-.02,f.rect[0],f.rect[3],H,C.trim,part.ceiling);
+      if(D.soffits)for(const r of D.soffits)box(r[0],r[1],D.soffitZ,r[2],r[3],H,C.drywallCeiling,part.ceiling);
+      else{
+        const f=D.soffit,z=S.ductClear-f.drop;box(...f.rect.slice(0,2),z,...f.rect.slice(2),H,C.drywallCeiling,part.ceiling);
+        box(f.rect[0]-.05,14.5,cz-.02,f.rect[0],f.rect[3],H+1.1,C.trim,part.ceiling);                 // the drywall's edge where the TV room is open
+        box(f.rect[0]-.05,f.rect[1],z-.02,f.rect[0],f.rect[3],H,C.trim,part.ceiling);
+      }
     }
     D.doors.forEach((q,i)=>{
       if(q.kind==='gate')return;
-      for(const [dir,batch] of [[q.shut,part.doors[i].shut],[q.open,part.doors[i].open]]){
-        const r=leaf(q,dir),ax=!!dir[0];box(r[0],r[1],.07,r[2],r[3],q.h-.03,C.door,batch);
+      for(const [dir,batch,pane] of [[q.shut,part.doors[i].shut,part.doors[i].shutGlass],[q.open,part.doors[i].open,part.doors[i].openGlass]]){
+        const r=leaf(q,dir),ax=!!dir[0];
+        if(q.glass){           // black frame round one clear pane, a bar handle on both faces
+          const [hx,hy]=q.hinge,sg=dir[0]+dir[1],part2=(u0,u1,v,z0,z1,c,to)=>{const a=Math.min(sg*u0,sg*u1),b2=Math.max(sg*u0,sg*u1);ax?box(hx+a,hy-v,z0,hx+b2,hy+v,z1,c,to):box(hx-v,hy+a,z0,hx+v,hy+b2,z1,c,to);};
+          part2(0,.3,.07,.07,q.h-.03,C.black,batch);part2(q.w-.3,q.w,.07,.07,q.h-.03,C.black,batch);part2(.3,q.w-.3,.07,.07,.5,C.black,batch);part2(.3,q.w-.3,.07,q.h-.35,q.h-.03,C.black,batch);
+          part2(.3,q.w-.3,.015,.5,q.h-.35,'#dfe9ea',pane);part2(q.w-.2,q.w-.12,.17,2.7,4.1,C.steel,batch);continue;
+        }
+        box(r[0],r[1],.07,r[2],r[3],q.h-.03,C.door,batch);
         // two recessed-look panels and a black lever on both faces, away from the hinge
         const [hx,hy]=q.hinge,at=(u,v,w,h2,z0,z1,c)=>{const a=dir[0]+dir[1]>0?u:-u-w;ax?box(hx+a,hy+v,z0,hx+a+w,hy+v+h2,z1,c,batch):box(hx+v,hy+a,z0,hx+v+h2,hy+a+w,z1,c,batch);};
         for(const v of [-.085,.07]){for(const [z0,z1] of [[.5,2.9],[3.5,q.h-.5]])at(.4,v,q.w-.8,.015,z0,z1,C.trim);at(q.w-.55,v<0?-.16:.07,.4,.09,3.05,3.13,C.black);at(q.w-.26,v<0?-.1:.07,.14,.03,2.98,3.2,C.black);}
@@ -391,12 +400,12 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         for(const [x,y,c] of [[22.6,.6,'porcelain'],[23,.8,'porcelain'],[29.1,.6,'popcorn']])cyl(x,y0+y,h,h+.42,.13,C[c],10);
       }
       if(D.backBar){  // sink, popcorn machine and a full-height fridge along the recess, oak shelves over them
-        const {rect:[x0,y0,X1,y1],h,sink,tall:[f0,f1],tallY:fy,tallH:fh,popcorn:px}=D.backBar,x1=f0-.05;
+        const {rect:[X0,y0,X1,y1],h,sink,tall:[f0,f1],tallY:fy,tallH:fh,popcorn:px}=D.backBar,west=f0-X0<1,x0=west?f1+.05:X0,x1=west?X1:f0-.05;   // the fridge stands at either end
         box(x0,y0+.08,.35,x1,y1,h-.12,C.cabinet);box(x0,y0+.3,.04,x1,y1,.35,C.black);box(x0,y0-.05,h-.12,x1,y1,h,C.counter);box(x0,y1-.05,h,x1,y1,h+1.5,C.stone);
         const n=4,dw=(x1-x0-.1)/n;for(let i=0;i<n;i++){const a=x0+.05+i*dw,b2=a+dw;box(a+.03,y0+.02,.42,b2-.03,y0+.08,h-.2,C.cabinet);box(a+dw/2-.01,y0+.01,.42,a+dw/2+.01,y0+.02,h-.2,C.black);for(const u of [-.16,.1])box(a+dw/2+u,y0-.04,1.7,a+dw/2+u+.06,y0+.02,2.4,C.black);}
         box(f0,fy+.12,.08,f1,y1,fh,C.fridge);box(f0+.02,fy,.25,f1-.02,fy+.1,2.05,C.glass);const fm=(f0+f1)/2;box(f0+.02,fy,2.1,fm-.015,fy+.1,fh-.02,C.glass);box(fm+.015,fy,2.1,f1-.02,fy+.1,fh-.02,C.glass);   // drawer and two doors
         for(const u of [-.16,.1])box(fm+u,fy-.1,2.7,fm+u+.06,fy-.02,4.7,C.steel);box(f0+.5,fy-.1,1.75,f1-.5,fy-.02,1.81,C.steel);shade([f0,fy,f1,y1],.4,.35);
-        box(f0-.05,fy+.3,.05,f0,y1,7.5,C.oak);box(f0,fy+.3,6.15,X1,y1,7.5,C.cabinet);box(fm-.01,fy+.29,6.2,fm+.01,fy+.3,7.45,C.black);      // side panel and a cabinet over it
+        west?box(f1,fy+.3,.05,f1+.05,y1,7.5,C.oak):box(f0-.05,fy+.3,.05,f0,y1,7.5,C.oak);box(west?X0:f0,fy+.3,6.15,west?f1:X1,y1,7.5,C.cabinet);box(fm-.01,fy+.29,6.2,fm+.01,fy+.3,7.45,C.black);      // side panel and a cabinet over it
         box(sink-.75,y0+.45,h-.01,sink+.75,y1-.5,h+.012,C.sink);box(sink-.65,y0+.55,h+.012,sink+.65,y1-.6,h+.016,'#62676b');cyl(sink,y1-.3,h,h+1.1,.045,C.black,8);box(sink-.04,y1-.95,h+1.04,sink+.04,y1-.26,h+1.12,C.black);
         for(const z of [4.9,6.1]){shelfLine([x0+.5,y1-.85,x1-.5,y1],z,C.oak);for(const x of [x0+1.1,(x0+x1)/2,x1-1.1])box(x,y1-.06,z-.3,x+.06,y1,z,C.black);}
         for(let i=0;i<12;i++){const x=x0+.9+i*.64;cyl(x,y1-.42,5,5+(i%3?.38:.52),.13,i%4?C.porcelain:C.cushion,10);if(i%2)cyl(x,y1-.42,6.2,6.42+(i%3)*.18,.22,i%3?C.cabinet:C.porcelain,12);}
@@ -502,17 +511,12 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         for(let i=0;i<3;i++){const x=kx-.9+i*.6;cyl(x,ky,.05,.5+i*.05,.2+i*.02,[C.foamC,C.cushion,C.cabinet][i],12);box(x-.14,ky-.04,.5+i*.05,x-.09,ky+.04,.78+i*.05,C.iron);box(x+.09,ky-.04,.5+i*.05,x+.14,ky+.04,.78+i*.05,C.iron);box(x-.14,ky-.04,.74+i*.05,x+.14,ky+.04,.8+i*.05,C.iron);}
         ctx.ball(room,bx,by,baseZ+.05+br,br,C.foamB);shade(centered(bx,by,br,br),.35,br*.6);
       }
-      if(D.gear){     // light cabinets under an oak top, open shelves with towels, mats and small weights; deep shelves with totes in the far end
-        const {wall:[x0,y0,x1,y1],h,base,far:[a,c,b2,d]}=D.gear,n=3,w=(y1-y0)/n,sx=x0+1;
-        box(x0,y0+.02,.3,x1-.05,y1-.02,base-.12,C.cabinetLight);box(x0,y0+.05,.05,x1-.2,y1-.05,.3,C.black);box(x0,y0,base-.12,x1,y1,base,C.oak);box(x0,y0,base,x0+.03,y1,h,C.accent);
-        for(let i=0;i<n;i++){const m=y0+(i+.5)*w;box(x1-.05,m-.01,.34,x1-.04,m+.01,base-.16,C.grout);box(x1-.05,m-w/2-.01,.34,x1-.04,m-w/2+.01,base-.16,C.grout);for(const u of [-.17,.12])box(x1-.05,m+u,1.5,x1+.03,m+u+.05,2.2,C.black);}
-        for(let i=0;i<=n;i++){const y=Math.min(y0+i*w,y1-.08);box(x0,y,base,sx,y+.08,h,C.oak);}
-        for(const z of [4.3,5.7,h-.08])box(x0,y0,z,sx,y1,z+.08,C.oak);
-        const roll=(y,z,q)=>ctx.cylBox(room,x0+.12,y-.2,baseZ+z,.8,.4,.4,q,'x',10,true);
-        [[0,base],[0,4.38],[1,4.38],[2,5.78]].forEach(([i,z],k)=>{for(let j=0;j<4;j++)roll(y0+i*w+.34+j*.48,z,[C.porcelain,C.cushion,C.foamB][(j+k)%3]);});
-        for(const [i,z,q] of [[1,5.78,2],[0,5.78,1],[2,4.38,0]])for(const u of [.18,1.18])box(x0+.1,y0+i*w+u,z,sx-.05,y0+i*w+u+.85,z+.8,C.bins[(q+(u>1?2:0))%C.bins.length]);
-        for(let j=0;j<4;j++){const y=y0+w+.4+j*.42;ctx.cylBox(room,x0+.3,y-.12,baseZ+base,.5,.25,.25,C.iron,'x',8,true);}
-        for(const [u,q] of [[.4,C.mat],[.95,C.foamC]])ctx.cylBox(room,x0+.3,y0+2*w+u,baseZ+base,.45,.45,1.25,q,'z',12,true);
+      if(D.gear){     // five plain boards on black uprights with towels and bins; deeper shelves with totes in the far end
+        const {wall:[x0,y0,x1,y1],h,far:[a,c,b2,d]}=D.gear,w=(y1-y0)/3;
+        for(let i=0;i<=3;i++)for(const x of [x0,x1-.08]){const y=Math.min(y0+i*w,y1-.08);box(x,y,.05,x+.08,y+.08,h,C.black);}
+        for(let k=0;k<5;k++){const z=.3+k*1.45;box(x0,y0,z,x1,y1,z+.07,C.wood);
+          for(let i=0;i<3;i++)if((i+k)%3===0)for(let j=0;j<4;j++)ctx.cylBox(room,x0+.2,y0+i*w+.2+j*.47,baseZ+z+.07,1,.42,.42,[C.porcelain,C.cushion,C.foamB][(j+k)%3],'x',10,true);
+            else if((i+k*2)%5)for(const u of [.16,1.12])box(x0+.1,y0+i*w+u,z+.07,x1-.05,y0+i*w+u+.86,z+.85,C.totes[(i+k*2+(u>1?1:0))%C.totes.length]);}
         shade([x0,y0,x1,y1],.4,.35);
         for(const x of [a,b2-.08])for(const y of [c,d-.08])box(x,y,.05,x+.08,y+.08,h-.4,C.black);
         for(let k=0;k<4;k++){const z=.25+k*1.75;box(a,c,z,b2,d,z+.07,C.wood);if(k<3)for(const u of [0,1])box(a+.15+u*1.6,c+.1,z+.07,a+1.6+u*1.6,d-.15,z+1.2+(k+u)%2*.2,C.totes[(k*2+u)%C.totes.length]);}
@@ -557,7 +561,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       if(disc||bulb)part.spots.push({x:f.x,y:f.y,z:f.z-.45,k:disc?1:L.bulbPower||.6,zone:zoneOf(f.x,f.y)});
     }
     if(finished){
-      const sz=S.ductClear-D.soffit.drop,top=(x,y)=>has(D.soffit.rect,x,y)?sz:H-.09;
+      const sz=D.soffits?D.soffitZ:S.ductClear-D.soffit.drop,low=D.soffits||[D.soffit.rect],top=(x,y)=>low.some(r=>has(r,x,y))?sz:H-.09;
       for(const [x,y] of L.cans){const z=top(x,y);cyl(x,y,z-.03,z,.3,C.trim,18,part.ceiling);cylAbs(glow.fixtures,x,y,baseZ+z-.045,baseZ+z-.03,.22,'#fff6e6',16);}
       for(const [x0,y0,x1,y1] of L.tracks){
         box(x0,y0-.06,H-.14,x1,y1+.06,H,C.black,part.ceiling);
@@ -638,7 +642,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       add(p.ceiling,lit,c);add(p.room,lit,r);add(p.glow.fixtures,mats.fixtures,c);add(p.glow.bulbs,mats.bulbs,c);add(p.glow.lamps,mats.lamps,r);
       const pane=add(p.glass,ctx.glassMaterial,r);if(pane)pane.renderOrder=2;
       p.picture=add(p.glow.picture,mats.picture,r);alphaMesh(p.sh,{},r);p.haloMesh=alphaMesh(p.halo,{blending:T.AdditiveBlending},r);
-      p.doorMeshes=p.doors.map(d=>({shut:add(d.shut,lit,r),open:add(d.open,lit,r)}));
+      p.doorMeshes=p.doors.map(d=>{const q={shut:add(d.shut,lit,r),open:add(d.open,lit,r)};for(const k of ['shut','open']){const m=add(d[k+'Glass'],ctx.glassMaterial,q[k]);if(m)m.renderOrder=2;}return q;});
       p.meshes=[c,r];
     }
     for(const q of Object.values(g))group.add(q);
@@ -648,6 +652,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       text:()=>lightsOn()?(design()?'Movie mode: lights off':'Turn off basement lights'):'Turn on basement lights',use:flip}));
     for(const p of parts)HI?.register({id:'basement-tv'+(p.key==='light'?'':'-'+p.key),label:'TV',x:p.screen.x,y:p.screen.y-.3*p.screen.s,z:baseZ+p.screen.z+p.screen.h/2,reach:16,cone:16,text:()=>design()!==p.D?'':movie()?'Turn off TV, lights on':'Movie mode: turn on TV',use:flip});
     for(const p of parts)for(const q of p.D.doors){
+      if(q.pair)continue;                                // the other leaf works it
       const s=doorSpan(q).r;
       HI?.register({id:'basement-'+(p.key==='bar'?'bar-':'')+q.id,label:q.label,x:(s[0]+s[2])/2,y:(s[1]+s[3])/2,z:baseZ+3.6,reach:5.5,cone:32,text:()=>design()!==p.D?'':(doorOpen(q)?'Close ':'Open ')+q.label,
         use(){set('basement:door:'+q.id,!doorOpen(q));HouseInterior.refreshSolids();HI.sfx.thunk();redraw();}});
