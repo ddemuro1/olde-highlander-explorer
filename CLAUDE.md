@@ -83,7 +83,7 @@ estimated items in `site/js/sources.js` when it settles them.
   is `site/js/interior-model-birchwood.js`; keep plan-specific numbers there, never in the renderer.
 - The Lot 251 basement has three designs on top of the plan's shell: "As built" / "Lightly finished" (default) / "Fully finished" / "Bar + rec", "Play" / "Movie",
   and five views plus room labels, in a panel shown only in the basement. Each design has its own config (walls, furniture, materials, lights, labels):
-  `site/data/basement-light.js` (the bar layout without framing, drywall or plumbing: its `walls` are free-standing 7 ft panels, `screen.style:'rail'` is a low baby-gate rail), `basement-finished.js` and `basement-bar.js` (the alternate finished layout; it takes the bath, fort, colors and lining from
+  `site/data/basement-light.js` (the bar layout without framing, drywall or plumbing: its `walls` are plain painted panels, `screen.style:'rail'` is a low baby-gate rail), `basement-finished.js` and `basement-bar.js` (the alternate finished layout; it takes the bath, fort, colors and lining from
   `basement-finished.js`, so a change there shows in both); its storage room, booth, cabinet niche, exercise room, gear closet and drywall ceilings are its own: `storageRoom`, `booth`, `niche`, `gym`, `gear`, `soffits`; what they share (cameras, light levels, the estimated 8 ft duct height `ductClear`, pipes)
   is in `basement-shared.js`. `site/js/basement-design.js` (`BasementDesign`) draws them, one pair of groups (room, ceiling) per design. Plan walls, columns,
   windows, ducts, mechanicals and ceiling-light positions stay in `interior-birchwood-levels.js`; plan x = basement x + 12.
