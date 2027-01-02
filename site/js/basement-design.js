@@ -70,7 +70,7 @@ const BasementDesign=(()=>{
     if(D.barTable)add(D.barTable.rect,D.barTable.h);
     if(D.storageRoom)add(D.storageRoom.shelves,D.storageRoom.h);
     if(D.niche)add(D.niche.rect,D.niche.h);
-    if(D.gym){const q=D.gym;if(q.treadmill)add(q.treadmill,4.5);if(q.bike)add(q.bike,4);add(q.weights,3);add(q.bench,1.5);if(q.ball){const [x,y,r]=q.ball;add([x-r*.8,y-r*.8,x+r*.8,y+r*.8],r*2);}}
+    if(D.gym){const q=D.gym;if(q.treadmill)add(q.treadmill,4.5);if(q.bike)add(q.bike,4);if(q.tvStand){const t=q.tvStand;add([t.x-.9,t.y-t.w/2,t.x+.35,t.y+t.w/2],t.bottom+t.h);}add(q.weights,3);add(q.bench,1.5);if(q.ball){const [x,y,r]=q.ball;add([x-r*.8,y-r*.8,x+r*.8,y+r*.8],r*2);}}
     if(D.gear){add(D.gear.wall,D.gear.h);add(D.gear.far,D.gear.h);}
     if(D.kids?.kitchen)add(D.kids.kitchen,3);
     if(D.gameTable){const g=D.gameTable;add(centered(g.x,g.y,g.r*1.7,g.r*1.7),g.h);for(const [x,y] of g.chairs)add(centered(x,y,1.3,1.3),2.8);}
@@ -428,8 +428,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       }
       if(D.drinks){   // no plumbing: a stand-alone fridge, two stock cabinets under a wood top, one shelf on the slats, popcorn
         const {fridge:[a,c,b2,d],fridgeH:fh,h,popcorn:px}=D.drinks;
-        if(D.drinks.face==='e'){box(a,c,.05,b2-.08,d,fh,C.fridge);for(const [z0,z1,h0,h1] of [[.25,fh*.68,1.9,fh*.68-.2],[fh*.7,fh-.03,fh*.7+.2,fh-.3]]){box(b2-.08,c+.02,z0,b2,d-.02,z1,C.glass);box(b2,c+.16,h0,b2+.07,c+.22,h1,C.steel);}}   // facing east: freezer over fridge
-        else{box(a,c+.1,.1,b2,d,fh,C.fridge);for(const [z0,z1] of [[.2,fh*.68],[fh*.7,fh-.03]]){box(a+.02,c,z0,b2-.02,c+.09,z1,C.glass);box(b2-.3,c-.08,z0+(z0<1?1.9:.25),b2-.24,c-.01,z1-.25,C.steel);}}shade([a,c,b2,d],.4,.35);
+        box(a,c+.1,.1,b2,d,fh,C.fridge);for(const [z0,z1] of [[.2,fh*.68],[fh*.7,fh-.03]]){box(a+.02,c,z0,b2-.02,c+.09,z1,C.glass);box(b2-.3,c-.08,z0+(z0<1?1.9:.25),b2-.24,c-.01,z1-.25,C.steel);}shade([a,c,b2,d],.4,.35);
         if(D.drinks.rect){const [x0,y0,x1,y1]=D.drinks.rect;
         box(x0,y0+.08,.35,x1,y1,h-.12,C.cabinet);box(x0,y0+.3,.04,x1,y1,.35,C.black);box(x0-.05,y0-.05,h-.12,x1+.05,y1,h,C.counterTop);
         const n=4,dw=(x1-x0)/n;for(let i=0;i<n;i++){const u=x0+i*dw;box(u+.03,y0+.02,.42,u+dw-.03,y0+.08,h-.2,C.cabinet);box(u+dw-.01,y0+.01,.42,u+dw+.01,y0+.08,h-.2,C.black);box(u+(i%2?.15:dw-.21),y0-.04,1.7,u+(i%2?.21:dw-.15),y0+.02,2.4,C.black);}
@@ -533,7 +532,7 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       }
       if(D.hallArt){const [x,y0,y1]=D.hallArt;box(x,y0,3.6,x+.07,y1,6,C.oak);box(x+.07,y0+.1,3.7,x+.08,y1-.1,5.9,C.trim);box(x+.08,y0+.45,4.1,x+.085,y1-.7,5.2,C.cushion);box(x+.085,y0+.9,4.5,x+.09,y1-.4,5.6,C.foamB);}
       if(D.gym){
-        const {treadmill,bike,tv,weights:[a,c,b2,d],mirror,bench:[e0,f0,e1,f1],mat,kettlebells,ball}=D.gym;
+        const {treadmill,bike,tv,tvStand,weights:[a,c,b2,d],mirror,bench:[e0,f0,e1,f1],mat,kettlebells,ball}=D.gym;
         if(bike){       // upright exercise bike, riding east: feet, flywheel, seat and bars on sloping posts
           const [x0,y0,x1,y1]=bike,m=(y0+y1)/2,X=f=>x0+(x1-x0)*f,rod=(a0,z0,a1,z1,w,c2)=>rodAbs(room,[a0,m,baseZ+z0],[a1,m,baseZ+z1],w,c2);
           for(const f of [.06,.92])box(X(f)-.08,y0+.1,.06,X(f)+.08,y1-.1,.2,C.black);box(X(.06),m-.07,.14,X(.92),m+.07,.3,C.fridge);
@@ -551,6 +550,10 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         box(x0+.55,y0+.25,3.6,x0+.85,y1-.25,4.5,C.fridge);box(x0+.85,y0+.7,3.75,x0+.87,y1-.7,4.35,C.glass);shade([x0,y0,x1,y1],.45,.4);
         }
         if(tv)box(51.61,tv[0],4.3,51.72,tv[1],5.75,C.tv);if(tv)box(51.72,tv[0]+.05,4.35,51.725,tv[1]-.05,5.7,C.screenOff);
+        if(tvStand){    // on a floor stand against the east wall, facing the bike: nothing on the wall
+          const {x,y,w,h,bottom:z}=tvStand;box(x-.9,y-1.1,.05,x+.35,y+1.1,.12,C.black);box(x,y-.12,.12,x+.14,y+.12,z+h*.7,C.black);
+          box(x-.16,y-w/2,z,x,y+w/2,z+h,C.tv);box(x-.165,y-w/2+.05,z+.05,x-.16,y+w/2-.05,z+h-.05,C.screenOff);shade([x-.9,y-1.1,x+.35,y+1.1],.35,.3);
+        }
         if(mirror)box(62.1,mirror[0],.9,62.17,mirror[1],7.1,C.black);if(mirror)box(62.09,mirror[0]+.05,.95,62.1,mirror[1]-.05,7.05,C.mirror);
         for(const y of [c,(c+d)/2-.05,d-.1]){box(a+.1,y,.05,b2-.1,y+.1,.15,C.black);box(b2-.3,y,.05,b2-.15,y+.1,2.7,C.black);}
         for(const [z,u] of [[1,a+.15],[2.1,a+.45]]){box(u,c,z-.08,b2-.15,d,z,C.black);
