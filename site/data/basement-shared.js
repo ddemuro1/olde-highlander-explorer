@@ -7,7 +7,11 @@
    mechanicals and light positions are the plan's (data/interior-birchwood-levels.js, from A-1.00 and E-1.00 of the 12/1/2026 set). */
 'use strict';
 const OH_BASEMENT={
-  ductClear:8,                                        // height under the dropped ducts: the owner's estimate for the 9 ft pour. The plans don't give it (A-1.00 says "VIF").
+  // height under the dropped ducts, worked out from D-1.50: 9'-0" from the footing to the top of the wall, less the 3 in slab, plus a
+  // 1 1/2 in sill = 8'-10 1/2" to the joists; less an 8 to 10 in trunk (assumed) = about 8 ft. A-1.00 leaves the duct height to be checked on site.
+  ductClear:8,
+  // GFCI outlets on the foundation walls (E-1.00), each in conduit: [x, y, wall it is on]. Height is a guess. The last one is the sump's.
+  outlets:[[27.5,1,'n'],[61,18.2,'e'],[13,31.1,'w'],[62.3,41.6,'e'],[62.3,46.7,'e']],outletZ:3.5,
   modes:{asbuilt:'As built',light:'Lightly finished',bar:'Fully finished',full:'Alternate finish'},
   defaultMode:'light',
   designs:{},

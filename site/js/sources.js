@@ -37,7 +37,7 @@ const SRC_FEATURES=[
   ['Lot 251 basement, "Lightly finished": zones, flooring, furniture, low rail, curtain, storage shelves, workout corner, lamps','illus','A proposed design, not builder scope'],
   ['Lot 251 basement, "Fully finished": bar, TV lounge, ping pong, kids\' room, back bar, storage room, exercise room, gear closet, ceilings, lights, furniture','illus','A concept on the owner\'s idea, not builder scope and not for construction; the bath and the under-stair fort are those of "Alternate finish"'],
   ['Lot 251 basement, "Alternate finish": partitions, doors, ceilings, bath, snack bar, lights, furniture','illus','An earlier concept, not builder scope and not for construction; room positions from the owner\'s sketch over A-1.00, bath fixtures at the plan\'s rough-in'],
-  ['Lot 251 basement: clear height under the dropped ducts','est','About 8 ft, the owner\'s estimate for the 9 ft pour; the plans leave it to be checked on site'],
+  ['Lot 251 basement: clear height under the dropped ducts','est','About 8 ft: the 9 ft wall on D-1.50 leaves 8\'-10½" to the joists, less an assumed 8 to 10 in trunk; the plans leave the duct height to be checked on site'],
   ['Lot 251 interior: furniture, rugs, art and plants','illus','A proposed furnishing plan, not builder scope'],
   ['Traffic and walker volumes and speeds','est','Not counts'],
   ['Stop-sign locations','illus','']

@@ -428,13 +428,18 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
       }
       if(D.drinks){   // no plumbing: a stand-alone fridge, two stock cabinets under a wood top, one shelf on the slats, popcorn
         const {fridge:[a,c,b2,d],fridgeH:fh,h,popcorn:px}=D.drinks;
-        box(a,c+.1,.1,b2,d,fh,C.fridge);for(const [z0,z1] of [[.2,fh*.68],[fh*.7,fh-.03]]){box(a+.02,c,z0,b2-.02,c+.09,z1,C.glass);box(b2-.3,c-.08,z0+(z0<1?1.9:.25),b2-.24,c-.01,z1-.25,C.steel);}shade([a,c,b2,d],.4,.35);
+        if(D.drinks.face==='s'){box(a,c,.05,b2,d-.08,fh,C.fridge);box(a+.02,d-.08,.25,b2-.02,d,fh-.03,C.glass);box(b2-.22,d,1,b2-.16,d+.07,fh-.4,C.steel);}   // compact, one glass door
+        else{box(a,c+.1,.1,b2,d,fh,C.fridge);for(const [z0,z1] of [[.2,fh*.68],[fh*.7,fh-.03]]){box(a+.02,c,z0,b2-.02,c+.09,z1,C.glass);box(b2-.3,c-.08,z0+(z0<1?1.9:.25),b2-.24,c-.01,z1-.25,C.steel);}}shade([a,c,b2,d],.4,.35);
         if(D.drinks.rect){const [x0,y0,x1,y1]=D.drinks.rect;
         box(x0,y0+.08,.35,x1,y1,h-.12,C.cabinet);box(x0,y0+.3,.04,x1,y1,.35,C.black);box(x0-.05,y0-.05,h-.12,x1+.05,y1,h,C.counterTop);
         const n=4,dw=(x1-x0)/n;for(let i=0;i<n;i++){const u=x0+i*dw;box(u+.03,y0+.02,.42,u+dw-.03,y0+.08,h-.2,C.cabinet);box(u+dw-.01,y0+.01,.42,u+dw+.01,y0+.08,h-.2,C.black);box(u+(i%2?.15:dw-.21),y0-.04,1.7,u+(i%2?.21:dw-.15),y0+.02,2.4,C.black);}
         shelfLine([x0+.1,y1-.8,x1-.1,y1-.05],4.9,C.oak);for(let i=0;i<8;i++)cyl(x0+.6+i*.72,y1-.42,5,5+(i%3?.38:.52),.13,i%4?C.porcelain:C.cushion,10);
         box(px-.6,y0+.4,h,px+.6,y1-.4,h+.35,C.popcorn);box(px-.55,y0+.45,h+.35,px+.55,y1-.45,h+1.2,'#e9dfc0');box(px-.62,y0+.38,h+1.2,px+.62,y1-.38,h+1.5,C.popcorn);
         shade([x0,y0,x1,y1],.4,.35);}
+      }
+      if(D.outlets)for(const [x,y,w] of S.outlets){   // the builder's outlets: a box on the foam, conduit up to the joists
+        const z=S.outletZ,s=w==='n'||w==='w'?1:-1,ns=w==='n',put=(u,d,z0,z1,c)=>ns?box(x-u,y,z0,x+u,y+s*d,z1,c):box(Math.min(x,x+s*d),y-u,z0,Math.max(x,x+s*d),y+u,z1,c);
+        put(.12,.16,z,z+.38,C.steel);put(.07,.18,z+.06,z+.32,C.porcelain);put(.03,.07,z+.38,H,C.steel);
       }
       if(D.barTable){   // a counter-height table behind the couch: wood top on a black frame, stools on the far side
         const {rect:[x0,y0,x1,y1],h,stools}=D.barTable;box(x0,y0,h-.14,x1,y1,h,C.counterTop);
