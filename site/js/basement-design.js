@@ -66,7 +66,6 @@ const BasementDesign=(()=>{
     for(const k of ['bench','snackBar','bar','island','backBar'])if(D[k])add(D[k].rect,D[k].h);
     if(D.backBar?.tall){const q=D.backBar;add([q.tall[0],q.tallY,q.tall[1],q.rect[3]],q.tallH);}
     if(D.booth){const q=D.booth;add(q.seat,q.back);add(q.table,q.tableH);for(const [x,y] of q.chairs)add(centered(x,y,1.3,1.3),2.8);}
-    if(D.curtain)add([D.curtain.from,D.curtain.y-.1,D.curtain.to,D.curtain.y+.1],D.curtain.z1);
     if(D.drinks){add(D.drinks.fridge,D.drinks.fridgeH);add(D.drinks.rect,D.drinks.h);}
     if(D.storageRoom)add(D.storageRoom.shelves,D.storageRoom.h);
     if(D.niche)add(D.niche.rect,D.niche.h);
@@ -415,11 +414,15 @@ uniform vec3 bdO;uniform vec3 bdAmb;uniform vec4 bdL[${MAX}];uniform vec3 bdC[${
         shade(D.backBar.rect,.4,.35);
       }
       if(D.tvPanel){const [u,v,z]=D.tvPanel;box(u,1,.1,v,1.08,z,{all:C.plywood,e:C.plywoodEdge,w:C.plywoodEdge,t:C.plywoodEdge});for(let x=u+4;x<v-.1;x+=4)box(x-.012,1.08,.1,x+.012,1.085,z,C.plywoodEdge);}   // plywood through the foam to the concrete, to hang the TV on
-      if(D.curtain){   // soft folds on a ceiling track
-        const {from:x0,to:x1,y,z0,z1}=D.curtain,n=Math.round((x1-x0)/.42),w=(x1-x0)/n;
-        box(x0-.05,y-.05,z1,x1+.05,y+.05,z1+.07,C.black);for(let x=x0+.3;x<x1;x+=(x1-x0-.6)/4)box(x-.02,y-.02,z1+.07,x+.02,y+.02,H,C.black);
-        for(let i=0;i<n;i++){const a=x0+i*w,b2=a+w/2,c=a+w,v=.1;quad([a,y+v,z0],[b2,y-v,z0],[b2,y-v,z1],[a,y+v,z1],C.curtain);quad([b2,y-v,z0],[c,y+v,z0],[c,y+v,z1],[b2,y-v,z1],C.curtainDark);}
-        shade([x0,y-.1,x1,y+.1],.35,.3);
+      if(D.curtain){   // soft folds on one ceiling track; runs [x0,y0,x1,y1] along either axis
+        const {runs,z0,z1}=D.curtain;
+        for(const [x0,y0,x1,y1] of runs){
+          const ax=y0===y1,len=ax?x1-x0:y1-y0,n=Math.round(len/.42),w=len/n,v=.1,at=(u,o,z)=>ax?[x0+u,y0+o,z]:[x0+o,y0+u,z];
+          const slab=(u0,u1,e,za,zb,t)=>ax?box(x0+u0,y0-e,za,x0+u1,y0+e,zb,C.black,t):box(x0-e,y0+u0,za,x0+e,y0+u1,zb,C.black,t);
+          slab(-.05,len+.05,.05,z1,z1+.07,part.ceiling);for(let i=0;i<4;i++){const u=.3+(len-.6)*i/3;slab(u-.02,u+.02,.02,z1+.07,H,part.ceiling);}
+          for(let i=0;i<n;i++){const a=i*w,b2=a+w/2,c=a+w;quad(at(a,v,z0),at(b2,-v,z0),at(b2,-v,z1),at(a,v,z1),C.curtain);quad(at(b2,-v,z0),at(c,v,z0),at(c,v,z1),at(b2,-v,z1),C.curtainDark);}
+          shade(ax?[x0,y0-.1,x1,y0+.1]:[x0-.1,y0,x0+.1,y1],.35,.3);
+        }
       }
       if(D.drinks){   // no plumbing: a stand-alone fridge, two stock cabinets under a wood top, one shelf on the slats, popcorn
         const {fridge:[a,c,b2,d],fridgeH:fh,rect:[x0,y0,x1,y1],h,popcorn:px}=D.drinks;

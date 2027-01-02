@@ -1,7 +1,7 @@
 /* Olde Highlander Explorer: basement-light.js (data). The "Lightly finished" Lot 251 basement: the "Bar + rec" layout on a small budget.
    No framed walls, drywall or plumbing: the builder's foam stays exposed and the ceiling is sprayed black. One solid carpet color. Two plain
    painted panels: one in line with the two posts by the stairs, with storage behind it, and one behind the drinks station. A low
-   baby-gate rail keeps children out of the mechanicals, and a curtain hides them from the bar. A dry bar stands between the two front posts. Units and shared values: basement-shared.js. */
+   baby-gate rail keeps children out of the mechanicals, and a curtain inside it hides them from the bar and the stairs. A dry bar stands between the two front posts. Units and shared values: basement-shared.js. */
 'use strict';
 OH_BASEMENT.designs.light={
   colors:{carpetTile:'#9d9992',plush:'#9d9992',rug:'#66756f',rubber:'#4a4d50',mat:'#7f9a93',
@@ -23,7 +23,7 @@ OH_BASEMENT.designs.light={
   screen:{style:'rail',h:3,slat:.05,gap:.25,thick:.05,
     runs:[[22,20.3,33.52,20.3],[33.52,20.3,33.52,26.67],[33.52,26.87,33.52,29.9],[33.52,32.9,33.52,35.06],[33,35.06,33.52,35.06]],
     posts:[[22.05,20.3],[27.8,20.3],[33.52,20.3],[33.52,29.84],[33.52,32.96],[33.52,35.06]]},
-  curtain:{from:22.1,to:33.4,y:20.55,z0:.1,z1:7.75},      // just inside the rail, 3.2 ft clear of the furnace; slides open
+  curtain:{runs:[[22.1,20.55,33.3,20.55],[33.3,20.55,33.3,35]],z0:.1,z1:7.75},      // one track just inside the rail, round the corner to the gate; 3 ft clear of the furnace; cloth, so it doesn't block walking
   doors:[{id:'gate',label:'utility gate',kind:'gate',hinge:[33.52,32.9],shut:[0,-1],open:[1,0],w:3,h:3}],
   // --- lights: LED discs on the plan's fixtures, plug-in pendants over the bar
   lights:{color:'#ffe8cb',discAreas:['open','hall','south'],disc:{radius:.28,thick:.07},cans:[],tracks:[],cylinders:[],lamp:[[25.8,15.1,6.7]],roomPower:1,
@@ -54,7 +54,7 @@ OH_BASEMENT.designs.light={
   areas:[[44,9,61,26.54,"Kids' zone"],[13,17.6,25.3,22.6,'Drinks station'],[20.5,13.9,31.5,18.3,'Bar'],[13,1,31.5,13.9,'TV lounge'],[31.5,1,43.93,18.5,'Ping pong'],[33.52,26.7,42.3,32.8,'Storage wall'],[13,1,43.93,20.3,'Rec room'],[33.52,20.3,43.93,26.7,'Rec room'],[13,20.3,33.52,35.2,'Utility area'],
     [32,36.9,38.77,49,'Future bath'],[51.42,34.5,64,49,'Workout corner'],[32,32.8,51.42,49,'South hall'],[33.52,20.3,62,34.5,'Bottom of the stairs']],
   notes:{'TV lounge':'Sectional about 11 ft from the TV · the TV hangs on plywood over the foam','Bar':'A dry bar between the two posts, boxed in wood · power only, no plumbing','Drinks station':'Plug-in fridge, two stock cabinets and a shelf · no sink','Ping pong':'About 4½ ft at the north end and 5 ft at the south · a folding table rolls away for parties','Rec room':'Carpet tile in one solid color · black open ceiling · the builder\'s insulation left exposed',
-    'Storage wall':'About a dozen large totes behind a plain painted panel · the two posts by the stairs are part of it','Utility area':'A low rail with a gate, and a curtain behind the bar that slides open · bare concrete · 3 ft clear at the panel and furnace',"Kids' zone":'Plush carpet · plywood and a chalkboard on the stair studs · in view of the bar · egress window kept clear',
+    'Storage wall':'About a dozen large totes behind a plain painted panel · the two posts by the stairs are part of it','Utility area':'A low rail with a gate, and a curtain round both open sides that slides back · bare concrete · 3 ft clear at the panel and furnace',"Kids' zone":'Plush carpet · plywood and a chalkboard on the stair studs · in view of the bar · egress window kept clear',
     'Bottom of the stairs':'A cabinet and art face the last step','Future bath':'Rough-in left clear on bare concrete','Workout corner':'Exercise bike, a small dumbbell rack, a bench and a mat on rubber flooring · sump, sewer and water lines stay clear'},
   labels:[[22.6,3.9,'TV lounge','18 × 12 ft'],[37.3,2.9,'Ping pong','11 × 18 ft'],[27.2,18.4,'Bar','4 stools'],[18,21.6,'Drinks station','',4],[37.9,30.9,'Storage wall','8 ft of shelves'],[49.8,18.1,"Kids' zone",'17 × 17 ft'],[22.5,30,'Utility area','20 × 14 ft'],[46.8,37,'Hall',''],[36,42.5,'Future bath',''],[57,44.6,'Workout corner','10 × 13 ft']]
 };
